@@ -118,12 +118,7 @@
       call. = FALSE
     )
   }
-  d <- object$data
-  if (length(onset) != nrow(d)) {
-    stop("pp_check_cfr(): stored onset does not line up with the fitted data.",
-      call. = FALSE
-    )
-  }
+  d <- info$cases
   fam <- info$family
   scale_dpar <- if (fam == "lognormal") "sigma" else "shape"
 
@@ -133,11 +128,12 @@
   } else {
     sort(sample.int(total, ndraws))
   }
+  # one column per case, expanded from the pattern each was aggregated into
   lp <- function(dpar) {
     brms::posterior_linpred(
       object,
       dpar = dpar, transform = TRUE, draw_ids = ids
-    )
+    )[, info$row, drop = FALSE]
   }
   cfr <- lp("prob")
   loc <- lp("mu")

@@ -14,7 +14,8 @@ as_epidist_cure_model(
 }
 \arguments{
 \item{data}{Either the list returned by \code{\link[=prepare_cfr_data]{prepare_cfr_data()}} or a data frame
-already carrying \code{y}, \code{outcome}, \code{pwindow} and \code{swindow}.}
+already carrying \code{y}, \code{outcome}, \code{pwindow} and \code{swindow}, and optionally
+\code{n}, the number of cases each row stands for (1 when absent).}
 
 \item{recovery_family}{The family of the onset-to-recovery delay, used when
 the data have recorded recoveries.

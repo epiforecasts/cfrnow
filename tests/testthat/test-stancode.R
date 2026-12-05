@@ -243,3 +243,28 @@ test_that("loss adds loss parameters and the mixture to the lpmf", {
   expect_warning(both <- code_for("both"), "cannot tell apart")
   expect_true(grepl("real dloss, real rloss", both, fixed = TRUE))
 })
+
+test_that("identical cases are aggregated into weighted patterns", {
+  cure <- lognormal_cure(n = 300, obs_time = as.Date("2026-02-01"))
+  cure$grp <- rep(c("a", "b"), length.out = nrow(cure))
+  transform <- function(formula) {
+    family <- epidist::epidist_family(cure, brms::lognormal())
+    formula <- epidist::epidist_formula(cure, family, formula)
+    epidist::epidist_transform_data_model(cure, family, formula)
+  }
+  agg <- transform(brms::bf(mu ~ 1, prob ~ grp))
+  expect_lt(nrow(agg), nrow(cure))
+  expect_identical(sum(agg$n), nrow(cure))
+  key <- c("y", "outcome", "pwindow", "swindow", "grp")
+  expect_false(anyDuplicated(agg[key]) > 0)
+  # each pattern counts the cases that share it
+  counts <- stats::aggregate(
+    rep(1, nrow(cure)), as.data.frame(cure)[key], sum
+  )
+  merged <- merge(agg, counts, by = key)
+  expect_identical(as.numeric(merged$n), as.numeric(merged$x))
+  # a covariate the formula does not use does not split patterns
+  plain <- transform(brms::bf(mu ~ 1))
+  expect_lt(nrow(plain), nrow(agg))
+  expect_true(grepl("weights", stancode_for(cure), fixed = TRUE))
+})

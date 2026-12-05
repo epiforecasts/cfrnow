@@ -130,9 +130,13 @@ The function below returns both estimates for each onset week, as medians with 9
 
 ```{r weekly}
 weekly_estimates <- function(fit, cure) {
-  week <- cure$week[match(rownames(fit$data), rownames(cure))]
-  prob <- brms::posterior_epred(fit, dpar = "prob")
   pi <- posterior::as_draws_matrix(posterior_prob_death(fit))
+  # pi columns are named by each case's row in `cure`
+  case <- sub("^pi\\[(.*)\\]$", "\\1", colnames(pi))
+  cases <- cure[match(case, rownames(cure)), ]
+  cases$n <- 1
+  week <- cases$week
+  prob <- brms::posterior_epred(fit, newdata = cases, dpar = "prob")
   fatal <- matrix(rbinom(length(pi), 1, pi), nrow(pi))
   draws <- data.table(
     draw = seq_len(nrow(pi)), week = rep(week, each = nrow(pi)),
