@@ -1,4 +1,7 @@
+# Stan compiles and fits are too slow for CRAN, and its Windows toolchain may
+# not build them.
 skip_if_no_cmdstan <- function() {
+  testthat::skip_on_cran()
   testthat::skip_if_not_installed("cmdstanr")
   ok <- tryCatch(!is.null(cmdstanr::cmdstan_version()), error = function(e) {
     FALSE

@@ -43,7 +43,6 @@ ref_cdf <- function(y, pwindow, meanlog, sdlog) {
 }
 
 test_that("the death-only lpmf matches an R reference", {
-  skip_on_cran()
   skip_if_no_cmdstan()
   fns <- cure_functions(
     "cure_lpmf_death.stan",
@@ -76,7 +75,6 @@ test_that("the death-only lpmf matches an R reference", {
 })
 
 test_that("the two-outcome lpmf with loss matches an R reference", {
-  skip_on_cran()
   skip_if_no_cmdstan()
   rid <- primarycensored::pcd_stan_dist_id("lognormal", "delay")
   holes <- c(

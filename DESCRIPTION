@@ -19,6 +19,7 @@ License: MIT + file LICENSE
 URL: https://epiforecasts.io/cfrnow/, https://github.com/epiforecasts/cfrnow
 BugReports: https://github.com/epiforecasts/cfrnow/issues
 Encoding: UTF-8
+Language: en-GB
 Roxygen: list(markdown = TRUE)
 Depends:
     R (>= 4.1.0)
