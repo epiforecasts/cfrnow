@@ -236,7 +236,7 @@ test_that("loss recovers the loss probability and the delays", {
   fit <- fit_quick(as_epidist_cure_model(d, loss = "shared"),
     prior = lognormal_prior(2.0, 0.2, -0.69, 0.3) +
       lognormal_prior(2.6, 0.2, -0.92, 0.375, prefix = "r"),
-    iter = 1000, warmup = 500
+    iter = 1000
   )
   s <- summarise_cfr(fit)
   q <- function(x) s[s$quantity == x, c("q2.5", "q97.5")]
@@ -271,7 +271,7 @@ test_that("cases unresolved far beyond the delays still sample", {
     family = stats::Gamma(link = "log"),
     prior = mean_shape_prior(1.67, 0.45, 0.47, 0.31) +
       mean_shape_prior(2.48, 0.5, 2.2, 0.33, prefix = "r"),
-    iter = 1000, warmup = 500
+    iter = 1000
   )
   s <- summarise_cfr(fit)
   # without the log-scale survival these cases stall the chain at its start
@@ -295,7 +295,7 @@ test_that("an outcome-specific loss recovers a recovery-only loss", {
     lognormal_prior(2.6, 0.2, -0.92, 0.375, prefix = "r")
 
   one_sided <- fit_quick(as_epidist_cure_model(d, loss = "recovery"),
-    prior = prior, iter = 1000, warmup = 500
+    prior = prior, iter = 1000
   )
   s <- summarise_cfr(one_sided)
   expect_true("loss_recovery" %in% s$quantity)
@@ -307,7 +307,7 @@ test_that("an outcome-specific loss recovers a recovery-only loss", {
   # assuming the same loss for both outcomes instead reads the missing
   # recoveries as deaths that have not happened yet
   shared <- fit_quick(as_epidist_cure_model(d, loss = "shared"),
-    prior = prior, iter = 1000, warmup = 500
+    prior = prior, iter = 1000
   )
   expect_gt(summarise_cfr(shared)[1, "q2.5"], 0.4)
 })

@@ -40,12 +40,12 @@ otd <- lognormal_prior(2.41, 0.2, -0.67, 0.3)
 
 # Shared sampler settings for the (slow) end-to-end fits: one chain, as
 # compute is shared.
-fit_quick <- function(data, ...) {
+fit_quick <- function(data, ..., iter = 800, warmup = iter / 2) {
   if (!inherits(data, "epidist_cure_model")) {
     data <- as_epidist_cure_model(data)
   }
   epidist::epidist(data,
-    backend = "cmdstanr", chains = 1, iter = 800, warmup = 400,
+    backend = "cmdstanr", chains = 1, iter = iter, warmup = warmup,
     refresh = 0, seed = 1, ...
   )
 }
