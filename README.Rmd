@@ -70,7 +70,7 @@ install.packages(
 cmdstanr::install_cmdstan()
 ```
 
-Then pass `backend = "cmdstanr"` to `fit_cfr()`.
+Then pass `backend = "cmdstanr"` to `epidist::epidist()`.
 
 </details>
 

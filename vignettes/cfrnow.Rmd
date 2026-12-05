@@ -32,6 +32,7 @@ list runs from onset to death, as it does throughout this vignette.
 
 ```{r setup}
 library(cfrnow)
+library(distspec) # delay distributions for simulate_linelist()
 ```
 
 ## A line list
@@ -67,20 +68,26 @@ round(naive, 3) # the downward-biased naive ratio
 
 ## Fitting
 
-Supply the onset-to-death `delay` and a `prob_prior` as `distspec` distributions.
-A native delay parameter can be a `Normal()` prior (co-estimated) or a fixed
-number; the `prob_prior` is a `Beta()`, which matters because `prob` is weakly
-identified early on. `summary()` reports the corrected CFR and the delay moments
-(days) with convergence diagnostics.
+Turn the prepared data into a cure model with `as_epidist_cure_model()` and fit it with `epidist::epidist()`.
+Priors are `brms` priors.
+For a lognormal delay, the `Intercept` is the meanlog and the `sigma` intercept is log(sdlog).
+`prob` is on the logit scale, and its prior matters because `prob` is weakly identified early on.
+Here `normal(-0.75, 0.48)` matches a `Beta(6.6, 13.4)`, with mean 0.33.
+Any prior you leave out takes the cfrnow default (see `?epidist_model_prior.epidist_cure_model`).
+`summarise_cfr()` reports the corrected CFR and the delay moments (days) with convergence diagnostics.
 
 ```{r fit, eval = FALSE}
-onset_to_death <- LogNormal(meanlog = Normal(2.41, 0.2), sdlog = Normal(0.51, 0.15))
-fit <- fit_cfr(d, delay = onset_to_death, prob_prior = Beta(6.6, 13.4))
-summary(fit)
+onset_to_death <- brms::prior(normal(2.41, 0.2), class = "Intercept") +
+  brms::prior(normal(-0.67, 0.3), class = "Intercept", dpar = "sigma")
+fit <- epidist::epidist(as_epidist_cure_model(d),
+  prior = onset_to_death +
+    brms::prior(normal(-0.75, 0.48), class = "Intercept", dpar = "prob")
+)
+summarise_cfr(fit)
 ```
 
 The corrected `prob` sits above the naive ratio and, with enough resolved deaths,
-covers the true 0.55. `summary()` also carries a `cfr_low_information` attribute,
+covers the true 0.55. `summarise_cfr()` also carries a `cfr_low_information` attribute,
 `TRUE` when the CFR posterior has barely moved from its prior, which is expected
 very early in an outbreak, when the estimate is prior-driven.
 
@@ -106,8 +113,8 @@ grouped <- rbind(
 ) |>
   as_epidist_cure_model()
 
-fit <- fit_cfr(grouped,
-  delay = onset_to_death,
+fit <- epidist::epidist(grouped,
+  prior = onset_to_death,
   formula = brms::bf(mu ~ 1, prob ~ group)
 )
 brms::fixef(fit) # the prob_grouplow coefficient is negative (low group < high)
@@ -135,8 +142,9 @@ ll_tv <- data.frame(onset_date, death_date)
 cure <- prepare_cfr_data(ll_tv, obs_time = max(onset_date) + 21) |>
   as_epidist_cure_model()
 cure$week <- as.numeric(cure$onset - min(cure$onset)) %/% 7
-fit <- fit_cfr(cure,
-  delay = LogNormal(meanlog = 2.41, sdlog = 0.51),
+fit <- epidist::epidist(cure,
+  prior = brms::prior(constant(2.41), class = "Intercept") +
+    brms::prior(constant(-0.67), class = "Intercept", dpar = "sigma"),
   formula = brms::bf(mu ~ 1, prob ~ splines::ns(week, df = 3))
 )
 ```
@@ -173,24 +181,35 @@ ggplot(tv, aes(week)) +
 
 ## Delay family and fixing the delay
 
-The delay is `LogNormal()`, `Gamma()` or `Weibull()`; they differ in tail
+The delay family is `lognormal()`, `Gamma(link = "log")` or `weibull()`; they differ in tail
 weight, which sets how quickly a recent case counts as "probably cured". The
 family is not identifiable from sparse data, so check sensitivity by refitting
-with another. Give
-a native parameter a fixed number instead of a `Normal()` prior to hold it fixed;
-fixing the whole delay gives the Ghani/Nishiura estimator.
+with another.
+For the gamma and Weibull families the `Intercept` is the log mean and the `shape` intercept is the log shape.
+A `constant()` prior holds a parameter fixed.
+Fixing the whole delay gives the Ghani/Nishiura estimator.
 
 ```{r family, eval = FALSE}
-fit_cfr(d, delay = Gamma(shape = Normal(3.3, 1), rate = Normal(0.26, 0.08))) # gamma
-fit_cfr(d, delay = LogNormal(meanlog = 2.41, sdlog = 0.51)) # fixed delay
+cure <- as_epidist_cure_model(d)
+# gamma (distspec masks Gamma(), so name the stats one)
+epidist::epidist(cure,
+  family = stats::Gamma(link = "log"),
+  prior = brms::prior(normal(2.54, 0.43), class = "Intercept") +
+    brms::prior(normal(1.19, 0.3), class = "Intercept", dpar = "shape")
+)
+# fixed delay
+epidist::epidist(cure,
+  prior = brms::prior(constant(2.41), class = "Intercept") +
+    brms::prior(constant(-0.67), class = "Intercept", dpar = "sigma")
+)
 ```
 
 ## Recovery timing
 
-If the line list has a `recovery_date` column and you pass a `recovery_delay`,
-`fit_cfr()` fits the two-outcome mixture-cure model that also times recoveries
-(reported as `recovery_mean`/`recovery_sd` by `summary()`); the recovery delay
-may use a different family from the death delay.
+If the line list has a `recovery_date` column, the cure model is the two-outcome mixture-cure model that also times recoveries.
+`summarise_cfr()` reports them as `recovery_mean`/`recovery_sd`.
+The recovery delay takes the death delay's family unless `as_epidist_cure_model()` is given a `recovery_family`.
+Its parameters are the death delay's with an `r` prefix, such as `rmu` and `rsigma`.
 
 ```{r recovery-fit, eval = FALSE}
 llr <- simulate_linelist(
@@ -198,18 +217,18 @@ llr <- simulate_linelist(
   delay = LogNormal(mean = 12.75, sd = 7), recovery = LogNormal(2.9, 0.5)
 )
 dr <- prepare_cfr_data(llr, obs_time = as.Date("2026-02-20"))
-fit_cfr(dr,
-  delay = onset_to_death,
-  recovery_delay = LogNormal(meanlog = Normal(2.9, 0.3), sdlog = Normal(0.5, 0.2))
+epidist::epidist(as_epidist_cure_model(dr),
+  prior = onset_to_death +
+    brms::prior(normal(2.9, 0.3), class = "Intercept", dpar = "rmu") +
+    brms::prior(normal(-0.69, 0.4), class = "Intercept", dpar = "rsigma")
 )
 ```
 
 This sharpens `prob` when discharge recording is reliable, but an actually-recovered
 case whose recovery is *unrecorded* stays censored and is pushed toward the fatal
-branch over time, biasing `prob` up. So without a `recovery_delay`, recoveries are
-treated as untimed resolutions (the death-only default), which is safer where
-discharge data are patchy. Alternatively, a `loss_prior` lets the two-outcome
-fit allow for outcomes that are never recorded (see `?fit_cfr`).
+branch over time, biasing `prob` up.
+Where discharge data are patchy, leave `recovery_date` out of the line list for the death-only fit.
+Alternatively, `loss` in `as_epidist_cure_model()` lets the two-outcome fit allow for outcomes that are never recorded (see `?as_epidist_cure_model`).
 
 ## Caveats
 

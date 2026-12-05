@@ -1,6 +1,15 @@
 # cfrnow (development version)
 
 * The README now follows the layout of `epidist`'s, with installation, resources and citation sections and a quickstart over the vignettes.
+* Fit with `epidist::epidist(as_epidist_cure_model(d))`, like any epidist model.
+  `fit_cfr()`, its distspec priors and `summary.cfrnow_fit()` are removed.
+  Priors are brms priors, with defaults from `epidist_model_prior()` and `epidist_family_prior()`.
+  `as_epidist_cure_model()` takes `recovery_family`, `loss`, `delay_max` and `recovery_max`.
+  `summarise_cfr()` replaces `summary()`.
+* Threading with `brms::threading()` now works.
+* The Stan likelihood no longer uses `fmin()`, which hid NaN, and is tested against an R reference.
+* distspec moves to Imports, so it no longer masks `stats::Gamma()`.
+  epidist comes from GitHub.
 
 # cfrnow 0.4.1
 
