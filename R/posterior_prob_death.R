@@ -88,8 +88,8 @@
 #' \deqn{\pi = \frac{p \, S_D(y)}{p \, S_D(y) + (1 - p) \, S_R(y)}}
 #' where `S_D` and `S_R` are the survivor functions of the death and recovery
 #' delays, censored for the day of onset and truncated at each delay's `max`,
-#' and `S_R = 1` when the fit has no `recovery_delay`. A fit with a
-#' `loss_prior` replaces each survivor function `S` with `l + (1 - l) S`, where
+#' and `S_R = 1` when the fit has no recorded recoveries. A fit with
+#' `loss` replaces each survivor function `S` with `l + (1 - l) S`, where
 #' `l` is the probability that a case with that outcome is lost to follow-up.
 #' A case already resolved by the cut-off has a deterministic `pi`: 1 for an
 #' observed death, 0 for a recovery or a resolved non-death.
@@ -108,21 +108,21 @@
 #' Works for any of the supported delay families and any `prob` or delay
 #' `formula`, since the per-case parameters come from `posterior_linpred()`.
 #'
-#' @param object A `cfrnow_fit` from [fit_cfr()].
+#' @param object A cfrnow model fitted with [epidist::epidist()].
 #' @return A `draws_df` with one `pi[<i>]` column per case, in the row order
 #'   of `object$data`, holding posterior draws of the probability of death.
 #' @examples
 #' \dontrun{
 #' ll <- simulate_linelist(n = 500, cfr = 0.4, delay = LogNormal(2.4, 0.5))
 #' d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
-#' fit <- fit_cfr(d, delay = LogNormal(Normal(2.4, 0.2), Normal(0.5, 0.15)))
+#' fit <- epidist::epidist(as_epidist_cure_model(d), chains = 1)
 #' pi <- posterior_prob_death(fit)
 #'
 #' # real-time CFR by onset week: draw each case's outcome from its pi, then
 #' # take the fatal fraction of the cases in each week
 #' pi <- posterior::as_draws_matrix(pi)
 #' fatal <- matrix(rbinom(length(pi), 1, pi), nrow(pi))
-#' week <- cut(fit$cfrnow$onset, "week")
+#' week <- cut(d$cases$onset, "week")
 #' by_week <- vapply(split(seq_along(week), week), function(i) {
 #'   rowMeans(fatal[, i, drop = FALSE])
 #' }, numeric(nrow(fatal)))
@@ -131,11 +131,9 @@
 #' @family fit
 #' @export
 posterior_prob_death <- function(object) {
-  if (!inherits(object, "cfrnow_fit")) {
-    stop("`object` must come from fit_cfr().", call. = FALSE)
-  }
+  info <- .cfr_info(object)
   d <- object$data
-  fam <- object$cfrnow$family
+  fam <- info$family
   scale_dpar <- if (fam == "lognormal") "sigma" else "shape"
   lp <- function(dpar) {
     brms::posterior_linpred(object, dpar = dpar, transform = TRUE)
@@ -143,22 +141,22 @@ posterior_prob_death <- function(object) {
 
   prob <- lp("prob")
   s_d <- .delay_survivor(fam, d$y, d$pwindow, lp("mu"), lp(scale_dpar),
-    delay_max = object$cfrnow$delay_max %||% Inf
+    delay_max = info$delay_max %||% Inf
   )
 
   s_r <- 1
   loss_r <- NULL
-  if (isTRUE(object$cfrnow$use_recovery)) {
-    rfam <- object$cfrnow$recovery_family
+  if (isTRUE(info$use_recovery)) {
+    rfam <- info$recovery_family
     rscale_dpar <- if (rfam == "lognormal") "rsigma" else "rshape"
     s_r <- .delay_survivor(rfam, d$y, d$pwindow, lp("rmu"), lp(rscale_dpar),
-      delay_max = object$cfrnow$recovery_max %||% Inf
+      delay_max = info$recovery_max %||% Inf
     )
-    loss_r <- .ppc_loss(object, "recovery", lp, dim(prob))
+    loss_r <- .ppc_loss(info, "recovery", lp)
   }
 
   pi_death <- .pi_death(prob, s_d, s_r, d$outcome,
-    loss_d = .ppc_loss(object, "death", lp, dim(prob)),
+    loss_d = .ppc_loss(info, "death", lp),
     loss_r = loss_r
   )
   colnames(pi_death) <- paste0("pi[", seq_len(ncol(pi_death)), "]")

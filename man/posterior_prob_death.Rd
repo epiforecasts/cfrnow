@@ -7,7 +7,7 @@
 posterior_prob_death(object)
 }
 \arguments{
-\item{object}{A \code{cfrnow_fit} from \code{\link[=fit_cfr]{fit_cfr()}}.}
+\item{object}{A cfrnow model fitted with \code{\link[epidist:epidist]{epidist::epidist()}}.}
 }
 \value{
 A \code{draws_df} with one \verb{pi[<i>]} column per case, in the row order
@@ -22,8 +22,8 @@ the cure likelihood):
 \deqn{\pi = \frac{p \, S_D(y)}{p \, S_D(y) + (1 - p) \, S_R(y)}}
 where \code{S_D} and \code{S_R} are the survivor functions of the death and recovery
 delays, censored for the day of onset and truncated at each delay's \code{max},
-and \code{S_R = 1} when the fit has no \code{recovery_delay}. A fit with a
-\code{loss_prior} replaces each survivor function \code{S} with \verb{l + (1 - l) S}, where
+and \code{S_R = 1} when the fit has no recorded recoveries. A fit with
+\code{loss} replaces each survivor function \code{S} with \verb{l + (1 - l) S}, where
 \code{l} is the probability that a case with that outcome is lost to follow-up.
 A case already resolved by the cut-off has a deterministic \code{pi}: 1 for an
 observed death, 0 for a recovery or a resolved non-death.
@@ -47,14 +47,14 @@ Works for any of the supported delay families and any \code{prob} or delay
 \dontrun{
 ll <- simulate_linelist(n = 500, cfr = 0.4, delay = LogNormal(2.4, 0.5))
 d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
-fit <- fit_cfr(d, delay = LogNormal(Normal(2.4, 0.2), Normal(0.5, 0.15)))
+fit <- epidist::epidist(as_epidist_cure_model(d), chains = 1)
 pi <- posterior_prob_death(fit)
 
 # real-time CFR by onset week: draw each case's outcome from its pi, then
 # take the fatal fraction of the cases in each week
 pi <- posterior::as_draws_matrix(pi)
 fatal <- matrix(rbinom(length(pi), 1, pi), nrow(pi))
-week <- cut(fit$cfrnow$onset, "week")
+week <- cut(d$cases$onset, "week")
 by_week <- vapply(split(seq_along(week), week), function(i) {
   rowMeans(fatal[, i, drop = FALSE])
 }, numeric(nrow(fatal)))
@@ -63,9 +63,8 @@ apply(by_week, 2, stats::quantile, probs = c(0.025, 0.5, 0.975))
 }
 \seealso{
 Other fit:
-\code{\link[=fit_cfr]{fit_cfr()}},
 \code{\link[=posterior_cumulative_incidence]{posterior_cumulative_incidence()}},
 \code{\link[=pp_check_cfr]{pp_check_cfr()}},
-\code{\link[=summary.cfrnow_fit]{summary.cfrnow_fit()}}
+\code{\link[=summarise_cfr]{summarise_cfr()}}
 }
 \concept{fit}

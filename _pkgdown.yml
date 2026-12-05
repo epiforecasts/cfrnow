@@ -16,10 +16,10 @@ reference:
   contents:
   - prepare_cfr_data
   - as_epidist_cure_model
-  - fit_cfr
+  - epidist_model_prior.epidist_cure_model
 - title: Summarise and check
   contents:
-  - summary.cfrnow_fit
+  - summarise_cfr
   - pp_check_cfr
   - posterior_prob_death
   - posterior_cumulative_incidence

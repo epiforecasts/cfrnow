@@ -16,7 +16,7 @@ hospital fatality ratio or other outcome probability for a differently
 defined line list.
 }
 \details{
-With a \code{recovery_delay}, the fit becomes a two-outcome mixture-cure model
+With recorded recoveries, the fit becomes a two-outcome mixture-cure model
 that also times recoveries: a non-fatal case recovers at a second delay, so a
 recovered case contributes \verb{(1 - prob) f_R(r)} and an unresolved case
 \code{prob (1 - F_D(t)) + (1 - prob)(1 - F_R(t))}. The recovery delay may use a
@@ -24,6 +24,6 @@ different family from the death delay.
 
 The delay distribution's location is \code{mu} (as \code{epidist} expects); the cure
 probability \code{prob} is an additional dpar with a logit link. Supported delay
-families are \code{lognormal()}, \code{Gamma()} and \code{Weibull()}.
+families are \code{lognormal()}, \code{Gamma(link = "log")} and \code{weibull()}.
 }
 \keyword{internal}

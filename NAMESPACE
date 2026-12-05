@@ -6,20 +6,20 @@ S3method(epidist_formula_model,epidist_cure_model)
 S3method(epidist_model_prior,epidist_cure_model)
 S3method(epidist_stancode,epidist_cure_model)
 S3method(epidist_transform_data_model,epidist_cure_model)
-S3method(print,cfrnow_fit)
-S3method(summary,cfrnow_fit)
 export(as_epidist_cure_model)
-export(fit_cfr)
 export(posterior_cumulative_incidence)
 export(posterior_prob_death)
 export(pp_check_cfr)
 export(prepare_cfr_data)
 export(simulate_linelist)
+export(summarise_cfr)
 import(distspec)
-importFrom(epidist,assert_epidist)
-importFrom(epidist,epidist_family_model)
-importFrom(epidist,epidist_formula_model)
-importFrom(epidist,epidist_model_prior)
-importFrom(epidist,epidist_stancode)
-importFrom(epidist,epidist_transform_data_model)
+importFrom(epidist,
+  assert_epidist,
+  epidist_family_model,
+  epidist_formula_model,
+  epidist_model_prior,
+  epidist_stancode,
+  epidist_transform_data_model
+)
 importFrom(rlang,.data)

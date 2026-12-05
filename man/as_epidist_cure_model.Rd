@@ -4,11 +4,28 @@
 \alias{as_epidist_cure_model}
 \title{Build an \code{epidist_cure_model} from a line list or \code{prepare_cfr_data()} output}
 \usage{
-as_epidist_cure_model(data)
+as_epidist_cure_model(
+  data,
+  recovery_family = NULL,
+  loss = c("none", "shared", "death", "recovery", "both"),
+  delay_max = Inf,
+  recovery_max = Inf
+)
 }
 \arguments{
 \item{data}{Either the list returned by \code{\link[=prepare_cfr_data]{prepare_cfr_data()}} or a data frame
 already carrying \code{y}, \code{outcome}, \code{pwindow} and \code{swindow}.}
+
+\item{recovery_family}{The family of the onset-to-recovery delay, used when
+the data have recorded recoveries.
+\code{NULL}, the default, uses the family of the death delay.}
+
+\item{loss}{Which outcomes may be lost to follow-up: \code{"none"} (the default),
+\code{"shared"}, \code{"death"}, \code{"recovery"} or \code{"both"}.}
+
+\item{delay_max, recovery_max}{Upper bounds, in days, of the death and
+recovery delays.
+\code{Inf}, the default, leaves the delay unbounded.}
 }
 \value{
 A data frame of class \code{epidist_cure_model}.
@@ -16,9 +33,28 @@ A data frame of class \code{epidist_cure_model}.
 \description{
 Produces the one-row-per-case data frame the model needs: \code{y} (a delay for
 deaths and recoveries, the follow-up time for survivors), an \code{outcome} code,
-and the primary (\code{pwindow}) and secondary (\code{swindow}) censoring widths. When
-the input carries timed recoveries the result is flagged for the two-outcome
-fit via a \code{use_recovery} attribute.
+and the primary (\code{pwindow}) and secondary (\code{swindow}) censoring widths.
+Fit it with \code{\link[epidist:epidist]{epidist::epidist()}}.
+}
+\details{
+The data set the observation model.
+Recorded recoveries give the two-outcome model, which times them with a
+second delay.
+Cases still unresolved at their cut-off are right-censored.
+
+\code{loss} adds a probability that a case is lost to follow-up, so its outcome
+never reaches the line list.
+It needs recorded recoveries and cases still unresolved at the cut-off.
+\code{"shared"} gives one probability for both outcomes.
+\code{"recovery"} lets only recoveries be lost, for when every death is recorded,
+and \code{"death"} the reverse.
+\code{"both"} gives each outcome its own probability.
+The data cannot separate those two, so the priors decide the split and a
+warning is raised.
+Fix a loss probability with a \code{constant()} prior on its intercept.
+
+\code{delay_max} and \code{recovery_max} truncate the delays.
+Recorded delays then run from 0 to \code{max - 1} days.
 }
 \examples{
 ll <- simulate_linelist(n = 100, cfr = 0.4, delay = LogNormal(2.4, 0.5))
@@ -26,5 +62,9 @@ d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
 cure <- as_epidist_cure_model(d)
 head(cure)
 table(cure$outcome)
+}
+\seealso{
+Other cure_model:
+\code{\link[=epidist_model_prior.epidist_cure_model]{epidist_model_prior.epidist_cure_model()}}
 }
 \concept{cure_model}
