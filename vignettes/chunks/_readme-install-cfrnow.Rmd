@@ -1,0 +1,22 @@
+<!-- TODO: add the CRAN install once cfrnow is on CRAN. -->
+
+You can install the latest version from our r-universe repository:
+
+```{r, eval = FALSE}
+install.packages(
+  "cfrnow",
+  repos = c("https://epiforecasts.r-universe.dev", getOption("repos"))
+)
+```
+
+To install the development version from GitHub (warning! this version may contain breaking changes and/or bugs), use the [`pak` package](https://pak.r-lib.org/):
+
+```{r, eval = FALSE}
+pak::pak("epiforecasts/cfrnow")
+```
+
+Similarly, you can install historical versions by specifying the release tag (e.g., [`v0.4.0`](https://github.com/epiforecasts/cfrnow/releases/tag/v0.4.0)):
+
+```{r, eval = FALSE}
+pak::pak("epiforecasts/cfrnow@v0.4.0")
+```

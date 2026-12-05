@@ -1,3 +1,7 @@
+# cfrnow (development version)
+
+* The README now follows the layout of `epidist`'s, with installation, resources and citation sections and a quickstart over the vignettes.
+
 # cfrnow 0.4.1
 
 * `cfrnow` now needs `epidist` 1.0.0 and `brms` 2.23.0, both from CRAN, so it installs without the development versions of either.
