@@ -167,11 +167,7 @@ test_that("the survival floor is a ternary, which passes NaN on", {
 })
 
 test_that("the generated model is valid Stan with reduce_sum threading", {
-  skip_if_not_installed("cmdstanr")
-  skip_if(
-    is.null(tryCatch(cmdstanr::cmdstan_version(), error = function(e) NULL)),
-    "cmdstan not installed"
-  )
+  skip_if_no_cmdstan()
   ll <- simulate_linelist(
     n = 100, cfr = 0.4, delay = LogNormal(2.4, 0.5),
     recovery = LogNormal(mean = 20, sd = 8)
