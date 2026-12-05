@@ -10,8 +10,10 @@ posterior_prob_death(object)
 \item{object}{A cfrnow model fitted with \code{\link[epidist:epidist]{epidist::epidist()}}.}
 }
 \value{
-A \code{draws_df} with one \verb{pi[<i>]} column per case, in the row order
-of \code{object$data}, holding posterior draws of the probability of death.
+A \code{draws_df} with one \verb{pi[<i>]} column per case the fit kept,
+where \verb{<i>} is the case's row name in the data given to
+\code{\link[=as_epidist_cure_model]{as_epidist_cure_model()}}, holding posterior draws of the probability of
+death.
 }
 \description{
 \code{\link[brms:posterior_linpred]{brms::posterior_linpred()}} gives each case's \code{prob}, the probability of

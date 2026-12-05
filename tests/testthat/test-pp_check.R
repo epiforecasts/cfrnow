@@ -188,7 +188,7 @@ test_that("pp_check_cfr returns ggplots and reproduces the death count", {
   # real-time truncation
   info <- .cfr_info(fit)
   expect_false(anyNA(info$cases$obs_time))
-  expect_length(info$cases$obs_time, nrow(fit$data))
+  expect_length(info$cases$obs_time, sum(fit$data$n))
   expect_s3_class(pp_check_cfr(fit, "counts", ndraws = 50), "ggplot")
   expect_s3_class(pp_check_cfr(fit, "delay", ndraws = 50), "ggplot")
 

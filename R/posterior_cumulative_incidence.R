@@ -135,9 +135,7 @@ posterior_cumulative_incidence <- function(object, newdata = NULL,
 # Distinct covariate patterns among the fitted cases: cases that share one have
 # identical curves, so evaluating every case would only repeat them.
 .covariate_patterns <- function(object) {
-  covariates <- setdiff(
-    names(object$data), c("y", "outcome", "pwindow", "swindow")
-  )
+  covariates <- setdiff(names(object$data), c(.cure_cols(), "n"))
   patterns <- if (length(covariates) == 0) {
     object$data[1, covariates, drop = FALSE]
   } else {
@@ -152,7 +150,7 @@ posterior_cumulative_incidence <- function(object, newdata = NULL,
 # newdata that holds covariates only.
 .with_addition_terms <- function(newdata) {
   placeholders <- list(
-    y = 0, outcome = .CURE_CENSORED, pwindow = 1, swindow = 1
+    y = 0, outcome = .CURE_CENSORED, pwindow = 1, swindow = 1, n = 1
   )
   for (v in setdiff(names(placeholders), names(newdata))) {
     newdata[[v]] <- placeholders[[v]]

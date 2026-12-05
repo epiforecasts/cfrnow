@@ -63,7 +63,8 @@ NULL
 #' Recorded delays then run from 0 to `max - 1` days.
 #'
 #' @param data Either the list returned by [prepare_cfr_data()] or a data frame
-#'   already carrying `y`, `outcome`, `pwindow` and `swindow`.
+#'   already carrying `y`, `outcome`, `pwindow` and `swindow`, and optionally
+#'   `n`, the number of cases each row stands for (1 when absent).
 #' @param recovery_family The family of the onset-to-recovery delay, used when
 #'   the data have recorded recoveries.
 #'   `NULL`, the default, uses the family of the death delay.
@@ -94,6 +95,8 @@ as_epidist_cure_model <- function(data, recovery_family = NULL,
   }
   loss <- match.arg(loss)
   data <- as.data.frame(data)
+  # how many cases each row stands for
+  if (is.null(data$n)) data$n <- 1L
   class(data) <- c("epidist_cure_model", "data.frame")
   assert_epidist(data)
   use_recovery <- any(data$outcome == .CURE_RECOVERY)
@@ -313,14 +316,12 @@ epidist_family_model.epidist_cure_model <- function(data, family, ...) {
 }
 
 # What post-processing needs to know about the data a fit came from, kept with
-# the family so it travels with the fit. The case columns brms drops (onset,
-# cut-off and follow-up) keep the data's row names, which brms keeps too.
+# the family so it travels with the fit. The fit itself sees one row per
+# pattern of cases, so the cases are kept too.
 .cfr_meta <- function(data, family) {
   use_recovery <- isTRUE(attr(data, "use_recovery"))
   rfam <- attr(data, "recovery_family") %||% family
-  case_cols <- intersect(c("onset", "obs_time", "follow_up"), names(data))
-  cases <- as.data.frame(data)[case_cols]
-  rownames(cases) <- rownames(data)
+  cases <- as.data.frame(data)
   list(
     family = family$family,
     use_recovery = use_recovery,
@@ -333,8 +334,9 @@ epidist_family_model.epidist_cure_model <- function(data, family, ...) {
   )
 }
 
-# The cfrnow metadata of a fit, with its case columns subset to the rows brms
-# kept.
+# The cfrnow metadata of a fit. `cases` holds the cases brms kept (it drops
+# those with a missing covariate), and `row` the row of the fitted data that
+# each of them was aggregated into.
 .cfr_info <- function(object) {
   info <- if (inherits(object, "brmsfit")) object$family$cfrnow
   if (is.null(info)) {
@@ -342,8 +344,12 @@ epidist_family_model.epidist_cure_model <- function(data, family, ...) {
       call. = FALSE
     )
   }
-  rows <- match(rownames(object$data), rownames(info$cases))
-  info$cases <- info$cases[rows, , drop = FALSE]
+  cols <- intersect(setdiff(names(object$data), "n"), names(info$cases))
+  pattern <- match(
+    .cure_key(info$cases, cols), .cure_key(object$data, cols)
+  )
+  info$cases <- info$cases[!is.na(pattern), , drop = FALSE]
+  info$row <- pattern[!is.na(pattern)]
   info$use_loss <- length(info$loss_dpars) > 0
   info
 }
@@ -351,14 +357,39 @@ epidist_family_model.epidist_cure_model <- function(data, family, ...) {
 #' @method epidist_formula_model epidist_cure_model
 #' @export
 epidist_formula_model.epidist_cure_model <- function(data, formula, ...) {
-  stats::update(formula, y | vreal(outcome, pwindow, swindow) ~ .)
+  stats::update(formula, y | weights(n) + vreal(outcome, pwindow, swindow) ~ .)
 }
 
 #' @method epidist_transform_data_model epidist_cure_model
 #' @export
 epidist_transform_data_model.epidist_cure_model <- function(data, family,
                                                             formula, ...) {
-  data
+  # Cases that share their delay, windows, outcome and covariates add the same
+  # term to the likelihood, so each pattern is evaluated once and weighted by
+  # its count, as in epidist's marginal model.
+  covs <- intersect(
+    all.vars(brms::brmsterms(formula)$allvars), names(data)
+  )
+  key_cols <- unique(c(.cure_cols(), setdiff(covs, "n")))
+  key <- .cure_key(data, key_cols)
+  first <- !duplicated(key)
+  agg <- as.data.frame(data)[first, key_cols, drop = FALSE]
+  agg$n <- as.vector(tapply(data$n, factor(key, levels = key[first]), sum))
+  rownames(agg) <- NULL
+  attrs <- attributes(data)
+  for (a in setdiff(names(attrs), c("names", "row.names", "class"))) {
+    attr(agg, a) <- attrs[[a]]
+  }
+  class(agg) <- class(data)
+  agg
+}
+
+# The columns every cure model row carries.
+.cure_cols <- function() c("y", "outcome", "pwindow", "swindow")
+
+# One string per row identifying its values in `cols`, NA included.
+.cure_key <- function(data, cols) {
+  do.call(paste, c(lapply(as.data.frame(data)[cols], as.character), sep = "\r"))
 }
 
 #' Default priors of the cure model

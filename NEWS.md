@@ -5,6 +5,8 @@
   Priors are brms priors, with defaults from `epidist_model_prior()` and `epidist_family_prior()`.
   `as_epidist_cure_model()` takes `recovery_family`, `loss`, `delay_max` and `recovery_max`.
   `summarise_cfr()` replaces `summary()`.
+* Cases that share their delay, windows, outcome and covariates are fitted once, weighted by their count.
+  On 1000 simulated cases a gradient is about 7 times faster.
 * Threading with `brms::threading()` now works.
 * The Stan likelihood no longer uses `fmin()`, which hid NaN, and is tested against an R reference.
 * distspec moves to Imports, so it no longer masks `stats::Gamma()`.

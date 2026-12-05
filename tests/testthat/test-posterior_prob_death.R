@@ -136,7 +136,7 @@ test_that("posterior_prob_death gives 0/1 draws matching outcome on a fully reso
   pi <- posterior_prob_death(fit)
   pi_df <- as.data.frame(pi)
   pi_mat <- unname(as.matrix(pi_df[, grep("^pi\\[", names(pi_df))]))
-  expected <- as.numeric(fit$data$outcome == .CURE_DEATH)
+  expected <- as.numeric(.cfr_info(fit)$cases$outcome == .CURE_DEATH)
   # every draw reproduces the observed outcome exactly (no censored cases)
   expect_true(all(apply(pi_mat, 1, identical, expected)))
   # averaging over cases reproduces the naive CFR for every draw
@@ -160,7 +160,8 @@ test_that("posterior_prob_death gives an unresolved case's pi near prob or 0/1",
   pi <- posterior_prob_death(fit)
   pi_df <- as.data.frame(pi)
   pi_mat <- as.matrix(pi_df[, grep("^pi\\[", names(pi_df))])
-  cens <- which(fit$data$outcome == .CURE_CENSORED)
+  cases <- .cfr_info(fit)$cases
+  cens <- which(cases$outcome == .CURE_CENSORED)
   expect_gt(length(cens), 0)
 
   # a censored case's pi lies strictly inside (0, 1)
@@ -168,7 +169,7 @@ test_that("posterior_prob_death gives an unresolved case's pi near prob or 0/1",
 
   # the least-followed-up censored case (smallest y) sits closest to prob;
   # its pi should not have moved as far towards 0 as the longest-followed one
-  y_cens <- fit$data$y[cens]
+  y_cens <- cases$y[cens]
   newest <- cens[which.min(y_cens)]
   oldest <- cens[which.max(y_cens)]
   prob_draws <- brms::posterior_linpred(

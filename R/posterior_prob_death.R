@@ -110,8 +110,10 @@
 #' `formula`, since the per-case parameters come from `posterior_linpred()`.
 #'
 #' @param object A cfrnow model fitted with [epidist::epidist()].
-#' @return A `draws_df` with one `pi[<i>]` column per case, in the row order
-#'   of `object$data`, holding posterior draws of the probability of death.
+#' @return A `draws_df` with one `pi[<i>]` column per case the fit kept,
+#'   where `<i>` is the case's row name in the data given to
+#'   [as_epidist_cure_model()], holding posterior draws of the probability of
+#'   death.
 #' @examples
 #' \dontrun{
 #' ll <- simulate_linelist(
@@ -135,11 +137,15 @@
 #' @export
 posterior_prob_death <- function(object) {
   info <- .cfr_info(object)
-  d <- object$data
+  d <- info$cases
   fam <- info$family
   scale_dpar <- if (fam == "lognormal") "sigma" else "shape"
+  # one column per case, expanded from the pattern each was aggregated into
   lp <- function(dpar) {
-    brms::posterior_linpred(object, dpar = dpar, transform = TRUE)
+    brms::posterior_linpred(
+      object,
+      dpar = dpar, transform = TRUE
+    )[, info$row, drop = FALSE]
   }
 
   prob <- lp("prob")
@@ -162,7 +168,7 @@ posterior_prob_death <- function(object) {
     loss_d = .ppc_loss(info, "death", lp),
     loss_r = loss_r
   )
-  colnames(pi_death) <- paste0("pi[", seq_len(ncol(pi_death)), "]")
+  colnames(pi_death) <- paste0("pi[", rownames(d), "]")
 
   # Draws come out in as_draws_df() row order (see .cfr_quantities()), so the
   # chain/iteration/draw ids line up with the pi columns computed above.

@@ -223,8 +223,8 @@ summarise_cfr <- function(object, probs = c(0.025, 0.5, 0.975),
     )
     low_info <- !is.na(prior_sd) && stats::sd(prob_obs) > info_tol * prior_sd
   }
-  n_cases <- nrow(object$data)
-  n_deaths <- sum(object$data$outcome == .CURE_DEATH)
+  n_cases <- sum(object$data$n)
+  n_deaths <- sum(object$data$n[object$data$outcome == .CURE_DEATH])
   attr(out, "naive_cfr") <- naive_cfr(n_deaths, n_cases)
   attr(out, "n_cases") <- n_cases
   attr(out, "n_deaths") <- n_deaths

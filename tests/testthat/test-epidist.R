@@ -215,7 +215,8 @@ test_that("stored case data line up with the rows brms keeps", {
       ))
       info <- .cfr_info(fit)
       expect_identical(info$cases$onset, expected)
-      expect_length(info$cases$onset, nrow(fit$data))
+      expect_length(info$row, length(expected))
+      expect_identical(sum(fit$data$n), length(expected))
     }
   }
 })
