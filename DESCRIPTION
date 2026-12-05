@@ -21,13 +21,12 @@ BugReports: https://github.com/epiforecasts/cfrnow/issues
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Depends:
-    distspec (>= 0.1.0),
     R (>= 4.1.0)
 Imports:
     brms (>= 2.23.0),
     checkmate,
+    distspec (>= 0.1.0),
     epidist (>= 1.0.0),
-    lifecycle,
     posterior,
     primarycensored (>= 1.5.2),
     rlang,
@@ -41,8 +40,9 @@ Suggests:
     testthat (>= 3.0.0)
 VignetteBuilder:
     knitr
+Remotes:
+    epinowcast/epidist
 Additional_repositories:
     https://stan-dev.r-universe.dev
 Config/testthat/edition: 3
-Config/roxygen2/version: 8.0.0
-RoxygenNote: 7.3.3
+Config/roxygen2/version: 8.1.0

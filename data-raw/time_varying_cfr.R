@@ -45,16 +45,16 @@ cure$week <- as.numeric(cure$onset - min(cure$onset)) %/% 7
 
 # A fixed (Ghani/Nishiura) onset-to-death delay isolates the time-varying-CFR
 # demonstration from the delay's uncertainty.
-onset_to_death <- LogNormal(meanlog = 2.41, sdlog = 0.51)
+onset_to_death <- brms::prior(constant(2.41), class = "Intercept") +
+  brms::prior(constant(-0.67), class = "Intercept", dpar = "sigma")
 
 # A fixed-df natural spline on the week enters `prob` as ordinary basis
 # columns with Normal priors, so there is no penalised-smooth variance
 # hyperparameter and hence no funnel: the model samples cleanly at the default
 # adapt_delta while still fitting a flexible curve.
-fit <- fit_cfr(
+fit <- epidist::epidist(
   cure,
-  delay = onset_to_death,
-  prob_prior = Beta(1, 1),
+  prior = onset_to_death,
   formula = brms::bf(mu ~ 1, prob ~ splines::ns(week, df = 3)),
   backend = "cmdstanr", chains = 4, cores = 4, iter = 1000, refresh = 0,
   seed = 1

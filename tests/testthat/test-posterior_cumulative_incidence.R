@@ -1,5 +1,5 @@
 test_that("posterior_cumulative_incidence rejects objects that are not cfrnow fits", {
-  expect_error(posterior_cumulative_incidence(1), "must come from fit_cfr")
+  expect_error(posterior_cumulative_incidence(1), "cfrnow model")
 })
 
 test_that(".delay_cdf matches primarycensored at each time", {
@@ -72,11 +72,7 @@ test_that(".with_addition_terms fills only the missing response variables", {
 })
 
 test_that("posterior_cumulative_incidence is consistent with prob and the hazards", {
-  testthat::skip_if_not_installed("cmdstanr")
-  testthat::skip_if(
-    is.null(tryCatch(cmdstanr::cmdstan_version(), error = function(e) NULL)),
-    "cmdstan not installed"
-  )
+  skip_if_no_cmdstan()
 
   set.seed(3)
   ll <- simulate_linelist(
@@ -85,11 +81,9 @@ test_that("posterior_cumulative_incidence is consistent with prob and the hazard
   )
   ll$group <- sample(c("a", "b"), nrow(ll), replace = TRUE)
   d <- prepare_cfr_data(ll, obs_time = NULL, covariates = "group")
-  fit <- fit_cfr(d,
-    delay = LogNormal(meanlog = Normal(2.4, 0.2), sdlog = Normal(0.5, 0.15)),
-    recovery_delay = LogNormal(
-      meanlog = Normal(2.6, 0.2), sdlog = Normal(0.4, 0.15)
-    ),
+  fit <- epidist::epidist(as_epidist_cure_model(d),
+    prior = lognormal_prior(2.4, 0.2, -0.69, 0.3) +
+      lognormal_prior(2.6, 0.2, -0.92, 0.375, prefix = "r"),
     formula = brms::bf(mu ~ 1, prob ~ group),
     backend = "cmdstanr", chains = 1, iter = 300, warmup = 150,
     refresh = 0, seed = 1
@@ -144,18 +138,14 @@ test_that("posterior_cumulative_incidence is consistent with prob and the hazard
   )
 })
 
-test_that("posterior_cumulative_incidence returns death only without a recovery delay", {
-  testthat::skip_if_not_installed("cmdstanr")
-  testthat::skip_if(
-    is.null(tryCatch(cmdstanr::cmdstan_version(), error = function(e) NULL)),
-    "cmdstan not installed"
-  )
+test_that("posterior_cumulative_incidence returns death only without recorded recoveries", {
+  skip_if_no_cmdstan()
 
   set.seed(4)
   ll <- simulate_linelist(n = 200, cfr = 0.4, delay = LogNormal(2.4, 0.5))
   d <- prepare_cfr_data(ll, obs_time = NULL)
-  fit <- fit_cfr(d,
-    delay = LogNormal(meanlog = Normal(2.4, 0.2), sdlog = Normal(0.5, 0.15)),
+  fit <- epidist::epidist(as_epidist_cure_model(d),
+    prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
     backend = "cmdstanr", chains = 1, iter = 300, warmup = 150,
     refresh = 0, seed = 1
   )

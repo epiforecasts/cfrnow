@@ -21,12 +21,12 @@
 #' assume proportional hazards; covariates act on `prob` and on the delays
 #' separately.
 #'
-#' A fit without a `recovery_delay` returns death only. Its survivors never
+#' A fit without recorded recoveries returns death only. Its survivors never
 #' resolve in the model, so the cause-specific and subdistribution hazards
 #' coincide. Loss to follow-up only changes which outcomes get recorded and
 #' plays no part here.
 #'
-#' @param object A `cfrnow_fit` from [fit_cfr()].
+#' @param object A cfrnow model fitted with [epidist::epidist()].
 #' @param newdata A data frame with the covariates of the `prob` and delay
 #'   formulas, one row per covariate pattern. Defaults to the distinct
 #'   covariate patterns among the fitted cases, in the order they first appear
@@ -49,9 +49,8 @@
 #'   obs_time = max(ll$onset_date) - 5,
 #'   covariates = "group"
 #' )
-#' fit <- fit_cfr(d,
-#'   delay = LogNormal(Normal(2.4, 0.2), Normal(0.5, 0.15)),
-#'   formula = brms::bf(mu ~ group, prob ~ group)
+#' fit <- epidist::epidist(as_epidist_cure_model(d),
+#'   formula = brms::bf(mu ~ group, prob ~ group), chains = 1
 #' )
 #' groups <- data.frame(group = c("a", "b"))
 #'
@@ -79,9 +78,7 @@ posterior_cumulative_incidence <- function(object, newdata = NULL,
                                              "subdistribution_hazard"
                                            ),
                                            pwindow = 1) {
-  if (!inherits(object, "cfrnow_fit")) {
-    stop("`object` must come from fit_cfr().", call. = FALSE)
-  }
+  info <- .cfr_info(object)
   type <- match.arg(type)
   newdata <- .with_addition_terms(newdata %||% .covariate_patterns(object))
   times <- times %||% seq(0, ceiling(max(object$data$y)))
@@ -102,13 +99,13 @@ posterior_cumulative_incidence <- function(object, newdata = NULL,
   }
   prob <- lp("prob")
   incidence <- list(death = .cumulative_incidence(
-    prob, object$cfrnow$family, c("mu", "sigma", "shape"),
-    lp, eval_times, pwindow, object$cfrnow$delay_max %||% Inf
+    prob, info$family, c("mu", "sigma", "shape"),
+    lp, eval_times, pwindow, info$delay_max %||% Inf
   ))
-  if (isTRUE(object$cfrnow$use_recovery)) {
+  if (isTRUE(info$use_recovery)) {
     incidence$recovery <- .cumulative_incidence(
-      1 - prob, object$cfrnow$recovery_family, c("rmu", "rsigma", "rshape"),
-      lp, eval_times, pwindow, object$cfrnow$recovery_max %||% Inf
+      1 - prob, info$recovery_family, c("rmu", "rsigma", "rshape"),
+      lp, eval_times, pwindow, info$recovery_max %||% Inf
     )
   }
 

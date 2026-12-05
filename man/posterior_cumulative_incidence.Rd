@@ -13,7 +13,7 @@ posterior_cumulative_incidence(
 )
 }
 \arguments{
-\item{object}{A \code{cfrnow_fit} from \code{\link[=fit_cfr]{fit_cfr()}}.}
+\item{object}{A cfrnow model fitted with \code{\link[epidist:epidist]{epidist::epidist()}}.}
 
 \item{newdata}{A data frame with the covariates of the \code{prob} and delay
 formulas, one row per covariate pattern. Defaults to the distinct
@@ -58,7 +58,7 @@ are ratios of these draws. They vary with \code{t}, since the model does not
 assume proportional hazards; covariates act on \code{prob} and on the delays
 separately.
 
-A fit without a \code{recovery_delay} returns death only. Its survivors never
+A fit without recorded recoveries returns death only. Its survivors never
 resolve in the model, so the cause-specific and subdistribution hazards
 coincide. Loss to follow-up only changes which outcomes get recorded and
 plays no part here.
@@ -71,9 +71,8 @@ d <- prepare_cfr_data(ll,
   obs_time = max(ll$onset_date) - 5,
   covariates = "group"
 )
-fit <- fit_cfr(d,
-  delay = LogNormal(Normal(2.4, 0.2), Normal(0.5, 0.15)),
-  formula = brms::bf(mu ~ group, prob ~ group)
+fit <- epidist::epidist(as_epidist_cure_model(d),
+  formula = brms::bf(mu ~ group, prob ~ group), chains = 1
 )
 groups <- data.frame(group = c("a", "b"))
 
@@ -94,9 +93,8 @@ aggregate(hr ~ time, a, stats::median)
 }
 \seealso{
 Other fit:
-\code{\link[=fit_cfr]{fit_cfr()}},
 \code{\link[=posterior_prob_death]{posterior_prob_death()}},
 \code{\link[=pp_check_cfr]{pp_check_cfr()}},
-\code{\link[=summary.cfrnow_fit]{summary.cfrnow_fit()}}
+\code{\link[=summarise_cfr]{summarise_cfr()}}
 }
 \concept{fit}

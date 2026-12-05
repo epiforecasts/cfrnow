@@ -1,8 +1,8 @@
 test_that("posterior_prob_death rejects objects that are not cfrnow fits", {
-  expect_error(posterior_prob_death(1), "must come from fit_cfr")
+  expect_error(posterior_prob_death(1), "cfrnow model")
   expect_error(
     posterior_prob_death(structure(list(), class = "brmsfit")),
-    "must come from fit_cfr"
+    "cfrnow model"
   )
 })
 
@@ -122,17 +122,13 @@ test_that(".pi_death allows a censored case to have been lost", {
 })
 
 test_that("posterior_prob_death gives 0/1 draws matching outcome on a fully resolved fit", {
-  testthat::skip_if_not_installed("cmdstanr")
-  testthat::skip_if(
-    is.null(tryCatch(cmdstanr::cmdstan_version(), error = function(e) NULL)),
-    "cmdstan not installed"
-  )
+  skip_if_no_cmdstan()
 
   set.seed(1)
   ll <- simulate_linelist(n = 300, cfr = 0.4, delay = LogNormal(2.4, 0.5))
   d <- prepare_cfr_data(ll, obs_time = NULL) # every case resolved: no censoring
-  fit <- fit_cfr(d,
-    delay = LogNormal(meanlog = Normal(2.4, 0.2), sdlog = Normal(0.5, 0.15)),
+  fit <- epidist::epidist(as_epidist_cure_model(d),
+    prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
     backend = "cmdstanr", chains = 1, iter = 400, warmup = 200,
     refresh = 0, seed = 1
   )
@@ -148,19 +144,15 @@ test_that("posterior_prob_death gives 0/1 draws matching outcome on a fully reso
 })
 
 test_that("posterior_prob_death gives an unresolved case's pi near prob or 0/1", {
-  testthat::skip_if_not_installed("cmdstanr")
-  testthat::skip_if(
-    is.null(tryCatch(cmdstanr::cmdstan_version(), error = function(e) NULL)),
-    "cmdstan not installed"
-  )
+  skip_if_no_cmdstan()
 
   set.seed(2)
   ll <- simulate_linelist(
     n = 600, cfr = 0.4, onset_days = 40, delay = LogNormal(2.4, 0.5)
   )
   d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 2)
-  fit <- fit_cfr(d,
-    delay = LogNormal(meanlog = Normal(2.4, 0.2), sdlog = Normal(0.5, 0.15)),
+  fit <- epidist::epidist(as_epidist_cure_model(d),
+    prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
     backend = "cmdstanr", chains = 1, iter = 400, warmup = 200,
     refresh = 0, seed = 1
   )
