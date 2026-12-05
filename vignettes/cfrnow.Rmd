@@ -243,3 +243,6 @@ The correction fixes a *timing* bias, not the data. A death that never reaches
 the line list is treated as a survivor and biases `prob` down. Use the death
 *notification* date in `death_date` so the censoring absorbs any reporting lag;
 the delay the model then estimates is onset-to-notification.
+
+The delay and CFR are taken as the same for the whole outbreak unless you say
+otherwise. Put a formula on `prob`, such as a smooth on time, to let it vary.
