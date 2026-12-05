@@ -21,11 +21,13 @@ real cfrnow_<<family>>_lpmf(data int y, <<death_pars>>, real prob,
     return log1m(prob);
   } else {
     // On the log scale: the cdf can round to (just above) 1 for a long
-    // follow-up, where log1m() would reject the draw. The floor keeps such a
-    // case very unlikely instead of impossible, so the sampler can move.
+    // follow-up, where log1m() would reject the draw. The ternary floor keeps
+    // such a case very unlikely instead of impossible, and unlike fmin it
+    // passes a NaN on rather than hiding it.
     real log_fbar = primarycensored_lcdf(
         y | <<death_id>>, {<<death_reparam>>}, pwindow, 0.0,
         <<death_upper>>, <<primary_id>>, primary_params);
-    return log1m_exp(fmin(log(prob) + log_fbar, -1e-12));
+    real log_dead = log(prob) + log_fbar;
+    return log1m_exp(log_dead > -1e-12 ? -1e-12 : log_dead);
   }
 }
