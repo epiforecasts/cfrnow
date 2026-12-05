@@ -13,6 +13,7 @@
   epidist comes from GitHub.
 * `pp_check_cfr()` and the vignette figures use `epidist::theme_epidist()` and `epidist::epidist_palette()`.
 * `summarise_cfr()` computes the delay mean and sd with `epidist::add_summaries()`.
+* The README now follows the layout of `epidist`'s, with installation, resources and citation sections and a quickstart over the vignettes.
 
 # cfrnow 0.4.1
 
