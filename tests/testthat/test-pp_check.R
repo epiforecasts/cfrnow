@@ -6,6 +6,27 @@ test_that("pp_check_cfr rejects objects that are not cfrnow fits", {
   )
 })
 
+test_that("pp_check() dispatches a cfrnow fit to pp_check_cfr() before brms", {
+  local_mocked_bindings(pp_check_cfr = function(object, ...) list(...))
+  family <- structure(
+    list(cfrnow = list()),
+    class = c("cfrnow_family", "customfamily", "brmsfamily", "family")
+  )
+  fit <- structure(
+    list(family = family),
+    class = c("epidist_fit", "brmsfit")
+  )
+  expect_identical(brms::pp_check(fit, type = "delay"), list(type = "delay"))
+
+  # an epidist fit of another model goes on to brms's method
+  other <- structure(
+    list(family = brms::lognormal()),
+    class = c("epidist_fit", "brmsfit")
+  )
+  called <- tryCatch(brms::pp_check(other), error = function(e) "brms")
+  expect_false(identical(called, list()))
+})
+
 test_that(".cfr_ppc_stats counts deaths and replays truncation", {
   set.seed(1)
   nd <- 20
