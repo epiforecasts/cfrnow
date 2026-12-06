@@ -292,8 +292,8 @@ epidist_family_model.epidist_cure_model <- function(data, family, ...) {
     dpars = dpars, links = links, type = "int",
     vars = c("vreal1[n]", "vreal2[n]", "vreal3[n]", "primary_params"),
     loop = TRUE,
-    log_lik = function(i, prep, ...) rep(NA_real_, prep$ndraws),
-    posterior_predict = function(i, prep, ...) rep(NA_real_, prep$ndraws)
+    log_lik = .cfr_log_lik,
+    posterior_predict = .cfr_posterior_predict
   )
   fam$cfrnow <- .cfr_meta(data, family)
   class(fam) <- c("cfrnow_family", class(fam))

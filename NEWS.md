@@ -16,6 +16,8 @@
 * `as_epidist_cure_model()` takes `recovery_family`, `loss`, `delay_max` and `recovery_max` (#72 @seabbs-bot).
 * `epidist::delay_summary_draws()` and other epidist post-processing work on cfrnow fits without naming the delay family (#72 @seabbs-bot).
 * Threading with `brms::threading()` now works (#72 @seabbs-bot).
+* `brms::log_lik()`, `brms::loo()` and `brms::waic()` work on cfrnow fits.
+  `brms::posterior_predict()` stops and points to `pp_check_cfr()` (@seabbs-bot).
 
 ## Model and performance
 

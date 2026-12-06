@@ -172,10 +172,7 @@ expect_loglik_matches_stan <- function(fit) {
   expect_false(anyNA(ll))
   expect_equal(dim(ll), c(brms::ndraws(fit), nrow(fit$data)))
   draws <- posterior::as_draws_df(fit, variable = c("lp__", "lprior"))
-  expect_equal(
-    rowSums(ll), draws$lp__ - draws$lprior,
-    tolerance = 1e-6
-  )
+  expect_lt(max(abs(rowSums(ll) - (draws$lp__ - draws$lprior))), 1e-6)
   expect_error(brms::posterior_predict(fit), "pp_check_cfr()", fixed = TRUE)
 }
 
