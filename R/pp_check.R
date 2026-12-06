@@ -248,3 +248,55 @@ pp_check_cfr <- function(object, type = c("counts", "delay"), ndraws = 100) {
     .cfr_ppc_delay_plot(reps)
   }
 }
+
+#' Draw recorded whole-day delays under a bound
+#'
+#' A recorded delay is `floor(onset_frac + delay)`, and a bound applies to that
+#' sum, so offset and delay have to be drawn from their joint distribution
+#' conditioned on staying inside it. Conditioning the delay alone would leave
+#' the offset uniform, where the conditioning tilts it towards the early part
+#' of the day by a factor proportional to `F(max - offset)`.
+#'
+#' The offset is therefore drawn from that tilted density, by rejection against
+#' its largest value, `F(max)`; the delay then follows by inverting its CDF
+#' over `[0, F(max - offset)]`. Acceptance depends only on how much of the
+#' delay's mass sits in the last day before the bound, never on how far the
+#' distribution runs past it, so a delay whose bulk is well beyond the bound
+#' costs no more than one whose bulk is inside.
+#'
+#' @param n Number of delays to draw.
+#' @param d A list of the family's distribution and quantile functions
+#'   (`pdist`, `qdist`) and their named arguments (`args`), each a scalar or
+#'   a vector of `n`.
+#' @param delay_max The bound, or `Inf`.
+#' @return An integer-valued vector of `n` recorded delays (whole days).
+#' @noRd
+.draw_recorded <- function(n, d, delay_max) {
+  pd <- function(x, args) do.call(d$pdist, c(list(x), args))
+  qd <- function(u, args) do.call(d$qdist, c(list(u), args))
+  frac <- stats::runif(n)
+  if (is.infinite(delay_max)) {
+    return(floor(frac + qd(stats::runif(n), d$args)))
+  }
+  # each value is one value, or one per draw
+  at <- function(v, i) if (length(v) == 1) v else v[i]
+  args_at <- function(i) lapply(d$args, at, i = i)
+  ceiling_mass <- pd(delay_max, d$args)
+  if (any(ceiling_mass <= 0)) {
+    stop("the delay's `max` (", delay_max, " days) leaves it no probability; ",
+      "raise the max, or widen the delay.",
+      call. = FALSE
+    )
+  }
+  # Only the offsets still to be accepted are redrawn; testing the settled ones
+  # again would need every draw to accept at once, which never happens.
+  pending <- seq_len(n)
+  while (length(pending) > 0) {
+    frac[pending] <- stats::runif(length(pending))
+    accept <- stats::runif(length(pending)) * at(ceiling_mass, pending) <=
+      pd(delay_max - frac[pending], args_at(pending))
+    pending <- pending[!accept]
+  }
+  u <- stats::runif(n) * pd(delay_max - frac, d$args)
+  floor(frac + qd(u, d$args))
+}

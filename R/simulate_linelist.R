@@ -65,10 +65,9 @@ simulate_linelist <- function(n = 200, cfr = 0.5, delay, recovery = NULL,
 #' Used by [simulate_linelist()] for the onset-to-death and onset-to-recovery
 #' delays. The true onset is uniform within its recorded day, so a recorded
 #' delay is `floor(onset_frac + delay)` whole days, a doubly-interval-censored
-#' draw. A delay with a `max` bounds that recorded delay, as the likelihood
-#' of the model does, so the offset and the delay are drawn together and
-#' resampled as a pair until they fall inside the bound. Errors if any parameter
-#' is a prior rather than a fixed number.
+#' draw from [primarycensored::rpcens()]. A delay with a `max` bounds that
+#' recorded delay, as the likelihood of the model does. Errors if any
+#' parameter is a prior rather than a fixed number.
 #' @param n Number of delays to draw.
 #' @param delay A distspec delay distribution with fixed parameters.
 #' @return An integer-valued vector of `n` recorded delays (whole days).
@@ -84,15 +83,15 @@ sample_delay <- function(n, delay) {
   }
   d <- switch(fam,
     lognormal = list(
-      pdist = stats::plnorm, qdist = stats::qlnorm,
+      rdist = stats::rlnorm, pdist = stats::plnorm,
       args = list(meanlog = pars[["meanlog"]], sdlog = pars[["sdlog"]])
     ),
     gamma = list(
-      pdist = stats::pgamma, qdist = stats::qgamma,
+      rdist = stats::rgamma, pdist = stats::pgamma,
       args = list(shape = pars[["shape"]], rate = pars[["rate"]])
     ),
     weibull = list(
-      pdist = stats::pweibull, qdist = stats::qweibull,
+      rdist = stats::rweibull, pdist = stats::pweibull,
       args = list(shape = pars[["shape"]], scale = pars[["scale"]])
     )
   )
@@ -105,57 +104,17 @@ sample_delay <- function(n, delay) {
   # read the bound off the object: max() on a delay messages on the way
   mx <- attr(delay, "max")
   if (is.null(mx) || is.na(mx)) mx <- Inf
-  .draw_recorded(n, d, .delay_max(mx))
-}
-
-#' Draw recorded whole-day delays under a bound
-#'
-#' A recorded delay is `floor(onset_frac + delay)`, and a bound applies to that
-#' sum, so offset and delay have to be drawn from their joint distribution
-#' conditioned on staying inside it. Conditioning the delay alone would leave
-#' the offset uniform, where the conditioning tilts it towards the early part
-#' of the day by a factor proportional to `F(max - offset)`.
-#'
-#' The offset is therefore drawn from that tilted density, by rejection against
-#' its largest value, `F(max)`; the delay then follows by inverting its CDF
-#' over `[0, F(max - offset)]`. Acceptance depends only on how much of the
-#' delay's mass sits in the last day before the bound, never on how far the
-#' distribution runs past it, so a delay whose bulk is well beyond the bound
-#' costs no more than one whose bulk is inside.
-#'
-#' @param n Number of delays to draw.
-#' @param d A list of the family's distribution and quantile functions
-#'   (`pdist`, `qdist`) and their named arguments (`args`), each a scalar or
-#'   a vector of `n`.
-#' @param delay_max The bound, or `Inf`.
-#' @return An integer-valued vector of `n` recorded delays (whole days).
-#' @noRd
-.draw_recorded <- function(n, d, delay_max) {
-  pd <- function(x, args) do.call(d$pdist, c(list(x), args))
-  qd <- function(u, args) do.call(d$qdist, c(list(u), args))
-  frac <- stats::runif(n)
-  if (is.infinite(delay_max)) {
-    return(floor(frac + qd(stats::runif(n), d$args)))
-  }
-  # each value is one value, or one per draw
-  at <- function(v, i) if (length(v) == 1) v else v[i]
-  args_at <- function(i) lapply(d$args, at, i = i)
-  ceiling_mass <- pd(delay_max, d$args)
-  if (any(ceiling_mass <= 0)) {
-    stop("the delay's `max` (", delay_max, " days) leaves it no probability; ",
+  mx <- .delay_max(mx)
+  if (do.call(d$pdist, c(list(mx), d$args)) <= 0) {
+    stop("the delay's `max` (", mx, " days) leaves it no probability; ",
       "raise the max, or widen the delay.",
       call. = FALSE
     )
   }
-  # Only the offsets still to be accepted are redrawn; testing the settled ones
-  # again would need every draw to accept at once, which never happens.
-  pending <- seq_len(n)
-  while (length(pending) > 0) {
-    frac[pending] <- stats::runif(length(pending))
-    accept <- stats::runif(length(pending)) * at(ceiling_mass, pending) <=
-      pd(delay_max - frac[pending], args_at(pending))
-    pending <- pending[!accept]
-  }
-  u <- stats::runif(n) * pd(delay_max - frac, d$args)
-  floor(frac + qd(u, d$args))
+  # the onset is uniform within its recorded day and the event is recorded
+  # to the day
+  do.call(primarycensored::rpcens, c(
+    list(n = n, rdist = d$rdist, pwindow = 1, swindow = 1, D = mx),
+    d$args
+  ))
 }
