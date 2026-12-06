@@ -166,3 +166,24 @@ test_that("a bounded recorded delay is rejected even when loss is modelled", {
     "epidist_cure_model"
   )
 })
+
+test_that(".prob_prior_sd is exact and leaves the random seed alone", {
+  prior <- brms::prior_string("normal(0, 1.7)", class = "Intercept", dpar = "prob")
+  set.seed(1)
+  before <- .Random.seed
+  s1 <- .prob_prior_sd(prior)
+  expect_identical(.Random.seed, before)
+  expect_identical(.prob_prior_sd(prior), s1)
+})
+
+test_that("assert_epidist() rejects bad windows and counts", {
+  d <- data.frame(y = 5L, outcome = 1, pwindow = 1, swindow = 1, n = 1L)
+  d <- structure(d, class = c("epidist_cure_model", "data.frame"))
+  expect_null(assert_epidist(d))
+  bad <- d
+  bad$pwindow <- -1
+  expect_error(assert_epidist(bad))
+  bad <- d
+  bad$n <- NA
+  expect_error(assert_epidist(bad))
+})
