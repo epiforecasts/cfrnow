@@ -130,21 +130,19 @@ The function below returns both estimates for each onset week, as medians with 9
 
 ```{r weekly}
 weekly_estimates <- function(fit, cure) {
-  pi <- posterior::as_draws_matrix(posterior_prob_death(fit))
-  # pi columns are named by each case's row in `cure`
-  case <- sub("^pi\\[(.*)\\]$", "\\1", colnames(pi))
-  cases <- cure[match(case, rownames(cure)), ]
+  cases <- as.data.frame(cure)
   cases$n <- 1
-  week <- cases$week
   prob <- brms::posterior_epred(fit, newdata = cases, dpar = "prob")
-  fatal <- matrix(rbinom(length(pi), 1, pi), nrow(pi))
-  draws <- data.table(
-    draw = seq_len(nrow(pi)), week = rep(week, each = nrow(pi)),
-    prob = as.vector(prob), nowcast = as.vector(fatal)
-  )
-  by_week <- draws[, .(prob = mean(prob), nowcast = mean(nowcast)),
-    by = .(draw, week)
+  prob <- data.table(
+    draw = rep(seq_len(nrow(prob)), times = ncol(prob)),
+    week = rep(cases$week, each = nrow(prob)), prob = as.vector(prob)
+  )[, .(prob = mean(prob)), by = .(draw, week)]
+  # one row per case and draw, with the case's columns first
+  pi <- as.data.table(posterior_prob_death(fit))
+  nowcast <- pi[, .(nowcast = mean(rbinom(.N, 1, pi))),
+    by = .(draw = .draw, week)
   ]
+  by_week <- merge(prob, nowcast, by = c("draw", "week"))
   melt(by_week, id.vars = c("draw", "week"), variable.name = "quantity")[
     , .(
       median = median(value), lower = quantile(value, 0.05),
