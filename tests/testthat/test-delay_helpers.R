@@ -102,6 +102,31 @@ test_that(".delay_cdf matches primarycensored at each time", {
   }
 })
 
+test_that(".delay_cdf matches primarycensored for gamma and Weibull delays", {
+  loc <- c(8, 12)
+  shape <- c(2, 3)
+  times <- c(0, 5, 15)
+  expected <- function(pdist, ...) {
+    sapply(times, function(t) {
+      primarycensored::pprimarycensored(
+        rep(t, 2), pdist,
+        pwindow = 1, L = -Inf, D = Inf, ..., check = FALSE
+      )
+    })
+  }
+  expect_equal(
+    .delay_cdf("gamma", times, 1, loc, shape),
+    expected(stats::pgamma, shape = shape, rate = shape / loc)
+  )
+  expect_equal(
+    .delay_cdf("weibull", times, 1, loc, shape),
+    expected(
+      stats::pweibull,
+      shape = shape, scale = loc / gamma(1 + 1 / shape)
+    )
+  )
+})
+
 test_that(".delay_cdf reaches 1 at a bounded delay's max", {
   f <- .delay_cdf("lognormal", c(10, 15, 20), 1, 2.4, 0.5, delay_max = 15)
   expected <- primarycensored::pprimarycensored(
