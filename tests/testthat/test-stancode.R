@@ -293,3 +293,10 @@ test_that("the cure family tells epidist its delay family", {
     expect_identical(delay$dpars, brms::brmsfamily(name)$dpars)
   }
 })
+
+test_that("an unsupported recovery family is rejected without recoveries", {
+  expect_error(
+    lognormal_cure(recovery_family = brms::exponential()),
+    "supports"
+  )
+})

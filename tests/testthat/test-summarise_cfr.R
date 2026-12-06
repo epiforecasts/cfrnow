@@ -112,3 +112,38 @@ test_that(".delay_summaries reports each family's mean and sd via epidist", {
     )$mean
   )
 })
+
+test_that("delay summaries match known means and sds for each family", {
+  m <- 12
+  k <- 2.5
+  gamma_sum <- .delay_summaries(
+    data.frame(b_Intercept = log(m), b_shape_Intercept = log(k)), "gamma"
+  )
+  expect_equal(gamma_sum$mean, m)
+  expect_equal(gamma_sum$sd, m / sqrt(k))
+  weibull_sum <- .delay_summaries(
+    data.frame(b_Intercept = log(m), b_shape_Intercept = log(k)), "weibull"
+  )
+  expect_equal(weibull_sum$mean, m)
+  expect_equal(
+    weibull_sum$sd, m * sqrt(gamma(1 + 2 / k) / gamma(1 + 1 / k)^2 - 1)
+  )
+  lognormal_sum <- .delay_summaries(
+    data.frame(b_Intercept = 2, b_sigma_Intercept = log(0.5)), "lognormal"
+  )
+  expect_equal(lognormal_sum$mean, exp(2 + 0.5^2 / 2))
+  # the recovery delay reads its own intercepts
+  rec <- .delay_summaries(
+    data.frame(b_rmu_Intercept = log(m), b_rshape_Intercept = log(k)),
+    "gamma", prefix = "r"
+  )
+  expect_equal(rec$mean, m)
+})
+
+test_that("post-processing rejects an object that is not a cfrnow fit", {
+  msg <- "must be a cfrnow model"
+  expect_error(summarise_cfr(data.frame()), msg)
+  expect_error(posterior_prob_death(data.frame()), msg)
+  expect_error(posterior_cumulative_incidence(data.frame()), msg)
+  expect_error(pp_check_cfr(data.frame()), msg)
+})
