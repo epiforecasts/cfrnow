@@ -28,14 +28,20 @@ jobs:
           use-public-rspm: true
           extra-repositories: https://stan-dev.r-universe.dev
 
-      # local::. installs cfrnow so the README's usage chunk runs; the fit chunk
-      # is eval = FALSE, so no CmdStan toolchain is needed here.
+      # local::. installs cfrnow so the README's summary and citation chunks
+      # run. No CmdStan toolchain is needed.
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           extra-packages: |
             local::.
             any::rmarkdown
+            any::allcontributors
           needs: readme
+
+      - name: Update contributors
+        if: github.ref == 'refs/heads/main'
+        run: allcontributors::add_contributors(format = "text")
+        shell: Rscript {0}
 
       - name: Render the README
         run: rmarkdown::render("README.Rmd")
