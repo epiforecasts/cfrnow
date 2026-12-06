@@ -61,6 +61,12 @@ test_that("summarise_cfr() applies the ascertainment correction to a real fit", 
     attr(down, "cfr_low_information"),
     attr(base, "cfr_low_information")
   )
+  # epidist's delay summaries work without naming the family, and match
+  # summarise_cfr() for an intercept-only delay
+  delays <- epidist::delay_summary_draws(fit)
+  expect_true(all(c("mean", "sd") %in% names(delays)))
+  delay_mean <- base[base$quantity == "delay_mean", "q50"]
+  expect_equal(stats::median(delays$mean), delay_mean, tolerance = 1e-6)
 })
 
 test_that(".prob_is_grouped detects a grouped prob formula", {

@@ -277,3 +277,19 @@ test_that("identical cases are aggregated into weighted patterns", {
   expect_lt(nrow(plain), nrow(agg))
   expect_true(grepl("weights", stancode_for(cure), fixed = TRUE))
 })
+
+test_that("the cure family tells epidist its delay family", {
+  cure <- lognormal_cure()
+  families <- list(
+    lognormal = brms::lognormal(),
+    gamma = stats::Gamma(link = "log"),
+    weibull = brms::weibull()
+  )
+  for (name in names(families)) {
+    family <- epidist::epidist_family(cure, family = families[[name]])
+    expect_s3_class(family, "cfrnow_family")
+    delay <- epidist::epidist_delay_family(family)
+    expect_identical(delay$name, name)
+    expect_identical(delay$dpars, brms::brmsfamily(name)$dpars)
+  }
+})
