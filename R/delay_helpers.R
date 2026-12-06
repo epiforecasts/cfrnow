@@ -8,10 +8,12 @@
 # arguments from the natural-scale `brms` parameters `loc` (`mu`) and `scale`
 # (the second parameter), from epidist::epidist_family_dist().
 .delay_native_params <- function(family, loc, scale) {
-  dist <- epidist::epidist_family_dist(family)
+  delay_dist <- epidist::epidist_family_dist(family)
   list(
-    pdist = dist$p, qdist = dist$q,
-    args = dist$args(stats::setNames(list(loc, scale), dist$dpars))
+    pdist = delay_dist$p, qdist = delay_dist$q,
+    args = delay_dist$args(
+      stats::setNames(list(loc, scale), delay_dist$dpars)
+    )
   )
 }
 
