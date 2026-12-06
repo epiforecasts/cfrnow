@@ -129,11 +129,11 @@ posterior_cumulative_incidence <- function(object, newdata = NULL,
   nd <- nrow(draws)
   nrows <- nrow(newdata)
   draw <- rep(seq_len(nd), times = nrows * length(times))
-  row <- rep(rep(seq_len(nrows), each = nd), times = length(times))
+  newdata_row <- rep(rep(seq_len(nrows), each = nd), times = length(times))
   out <- lapply(names(values), function(name) {
     tibble::tibble(
-      covariates[row, , drop = FALSE],
-      .row = row,
+      covariates[newdata_row, , drop = FALSE],
+      .row = newdata_row,
       draws[draw, ],
       time = rep(times, each = nd * nrows),
       outcome = name,
