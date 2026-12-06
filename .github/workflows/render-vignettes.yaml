@@ -1,22 +1,37 @@
-# Rebuilds the precomputed vignettes.
+# Rebuilds the precompiled vignettes and articles and opens a pull request
+# with them.
 #
-# Every vignette that fits a model is knitted here from a `.Rmd.orig` source
-# into a committed `.Rmd` holding static output, with its figures in
-# `vignettes/figures/`. That keeps the fits, and the Stan toolchain they need,
-# off the package build and check path.
+# Pages that fit models are written as `.Rmd.orig` files: the CRAN vignettes
+# in `vignettes/` and the pkgdown articles in `vignettes/articles/`. This
+# workflow knits each one to `<name>.Rmd`, with its figures in a `figures/`
+# folder beside it, so neither R CMD check nor pkgdown fits anything.
+# The knitted pages are only ever made here, never locally.
+#
+# The action runs when:
+# - an `.Rmd.orig`, the package code or this workflow changes on main
+# - it is run manually. On a branch other than main the knitted output is
+#   committed back to that branch, so a pull request can carry it.
+# - on the first day of each month, to catch changes in cfrnow or its
+#   dependencies
+# To see what a page will look like, run this workflow on your branch.
 on:
   push:
+    branches: [main]
     paths:
       - 'vignettes/*.Rmd.orig'
-      - 'vignettes/chunks/**'
+      - 'vignettes/articles/*.Rmd.orig'
       - 'R/**'
       - 'inst/stan/**'
-    branches: [main]
+      - .github/workflows/render-vignettes.yaml
+  schedule:
+    - cron: '0 6 1 * *'
   workflow_dispatch:
 
+# Knits are slow, so a newer push queues behind a running knit instead of
+# cancelling it. Otherwise frequent merges stop any knit finishing.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 name: render-vignettes
 
@@ -36,13 +51,17 @@ jobs:
       - uses: r-lib/actions/setup-r@v2
         with:
           use-public-rspm: true
-          extra-repositories: https://stan-dev.r-universe.dev
+          extra-repositories: 'https://epinowcast.r-universe.dev https://stan-dev.r-universe.dev'
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
+          # RcppEigen 0.5 breaks rstan compiles with AVX (stan-dev/rstan#1204).
           extra-packages: |
-            local::.
+            any::knitr
+            any::bookdown
             any::cmdstanr
+            local::.
+            RcppEigen@0.3.4.0.2
 
       - name: Install cmdstan
         uses: epinowcast/actions/install-cmdstan@v1
@@ -50,15 +69,23 @@ jobs:
           cmdstan-version: 'latest'
           num-cores: 2
 
-      - name: Render vignettes
+      - name: Knit vignettes and articles
         run: |
-          setwd("vignettes")
-          for (file in list.files(pattern = "[.]Rmd[.]orig$")) {
-            message("knitting ", file)
-            out <- sub("[.]orig$", "", file)
-            knitr::knit(file, out)
-            # knitr leaves trailing whitespace in printed output
-            writeLines(sub("[ \t]+$", "", readLines(out)), out)
+          # Outside a bookdown render knitr writes a plain markdown image,
+          # with no chunk label, so \@ref(fig:label) resolves to "??". This
+          # makes knitr write the labelled figure that bookdown numbers.
+          knitr::opts_knit$set(bookdown.internal.label = TRUE)
+          for (dir in file.path("vignettes", c(".", "articles"))) {
+            for (file in list.files(dir, pattern = "[.]Rmd[.]orig$")) {
+              message("knitting ", file.path(dir, file))
+              out <- sub("[.]orig$", "", file)
+              owd <- setwd(dir)
+              knitr::knit(file, out)
+              setwd(owd)
+              # knitr leaves trailing whitespace in printed output
+              path <- file.path(dir, out)
+              writeLines(sub("[ \t]+$", "", readLines(path)), path)
+            }
           }
         shell: Rscript {0}
 
@@ -66,14 +93,28 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: peter-evans/create-pull-request@v8
         with:
-          commit-message: "docs: rebuild precomputed vignettes"
-          title: "docs: rebuild precomputed vignettes"
+          commit-message: "docs: rebuild precompiled vignettes"
+          title: "docs: rebuild precompiled vignettes"
           body: |
-            Automated rebuild of the precomputed vignettes from their
-            `.Rmd.orig` sources.
-          branch: rebuild-precomputed-vignettes
+            Automated rebuild of the precompiled vignettes and articles from
+            their `.Rmd.orig` sources.
+          branch: rebuild-precompiled-vignettes
           reviewers: seabbs
           labels: documentation
           add-paths: |
             vignettes/*.Rmd
             vignettes/figures
+            vignettes/articles/*.Rmd
+            vignettes/articles/figures
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Commit to branch
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add vignettes/*.Rmd vignettes/articles/*.Rmd
+          git add vignettes/figures vignettes/articles/figures || true
+          git diff --cached --quiet && exit 0
+          git commit -m "docs: rebuild precompiled vignettes"
+          git push
