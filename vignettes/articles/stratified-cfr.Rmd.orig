@@ -129,7 +129,7 @@ fit_site <- function(formula) {
   epidist(
     cure,
     formula = formula, prior = delay_prior,
-    chains = 2, cores = 2, refresh = 0, seed = 1
+    backend = "cmdstanr", chains = 2, cores = 2, refresh = 0, seed = 1
   )
 }
 fit_pool <- fit_site(bf(mu ~ 1, prob ~ 1))

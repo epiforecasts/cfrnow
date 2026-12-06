@@ -164,7 +164,7 @@ fit <- function(cure, formula) {
   epidist(
     cure,
     prior = onset_to_death, formula = formula,
-    chains = 2, cores = 2, refresh = 0, seed = 1
+    backend = "cmdstanr", chains = 2, cores = 2, refresh = 0, seed = 1
   )
 }
 early <- prepare(7)

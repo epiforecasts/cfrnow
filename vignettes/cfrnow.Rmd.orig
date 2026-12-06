@@ -89,6 +89,7 @@ head(ll)
 
 This section sets the cut-off and counts what the line list shows by then.
 We set it three days before the last onset.
+
 ```{r prepare}
 cutoff <- max(ll$onset_date) - 3
 n_cases <- sum(ll$onset_date <= cutoff)
@@ -107,7 +108,10 @@ We fit it with `epidist()` and its default priors.
 
 ```{r fit, results = "hide"}
 cure <- as_epidist_cure_model(ll, obs_time = cutoff)
-fit <- epidist(cure, chains = 2, cores = 2, refresh = 0, seed = 1)
+fit <- epidist(
+  cure,
+  backend = "cmdstanr", chains = 2, cores = 2, refresh = 0, seed = 1
+)
 ```
 
 ::: {.alert .alert-primary}

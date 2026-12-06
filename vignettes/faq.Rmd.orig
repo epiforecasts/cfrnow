@@ -51,7 +51,7 @@ cure <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 3)
 
 fit <- epidist(
   cure,
-  chains = 2, cores = 2, refresh = 0, seed = 1
+  backend = "cmdstanr", chains = 2, cores = 2, refresh = 0, seed = 1
 )
 ```
 
@@ -91,7 +91,7 @@ Sparse data cannot tell the families apart, so refit with another family and com
 fit_gamma <- epidist(
   cure,
   family = stats::Gamma(link = "log"),
-  chains = 2, cores = 2, refresh = 0, seed = 1
+  backend = "cmdstanr", chains = 2, cores = 2, refresh = 0, seed = 1
 )
 ```
 
@@ -179,7 +179,7 @@ fit_tv <- epidist(
   cure_tv,
   formula = bf(mu ~ 1, prob ~ splines::ns(week, df = 3)),
   prior = fixed_delay,
-  chains = 2, cores = 2, refresh = 0, seed = 1
+  backend = "cmdstanr", chains = 2, cores = 2, refresh = 0, seed = 1
 )
 ```
 
@@ -299,6 +299,7 @@ The recovery delay parameters are the `r`-prefixed columns of the same draws.
 
 # How can I make fitting faster?
 
+Use the `cmdstanr` backend with `backend = "cmdstanr"` (see the README for installing CmdStan).
 Run chains in parallel with `cores`.
 For large line lists, within-chain threading also helps.
 Pass `threads = threading(2)` to `epidist()`.
