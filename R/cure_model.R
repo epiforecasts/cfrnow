@@ -84,8 +84,9 @@ as_epidist_cure_model <- function(data, recovery_family = NULL,
   assert_epidist(data)
   use_recovery <- any(data$outcome == .CURE_RECOVERY)
   attr(data, "use_recovery") <- use_recovery
-  if (use_recovery && !is.null(recovery_family)) {
-    attr(data, "recovery_family") <- .as_delay_family(recovery_family)
+  if (!is.null(recovery_family)) {
+    recovery_family <- .as_delay_family(recovery_family)
+    if (use_recovery) attr(data, "recovery_family") <- recovery_family
   }
   attr(data, "delay_max") <- .delay_max(delay_max)
   attr(data, "recovery_max") <- .delay_max(recovery_max)
