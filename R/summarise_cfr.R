@@ -7,27 +7,6 @@ naive_cfr <- function(n_deaths, n_cases) {
   if (n_cases == 0) NA_real_ else n_deaths / n_cases
 }
 
-#' Mean and sd (days) of a delay from its intercept draws
-#'
-#' Reads the delay's population-level intercepts, maps them to the response
-#' scale and summarises them with [epidist::add_summaries()]. The location is
-#' `mu` (meanlog for a lognormal, the log mean for gamma and Weibull) and the
-#' second parameter (`sigma` or `shape`) is log-linked. `prefix = "r"` reads
-#' the recovery delay's intercepts.
-#' @noRd
-.delay_summaries <- function(dr, family, prefix = "") {
-  shape <- if (family == "lognormal") "sigma" else "shape"
-  loc <- if (nzchar(prefix)) paste0("b_", prefix, "mu_Intercept") else
-    "b_Intercept"
-  pars <- data.frame(mu = dr[[loc]])
-  if (family != "lognormal") {
-    pars$mu <- exp(pars$mu)
-  }
-  pars[[shape]] <- exp(dr[[paste0("b_", prefix, shape, "_Intercept")]])
-  out <- epidist::add_summaries(pars, family = family)
-  list(mean = out$mean, sd = out$sd)
-}
-
 #' Correct the ascertained CFR for outcome-dependent ascertainment
 #'
 #' Shifts the logit-scale CFR draws by `-log(r)`; `r` = 1 leaves the CFR
@@ -41,83 +20,49 @@ naive_cfr <- function(n_deaths, n_cases) {
   stats::plogis(logit_cfr - log(ascertainment_ratio))
 }
 
-# Does the prob sub-formula carry predictors beyond an intercept?
-.prob_is_grouped <- function(object) {
-  cf <- object$formula$pforms$prob
-  if (is.null(cf)) {
-    return(FALSE)
-  }
-  tt <- stats::terms(cf)
-  length(attr(tt, "term.labels")) > 0L || attr(tt, "intercept") == 0L
-}
-
-# Per-group prob draws for a `prob ~ group` fit: one column per distinct
-# combination of the (factor/character) prob predictors, labelled by it.
-# Predicts the prob dpar on the fitted rows (parameterisation-agnostic,
-# includes any group-level effects), then applies the ascertainment shift.
-.prob_group_draws <- function(object, ascertainment_ratio) {
-  vars <- setdiff(all.vars(object$formula$pforms$prob), "prob")
-  dat <- object$data
-  discrete <- all(vapply(
-    dat[vars],
-    function(x) is.factor(x) || is.character(x) || is.logical(x),
-    logical(1)
-  ))
-  if (!discrete) {
-    stop("summarise_cfr() reports per-group CFRs for factor or character ",
-      "`prob` predictors; for a continuous predictor use ",
-      "brms::posterior_epred() ",
-      "with a newdata grid.",
-      call. = FALSE
-    )
-  }
-  ep <- brms::posterior_epred(object, dpar = "prob")
-  ep <- stats::plogis(stats::qlogis(ep) - log(ascertainment_ratio))
-  key <- interaction(dat[vars], drop = TRUE, sep = ".")
-  reps <- which(!duplicated(key))
-  labs <- as.character(key)[reps]
-  o <- order(labs)
-  mat <- ep[, reps[o], drop = FALSE]
-  colnames(mat) <- paste0("prob[", labs[o], "]")
-  mat
-}
-
-.cfr_quantities <- function(object, ascertainment_ratio = 1) {
+# Draws of each quantity in each stratum, as a draws_df with one column per
+# quantity and stratum, named `quantity[row]`.
+.cfr_quantities <- function(object, newdata, ascertainment_ratio = 1) {
   info <- .cfr_info(object)
-  dr <- posterior::as_draws_df(object)
-  grouped <- .prob_is_grouped(object)
-  if (!grouped && !"b_prob_Intercept" %in% posterior::variables(dr)) {
-    stop("summarise_cfr() needs an intercept-only or `prob ~ group` fit.",
-      call. = FALSE
+  nd <- .with_addition_terms(newdata)
+  linpred <- function(dpar, transform = TRUE) {
+    brms::posterior_linpred(
+      object, newdata = nd, dpar = dpar, transform = transform
     )
   }
-  d <- .delay_summaries(dr, info$family)
-  res <- if (grouped) {
-    as.data.frame(
-      .prob_group_draws(object, ascertainment_ratio),
-      check.names = FALSE
+  out <- list(
+    prob = .ascertainment_adjust(
+      linpred("prob", transform = FALSE), ascertainment_ratio
     )
-  } else {
-    data.frame(
-      prob = .ascertainment_adjust(
-        dr[["b_prob_Intercept"]],
-        ascertainment_ratio
-      )
-    )
-  }
-  res$delay_mean <- d$mean
-  res$delay_sd <- d$sd
+  )
+  delays <- as.data.frame(epidist::delay_summary_draws(object, newdata = nd))
+  as_matrix <- function(x) matrix(x, ncol = nrow(newdata))
+  delays <- delays[order(delays$.row, delays$.draw), ]
+  out$delay_mean <- as_matrix(delays$mean)
+  out$delay_sd <- as_matrix(delays$sd)
   if (isTRUE(info$use_recovery)) {
-    r <- .delay_summaries(dr, info$recovery_family, prefix = "r")
-    res$recovery_mean <- r$mean
-    res$recovery_sd <- r$sd
+    rfam <- info$recovery_family
+    rdpars <- brms::brmsfamily(rfam)$dpars
+    pars <- lapply(stats::setNames(rdpars, rdpars), function(dp) {
+      as.vector(linpred(paste0("r", dp)))
+    })
+    recovery <- epidist::add_summaries(
+      as.data.frame(pars), family = rfam
+    )
+    out$recovery_mean <- as_matrix(recovery$mean)
+    out$recovery_sd <- as_matrix(recovery$sd)
   }
   for (dpar in info$loss_dpars) {
     nm <- c(loss = "loss", dloss = "loss_death", rloss = "loss_recovery")[dpar]
-    res[[nm]] <- stats::plogis(dr[[paste0("b_", dpar, "_Intercept")]])
+    out[[nm]] <- linpred(dpar)
   }
-  # A grouped fit's cfr columns come from posterior_epred, which returns draws
-  # in as_draws_df order, so they line up with these chain/iteration ids.
+  cols <- unlist(lapply(names(out), function(q) {
+    m <- out[[q]]
+    colnames(m) <- paste0(q, "[", seq_len(ncol(m)), "]")
+    list(m)
+  }), recursive = FALSE)
+  res <- as.data.frame(do.call(cbind, cols), check.names = FALSE)
+  dr <- posterior::as_draws_df(object)
   res$.chain <- dr$.chain
   res$.iteration <- dr$.iteration
   res$.draw <- dr$.draw
@@ -140,9 +85,10 @@ naive_cfr <- function(n_deaths, n_cases) {
 #' the `cfr_low_information` attribute: `TRUE` when the CFR posterior sd exceeds
 #' `info_tol` times the prior sd.
 #'
-#' For a `prob ~ group` fit the CFR varies by group, so one `prob[<group>]` row
-#' is reported per group (grouping predictors must be factors or characters),
-#' and the `cfr_low_information` flag is `NA` (only defined for a single CFR).
+#' Each quantity is reported for each stratum of `newdata`, which defaults to
+#' [epidist::epidist_strata()]: one row per distinct combination of the
+#' formula's variables, as in `epidist`'s post-processing.
+#' The `cfr_low_information` flag is `NA` when there is more than one stratum.
 #'
 #' The CFR the model fits is the fatality risk among *ascertained* cases. When
 #' ascertainment is outcome-dependent -- fatal and non-fatal cases entering the
@@ -155,26 +101,25 @@ naive_cfr <- function(n_deaths, n_cases) {
 #' shift, sweep a range of `r` to show its leverage rather than trusting a
 #' single value.
 #'
-#' The delay summaries come from [epidist::add_summaries()] at the delay's
-#' population-level intercepts.
-#' For delay draws by stratum, use [epidist::delay_parameter_draws()] and
-#' [epidist::add_summaries()] directly, giving the delay family as `family`
-#' (for example `family = "lognormal"`).
-#' The recovery delay's parameters are the `r`-prefixed columns of the same
-#' draws.
+#' The delay summaries come from [epidist::delay_summary_draws()] in each
+#' stratum, and those of the recovery delay from [epidist::add_summaries()].
+#' Use [epidist::delay_summary_draws()] directly for the draws themselves.
 #'
 #' @param object A cfrnow model fitted with [epidist::epidist()].
+#' @param newdata A data frame of strata, with the variables of the model's
+#'   formulas.
+#'   `NULL`, the default, uses [epidist::epidist_strata()].
 #' @param probs Quantiles to report.
 #' @param info_tol Low-information threshold: flag when the CFR posterior sd is
 #'   more than this fraction of the prior sd. Defaults to 0.9.
 #' @param ascertainment_ratio Ratio `r` of the ascertainment probability of
 #'   fatal to non-fatal cases (see Details). A single positive number; defaults
 #'   to 1 (no correction).
-#' @return A data frame with one row per quantity: `prob` (or one
-#'   `prob[<group>]` row per group for a `prob ~ group` fit), `delay_mean` and
-#'   `delay_sd`, `recovery_mean` and `recovery_sd` for a two-outcome fit, and
-#'   `loss` (or `loss_death` and `loss_recovery`) for a fit with
-#'   `loss`. It carries `naive_cfr`, `n_cases`, `n_deaths`,
+#' @return A data frame with one row per stratum and quantity: the strata
+#'   columns first, then `quantity` and its summaries.
+#'   The quantities are `prob`, `delay_mean` and `delay_sd`,
+#'   `recovery_mean` and `recovery_sd` for a two-outcome fit, and `loss` (or
+#'   `loss_death` and `loss_recovery`) for a fit with `loss`. It carries `naive_cfr`, `n_cases`, `n_deaths`,
 #'   `cfr_prior_sd`, `cfr_low_information` and `ascertainment_ratio`
 #'   attributes.
 #' @family fit
@@ -190,7 +135,8 @@ naive_cfr <- function(n_deaths, n_cases) {
 #' summarise_cfr(fit, ascertainment_ratio = 2)
 #' }
 #' @export
-summarise_cfr <- function(object, probs = c(0.025, 0.5, 0.975),
+summarise_cfr <- function(object, newdata = NULL,
+                          probs = c(0.025, 0.5, 0.975),
                           info_tol = 0.9, ascertainment_ratio = 1) {
   .cfr_info(object)
   if (!is.numeric(ascertainment_ratio) || length(ascertainment_ratio) != 1 ||
@@ -199,7 +145,8 @@ summarise_cfr <- function(object, probs = c(0.025, 0.5, 0.975),
       call. = FALSE
     )
   }
-  qs <- .cfr_quantities(object, ascertainment_ratio)
+  strata <- as.data.frame(newdata %||% .covariate_patterns(object))
+  qs <- .cfr_quantities(object, strata, ascertainment_ratio)
   qcols <- paste0("q", probs * 100)
   sm <- posterior::summarise_draws(
     qs,
@@ -209,17 +156,26 @@ summarise_cfr <- function(object, probs = c(0.025, 0.5, 0.975),
     }), qcols),
     rhat = posterior::rhat, ess_bulk = posterior::ess_bulk
   )
-  out <- as.data.frame(sm)
-  names(out)[1] <- "quantity"
+  sm <- as.data.frame(sm)
+  quantity <- sub("\\[[0-9]+\\]$", "", sm$variable)
+  row <- as.integer(sub("^.*\\[([0-9]+)\\]$", "\\1", sm$variable))
+  order_rows <- order(match(quantity, unique(quantity)), row)
+  sm <- sm[order_rows, ]
+  out <- cbind(
+    strata[row[order_rows], , drop = FALSE],
+    quantity = quantity[order_rows],
+    sm[setdiff(names(sm), "variable")]
+  )
+  rownames(out) <- NULL
 
   # Weak identification is a single-CFR diagnostic: undo the shift and measure
   # the CFR spread on the fitted (r = 1) scale against the r = 1 prior sd.
-  # It is not defined for a grouped fit, where the CFR varies by group.
+  # It is not defined across strata, where the CFR varies.
   prior_sd <- .prob_prior_sd(object$prior)
   low_info <- NA
-  if ("prob" %in% posterior::variables(qs)) {
+  if (nrow(strata) == 1) {
     prob_obs <- stats::plogis(
-      stats::qlogis(posterior::extract_variable(qs, "prob")) +
+      stats::qlogis(posterior::extract_variable(qs, "prob[1]")) +
         log(ascertainment_ratio)
     )
     low_info <- !is.na(prior_sd) && stats::sd(prob_obs) > info_tol * prior_sd

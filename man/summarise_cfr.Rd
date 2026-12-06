@@ -6,6 +6,7 @@
 \usage{
 summarise_cfr(
   object,
+  newdata = NULL,
   probs = c(0.025, 0.5, 0.975),
   info_tol = 0.9,
   ascertainment_ratio = 1
@@ -13,6 +14,10 @@ summarise_cfr(
 }
 \arguments{
 \item{object}{A cfrnow model fitted with \code{\link[epidist:epidist]{epidist::epidist()}}.}
+
+\item{newdata}{A data frame of strata, with the variables of the model's
+formulas.
+\code{NULL}, the default, uses \code{\link[epidist:epidist_strata]{epidist::epidist_strata()}}.}
 
 \item{probs}{Quantiles to report.}
 
@@ -24,11 +29,11 @@ fatal to non-fatal cases (see Details). A single positive number; defaults
 to 1 (no correction).}
 }
 \value{
-A data frame with one row per quantity: \code{prob} (or one
-\verb{prob[<group>]} row per group for a \code{prob ~ group} fit), \code{delay_mean} and
-\code{delay_sd}, \code{recovery_mean} and \code{recovery_sd} for a two-outcome fit, and
-\code{loss} (or \code{loss_death} and \code{loss_recovery}) for a fit with
-\code{loss}. It carries \code{naive_cfr}, \code{n_cases}, \code{n_deaths},
+A data frame with one row per stratum and quantity: the strata
+columns first, then \code{quantity} and its summaries.
+The quantities are \code{prob}, \code{delay_mean} and \code{delay_sd},
+\code{recovery_mean} and \code{recovery_sd} for a two-outcome fit, and \code{loss} (or
+\code{loss_death} and \code{loss_recovery}) for a fit with \code{loss}. It carries \code{naive_cfr}, \code{n_cases}, \code{n_deaths},
 \code{cfr_prior_sd}, \code{cfr_low_information} and \code{ascertainment_ratio}
 attributes.
 }
@@ -48,9 +53,10 @@ identified and its posterior stays close to the prior. This is reported via
 the \code{cfr_low_information} attribute: \code{TRUE} when the CFR posterior sd exceeds
 \code{info_tol} times the prior sd.
 
-For a \code{prob ~ group} fit the CFR varies by group, so one \verb{prob[<group>]} row
-is reported per group (grouping predictors must be factors or characters),
-and the \code{cfr_low_information} flag is \code{NA} (only defined for a single CFR).
+Each quantity is reported for each stratum of \code{newdata}, which defaults to
+\code{\link[epidist:epidist_strata]{epidist::epidist_strata()}}: one row per distinct combination of the
+formula's variables, as in \code{epidist}'s post-processing.
+The \code{cfr_low_information} flag is \code{NA} when there is more than one stratum.
 
 The CFR the model fits is the fatality risk among \emph{ascertained} cases. When
 ascertainment is outcome-dependent -- fatal and non-fatal cases entering the
@@ -63,13 +69,9 @@ and defaults to 1 (no correction); because the correction is a post-hoc logit
 shift, sweep a range of \code{r} to show its leverage rather than trusting a
 single value.
 
-The delay summaries come from \code{\link[epidist:add_summaries]{epidist::add_summaries()}} at the delay's
-population-level intercepts.
-For delay draws by stratum, use \code{\link[epidist:delay_parameter_draws]{epidist::delay_parameter_draws()}} and
-\code{\link[epidist:add_summaries]{epidist::add_summaries()}} directly, giving the delay family as \code{family}
-(for example \code{family = "lognormal"}).
-The recovery delay's parameters are the \code{r}-prefixed columns of the same
-draws.
+The delay summaries come from \code{\link[epidist:delay_summary_draws]{epidist::delay_summary_draws()}} in each
+stratum, and those of the recovery delay from \code{\link[epidist:add_summaries]{epidist::add_summaries()}}.
+Use \code{\link[epidist:delay_summary_draws]{epidist::delay_summary_draws()}} directly for the draws themselves.
 }
 \examples{
 \dontrun{
