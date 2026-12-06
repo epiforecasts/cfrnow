@@ -37,3 +37,4 @@
 ^vignettes/.*_cache(/|$)
 ^vignettes/.*_files(/|$)
 ^vignettes/chunks$
+^vignettes/articles$
