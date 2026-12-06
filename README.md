@@ -33,11 +33,13 @@ fatal, dies at an interval-censored onset-to-death delay; cases still
 alive at the observation cut-off are right-censored, which corrects the
 downward bias of the naive deaths / cases ratio in real time. The delay
 is co-estimated with the censored delay distributions of
-‘primarycensored’, which adjust for interval censoring of both onset and
-death (Park et al. (2024)
-[doi:10.1101/2024.01.12.24301247](https://doi.org/10.1101/2024.01.12.24301247);
-Charniga et al. (2024)
-[doi:10.1371/journal.pcbi.1012520](https://doi.org/10.1371/journal.pcbi.1012520)).
+‘primarycensored’ (Abbott et al. 2026)
+[doi:10.5281/zenodo.13632839](https://doi.org/10.5281/zenodo.13632839),
+which adjust for interval censoring of both onset and death, building on
+Park et al. (2024)
+[doi:10.1101/2024.01.12.24301247](https://doi.org/10.1101/2024.01.12.24301247)
+and Charniga et al. (2024)
+[doi:10.1371/journal.pcbi.1012520](https://doi.org/10.1371/journal.pcbi.1012520).
 
 ## Quickstart
 
@@ -46,10 +48,14 @@ order:
 
 - To get started, [estimating a real-time CFR from a line
   list](https://epiforecasts.io/cfrnow/articles/cfrnow.html).
+- For the model behind it, [the cfrnow
+  model](https://epiforecasts.io/cfrnow/articles/model.html).
 - For CFRs by group, [stratified and partially pooled
   CFRs](https://epiforecasts.io/cfrnow/articles/stratified-cfr.html).
 - For a CFR that changes during an outbreak, [real-time CFR over
   time](https://epiforecasts.io/cfrnow/articles/real-time-cfr.html).
+- For common questions, [the
+  FAQ](https://epiforecasts.io/cfrnow/articles/faq.html).
 
 ## Installation
 
@@ -59,8 +65,6 @@ order:
 
 Installing the package
 </summary>
-
-<!-- TODO: add the CRAN install once cfrnow is on CRAN. -->
 
 You can install the latest version from our r-universe repository:
 
@@ -114,7 +118,7 @@ install.packages(
 cmdstanr::install_cmdstan()
 ```
 
-Then pass `backend = "cmdstanr"` to `fit_cfr()`.
+Then pass `backend = "cmdstanr"` to `epidist::epidist()`.
 
 </details>
 
@@ -150,7 +154,10 @@ methods and tools](https://community.epinowcast.org/c/projects/11).
 
 We welcome contributions and new contributors. Please check and add to
 the [issues](https://github.com/epiforecasts/cfrnow/issues), or open a
-[pull request](https://github.com/epiforecasts/cfrnow/pulls).
+[pull request](https://github.com/epiforecasts/cfrnow/pulls). See our
+[contributing
+guide](https://github.com/epiforecasts/cfrnow/blob/main/.github/CONTRIBUTING.md)
+for more information.
 
 ### How to make a bug report or feature request
 
@@ -182,7 +189,7 @@ citation("cfrnow")
 To cite package 'cfrnow' in publications use:
 
   Funk S (????). _cfrnow: Real-Time Case Fatality Ratio via a
-  Mixture-Cure Survival Model_. R package version 0.4.1,
+  Mixture-Cure Survival Model_. R package version 0.4.1.9000,
   <https://epiforecasts.io/cfrnow/>.
 
 A BibTeX entry for LaTeX users is
@@ -190,7 +197,7 @@ A BibTeX entry for LaTeX users is
   @Manual{,
     title = {cfrnow: Real-Time Case Fatality Ratio via a Mixture-Cure Survival Model},
     author = {Sebastian Funk},
-    note = {R package version 0.4.1},
+    note = {R package version 0.4.1.9000},
     url = {https://epiforecasts.io/cfrnow/},
   }
 ```
@@ -213,6 +220,37 @@ please cite the relevant papers. This may include:
   distributions of infectious
   diseases](https://doi.org/10.1371/journal.pcbi.1012520) by Charniga
   *et al.* (2024).
-- The [`epidist`](https://epidist.epinowcast.org/) and
-  [`primarycensored`](https://primarycensored.epinowcast.org/) packages,
-  using `citation("epidist")` and `citation("primarycensored")`.
+- The [`primarycensored`](https://primarycensored.epinowcast.org/)
+  package
+  ([doi:10.5281/zenodo.13632839](https://doi.org/10.5281/zenodo.13632839)),
+  which builds on Park *et al.* (2024) and Charniga *et al.* (2024),
+  using `citation("primarycensored")`.
+- The [`epidist`](https://epidist.epinowcast.org/) package, using
+  `citation("epidist")`.
+
+## Contributors
+
+<!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
+
+<!-- prettier-ignore-start -->
+
+<!-- markdownlint-disable -->
+
+All contributions to this project are gratefully acknowledged using the
+[`allcontributors` package](https://github.com/ropensci/allcontributors)
+following the [allcontributors](https://allcontributors.org)
+specification. Contributions of any kind are welcome!
+
+### Code
+
+<a href="https://github.com/epiforecasts/cfrnow/commits?author=sbfnk">sbfnk</a>
+
+### Issue Contributors
+
+<a href="https://github.com/epiforecasts/cfrnow/issues?q=is%3Aissue+commenter%3Aseabbs">seabbs</a>
+
+<!-- markdownlint-enable -->
+
+<!-- prettier-ignore-end -->
+
+<!-- ALL-CONTRIBUTORS-LIST:END -->
