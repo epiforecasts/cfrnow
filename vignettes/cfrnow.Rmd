@@ -17,9 +17,11 @@ vignette: >
 
 # Introduction
 
-During an outbreak, the case fatality ratio (CFR) is the probability that a case dies.
-Dividing deaths by cases underestimates it in real time, because recent cases have not yet had time to die.
-`cfrnow` corrects this with a mixture-cure survival model fitted with [epidist](https://epidist.epinowcast.org/).
+The case fatality ratio (CFR) is the probability that a case dies.
+During an outbreak, some cases are still *unresolved* at the *cut-off*, the date the line list was extracted: they have neither died nor recovered.
+Dividing deaths by cases counts them as survivors, so it underestimates the CFR.
+`cfrnow` corrects this with a mixture-cure survival model, the *cure model*, fitted with [epidist](https://epidist.epinowcast.org/).
+The [model schematic](https://epiforecasts.io/cfrnow/articles/model.html#overview) shows these pieces for four cases, and `vignette("model")` gives the maths.
 
 ## What are we going to do in this vignette
 
@@ -33,13 +35,12 @@ Dividing deaths by cases underestimates it in real time, because recent cases ha
 
 - Why deaths divided by cases is too low in real time.
   Here it gives 0.4 against a true CFR of 0.55.
-- How to fit `cfrnow` to a line list and read off the corrected CFR.
-  Here the corrected CFR is 0.58 (95% credible interval 0.52 to 0.64).
-- How to check that the fitted model reproduces the data.
+- How to fit the cure model to a line list and read off its CFR.
+  Here the cure model's CFR is 0.58 (95% credible interval 0.52 to 0.64).
+- How to check that the cure model reproduces the data.
 
 ## What might I need to know before starting
 
-`vignette("model")` describes the model.
 `cfrnow` models are `epidist` models, so the [epidist getting started vignette](https://epidist.epinowcast.org/articles/epidist.html) is useful background.
 `vignette("faq")` answers common questions.
 
@@ -61,6 +62,7 @@ library(tidybayes)
 
 # Simulating a line list
 
+We simulate a line list part-way through an outbreak, so the latest cases are still unresolved.
 A line list needs an `onset_date` and a `death_date`, which is `NA` for cases that have not died.
 We simulate 500 cases over 45 days with a true CFR of 0.55.
 The onset-to-death delay is lognormal with a mean of about 13 days.
@@ -85,8 +87,9 @@ head(ll)
 
 # Preparing the data at a cut-off
 
-We analyse the data three days before the last onset.
-`prepare_cfr_data()` marks each case as a death or as still unresolved at the cut-off.
+This section sets the cut-off and counts what the line list shows by then.
+We set it three days before the last onset.
+`prepare_cfr_data()` marks each case as a death or as unresolved at the cut-off.
 
 
 ``` r
@@ -98,10 +101,11 @@ c(cases = d$n_cases, deaths = d$n_deaths)
 naive <- d$n_deaths / d$n_cases
 ```
 
-Deaths divided by cases gives 0.4, well below the true 0.55.
+Deaths divided by cases gives 0.4, below the true 0.55.
 
 # Fitting the model
 
+This section fits the cure model.
 `as_epidist_cure_model()` turns the prepared data into an `epidist` model.
 We fit it with `epidist()` and its default priors.
 
@@ -121,6 +125,7 @@ See `vignette("faq")` for how to set one.
 
 # Summarising the CFR
 
+This section compares the cure model's CFR with deaths divided by cases and the truth.
 `summarise_cfr()` gives the CFR (`prob`) and the mean and standard deviation of the onset-to-death delay in days.
 
 
@@ -133,8 +138,7 @@ cfr
 #> 3   delay_sd  6.2694236  5.0772871  6.1939424  7.897728 1.001136 1068.823
 ```
 
-The corrected CFR is 0.58 (95% credible interval 0.52 to 0.64).
-It covers the true value, unlike the naive ratio (Figure \@ref(fig:cfr-plot)).
+The cure model's CFR is 0.58 (95% credible interval 0.52 to 0.64).
 
 <details><summary>Click to expand for code to plot the CFR posterior</summary>
 
@@ -161,7 +165,7 @@ cfr_plot <- ggplot(cfr_draws, aes(x = prob)) +
 
 </details>
 
-(ref:cfr-plot) Posterior of the CFR (grey) against the true CFR and the naive ratio.
+(ref:cfr-plot) Posterior of the cure model's CFR (grey) against the true CFR and deaths divided by cases.
 
 
 ``` r
@@ -169,20 +173,24 @@ cfr_plot
 ```
 
 <div class="figure">
-<img src="figures/cfrnow-cfr-plot-1.png" alt="Posterior density of the CFR centred near the true value of 0.55, with the naive deaths over cases ratio well below it."  />
+<img src="figures/cfrnow-cfr-plot-1.png" alt="Posterior density of the CFR centred near the true value of 0.55, with deaths divided by cases well below it."  />
 <p class="caption">(\#fig:cfr-plot)(ref:cfr-plot)</p>
 </div>
 
+The cure model's posterior covers the true 0.55, while deaths divided by cases, 0.4, lies below all of it (Figure \@ref(fig:cfr-plot)).
+
 # Checking the fit
 
-`pp_check_cfr()` compares data simulated from the fitted model with the observed data.
-By default it compares the number of cases in each outcome (Figure \@ref(fig:ppc-counts)).
+This section checks that the cure model reproduces the deaths and delays in the data.
+`pp_check_cfr()` simulates line lists from the fitted model, replays the cut-off and compares them with the observed data.
+By default it compares the number of deaths by the cut-off.
 
-(ref:ppc-counts) Deaths observed by the cut-off (line) against replicates from the fitted model.
+(ref:ppc-counts) Deaths observed by the cut-off (line) against replicates from the cure model.
 
 
 ``` r
-pp_check_cfr(fit)
+ppc_counts <- pp_check_cfr(fit)
+ppc_counts
 ```
 
 <div class="figure">
@@ -190,13 +198,19 @@ pp_check_cfr(fit)
 <p class="caption">(\#fig:ppc-counts)(ref:ppc-counts)</p>
 </div>
 
-`type = "delay"` compares the onset-to-death delays (Figure \@ref(fig:ppc-delay)).
 
-(ref:ppc-delay) Observed onset-to-death delays against replicates from the fitted model.
+
+The line list has 184 deaths by the cut-off.
+The replicates have a median of 184 (90% interval 162 to 205), so the observed count is typical of the cure model (Figure \@ref(fig:ppc-counts)).
+
+`type = "delay"` compares the onset-to-death delays of the deaths by the cut-off.
+
+(ref:ppc-delay) Distribution of the observed onset-to-death delays (black) against replicates from the cure model (blue).
 
 
 ``` r
-pp_check_cfr(fit, type = "delay")
+ppc_delay <- pp_check_cfr(fit, type = "delay")
+ppc_delay
 ```
 
 <div class="figure">
@@ -204,9 +218,14 @@ pp_check_cfr(fit, type = "delay")
 <p class="caption">(\#fig:ppc-delay)(ref:ppc-delay)</p>
 </div>
 
+
+
+The observed median delay is 9 days.
+The replicates' medians run from 8 to 10 days (90% interval), so the cure model reproduces the delays (Figure \@ref(fig:ppc-delay)).
+
 # Next steps
 
-- `vignette("model")` describes the model.
+- `vignette("model")` describes the cure model.
 - [Stratified and partially pooled CFRs](https://epiforecasts.io/cfrnow/articles/stratified-cfr.html) estimates CFRs by group.
 - [Real-time CFR over time](https://epiforecasts.io/cfrnow/articles/real-time-cfr.html) estimates a CFR that changes over time.
 - `vignette("faq")` covers priors, delay families, recoveries and more.

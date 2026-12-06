@@ -16,7 +16,8 @@ vignette: >
 
 
 
-Here we answer common questions about `cfrnow`.
+Here we answer common questions about `cfrnow`'s mixture-cure model, the *cure model*.
+The examples use the line list from `vignette("cfrnow")`, analysed three days before the last onset.
 `cfrnow` models are `epidist` models, so the [epidist FAQ](https://epidist.epinowcast.org/articles/faq.html) applies too.
 If your question is not here, please open an [issue](https://github.com/epiforecasts/cfrnow/issues).
 
@@ -80,7 +81,7 @@ attr(summarise_cfr(fit), "cfr_low_information")
 The onset-to-death delay can be `lognormal()`, `Gamma(link = "log")` or `weibull()`.
 They differ in the weight of their tails.
 The tail sets how quickly a recent case starts to look like a survivor.
-Sparse data cannot tell the families apart, so refit with another family and compare (Figure \@ref(fig:family-plot)).
+Sparse data cannot tell the families apart, so refit with another family and compare.
 
 
 ``` r
@@ -121,6 +122,11 @@ family_plot
 <img src="figures/faq-family-plot-1.png" alt="Posterior densities of the CFR under a lognormal and a gamma delay, which largely overlap."  />
 <p class="caption">(\#fig:family-plot)(ref:family-plot)</p>
 </div>
+
+
+
+The cure model's CFR is 0.58 (95% interval 0.52 to 0.64) with a lognormal delay and 0.57 (95% interval 0.51 to 0.64) with a gamma delay, against a true 0.55 (Figure \@ref(fig:family-plot)).
+Here the choice of family barely moves the CFR.
 
 The [epidist getting started vignette](https://epidist.epinowcast.org/articles/epidist.html) describes the delay parameters.
 For a lognormal delay the `Intercept` is the meanlog and the `sigma` intercept is log(sdlog).
@@ -209,7 +215,10 @@ tv_plot
 <p class="caption">(\#fig:time-varying-plot)(ref:time-varying-plot)</p>
 </div>
 
-The spline tracks the rise and widens in the latest weeks, where most cases are unresolved (Figure \@ref(fig:time-varying-plot)).
+
+
+The cure model with a spline in onset week gives 0.18 (90% interval 0.15 to 0.21) against a true 0.15 in week 0 and 0.60 (90% interval 0.56 to 0.64) against a true 0.60 in week 11 (Figure \@ref(fig:time-varying-plot)).
+The interval is widest in the latest weeks, where most cases are unresolved.
 The [real-time CFR article](https://epiforecasts.io/cfrnow/articles/real-time-cfr.html) uses a random walk over weeks instead.
 
 # Which death date should I use?
@@ -228,7 +237,7 @@ This is a concern wherever case finding centres on treatment centres.
 
 If you can say how much more likely a fatal case is to be ascertained than a non-fatal one, pass that ratio as `ascertainment_ratio` to `summarise_cfr()`.
 A ratio above 1 lowers the CFR and a ratio below 1 raises it.
-The ratio is assumed, not estimated, so show a range of values (Figure \@ref(fig:ascertainment-plot)).
+The ratio is assumed, not estimated, so show a range of values.
 
 
 ``` r
@@ -267,6 +276,11 @@ ascertainment_plot
 <img src="figures/faq-ascertainment-plot-1.png" alt="The CFR estimate falls as the assumed ascertainment ratio rises from 0.5 to 2."  />
 <p class="caption">(\#fig:ascertainment-plot)(ref:ascertainment-plot)</p>
 </div>
+
+
+
+The cure model's CFR is 0.58 (95% interval 0.52 to 0.64) with no ascertainment correction (Figure \@ref(fig:ascertainment-plot)).
+It falls to 0.41 (95% interval 0.35 to 0.47) if fatal cases are twice as likely to be ascertained, and rises to 0.73 (95% interval 0.68 to 0.78) if they are half as likely.
 
 # What if recoveries are only partly recorded?
 
