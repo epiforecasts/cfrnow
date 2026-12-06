@@ -64,8 +64,9 @@ naive_cfr <- function(n_deaths, n_cases) {
     logical(1)
   ))
   if (!discrete) {
-    stop("summary() reports per-group CFRs for factor or character `prob` ",
-      "predictors; for a continuous predictor use brms::posterior_epred() ",
+    stop("summarise_cfr() reports per-group CFRs for factor or character ",
+      "`prob` predictors; for a continuous predictor use ",
+      "brms::posterior_epred() ",
       "with a newdata grid.",
       call. = FALSE
     )
@@ -86,7 +87,7 @@ naive_cfr <- function(n_deaths, n_cases) {
   dr <- posterior::as_draws_df(object)
   grouped <- .prob_is_grouped(object)
   if (!grouped && !"b_prob_Intercept" %in% posterior::variables(dr)) {
-    stop("summary() needs an intercept-only or `prob ~ group` fit.",
+    stop("summarise_cfr() needs an intercept-only or `prob ~ group` fit.",
       call. = FALSE
     )
   }
@@ -179,7 +180,9 @@ naive_cfr <- function(n_deaths, n_cases) {
 #' @family fit
 #' @examples
 #' \dontrun{
-#' ll <- simulate_linelist(n = 500, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+#' ll <- simulate_linelist(
+#'   n = 500, cfr = 0.4, delay = distspec::LogNormal(2.4, 0.5)
+#' )
 #' d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
 #' fit <- epidist::epidist(as_epidist_cure_model(d), chains = 1)
 #' summarise_cfr(fit)
@@ -233,7 +236,7 @@ summarise_cfr <- function(object, probs = c(0.025, 0.5, 0.975),
 
 #' Prior sd of `prob` implied by a logit-scale Normal prior on its intercept
 #'
-#' Simulates the (0, 1)-scale sd from the `prob` intercept prior so
+#' Integrates the (0, 1)-scale sd from the `prob` intercept prior so
 #' [summarise_cfr()] can flag when the posterior is barely tighter than the
 #' prior. Returns `NA` when the prior is not a `normal(mean, sd)` on the prob
 #' intercept.
@@ -254,6 +257,13 @@ summarise_cfr <- function(object, probs = c(0.025, 0.5, 0.975),
   if (length(m) != 3) {
     return(NA_real_)
   }
-  draws <- stats::rnorm(1e5, as.numeric(m[2]), as.numeric(m[3]))
-  stats::sd(stats::plogis(draws))
+  m_mean <- as.numeric(m[2])
+  m_sd <- as.numeric(m[3])
+  moment <- function(k) {
+    stats::integrate(
+      function(x) stats::plogis(x)^k * stats::dnorm(x, m_mean, m_sd),
+      -Inf, Inf
+    )$value
+  }
+  sqrt(moment(2) - moment(1)^2)
 }
