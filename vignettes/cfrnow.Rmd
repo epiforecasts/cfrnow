@@ -36,7 +36,7 @@ The [model schematic](https://epiforecasts.io/cfrnow/articles/model.html#overvie
 - Why deaths divided by cases is too low in real time.
   Here it gives 0.39 against a true CFR of 0.55.
 - How to fit the cure model to a line list and read off its CFR.
-  Here the cure model's CFR is 0.59 (95% credible interval 0.53 to 0.65).
+  Here the cure model's CFR is 0.59 (95% credible interval 0.53 to 0.66).
 - How to check that the cure model reproduces the data.
 
 ## What might I need to know before starting
