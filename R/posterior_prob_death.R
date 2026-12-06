@@ -16,35 +16,33 @@
   }
 }
 
-# Distribution function of a delay at times `q`, censored for the day of onset
-# -- the censored branch of cure_lpmf_death.stan / cure_lpmf_two_outcome.stan,
-# evaluated here with primarycensored's R censored-CDF rather than its Stan
-# one. `loc` and `scale` are length-ndraws vectors of natural-scale delay
-# parameters for a single case (a column of posterior_linpred(transform =
-# TRUE)), and `pwindow` is that case's onset window. `delay_max` truncates the
-# delay where the likelihood does (Inf when unbounded): the censored CDF is
-# normalised by its value at the bound, as pprimarycensored() does for a
-# finite `D`, which it will not do for vectors of parameters. `q` matches
-# the parameter vectors' length so pprimarycensored() vectorises over draws;
-# `pwindow` stays a single value, as primarycensored main groups rows by a
-# vector `pwindow` and would reuse the first draw's parameters. Returns an
-# ndraws x length(q) matrix.
+# Distribution function of a delay, censored for the day of onset: the
+# censored branch of cure_lpmf_death.stan / cure_lpmf_two_outcome.stan,
+# evaluated with primarycensored's R censored CDF. `q`, `pwindow`, `loc` and
+# `scale` are recycled to one value per row, and each row has its own
+# parameters. `delay_max` truncates the delay where the likelihood does (Inf
+# when unbounded).
+.pcd_cdf <- function(family, q, pwindow, loc, scale, delay_max = Inf) {
+  np <- .delay_native_params(family, loc, scale)
+  do.call(primarycensored::pprimarycensored, c(
+    list(
+      q = q, pdist = np$pdist, pwindow = pwindow,
+      L = -Inf, D = delay_max, check = FALSE
+    ),
+    np$args
+  ))
+}
+
+# Distribution function of a delay at times `q` for a single case: `loc` and
+# `scale` are length-ndraws vectors of natural-scale delay parameters (a
+# column of posterior_linpred(transform = TRUE)), and `pwindow` is that case's
+# onset window. Returns an ndraws x length(q) matrix.
 .delay_cdf <- function(family, q, pwindow, loc, scale, delay_max = Inf) {
   nd <- length(loc)
-  np <- .delay_native_params(family, loc, scale)
-  cdf <- function(x) {
-    do.call(primarycensored::pprimarycensored, c(
-      list(
-        q = rep(x, nd), pdist = np$pdist, pwindow = pwindow,
-        L = -Inf, D = Inf, check = FALSE
-      ),
-      np$args
-    ))
-  }
-  at_max <- if (is.finite(delay_max)) cdf(delay_max) else 1
-  f <- vapply(q, function(x) {
-    if (x >= delay_max) rep(1, nd) else cdf(x) / at_max
-  }, numeric(nd))
+  f <- .pcd_cdf(
+    family, rep(q, each = nd), pwindow, rep(loc, length(q)),
+    rep(scale, length(q)), delay_max
+  )
   matrix(f, nd, length(q))
 }
 
@@ -52,10 +50,12 @@
 # `scale` are ndraws x ncases matrices, and `y` and `pwindow` are
 # length-ncases vectors, one value per case.
 .delay_survivor <- function(family, y, pwindow, loc, scale, delay_max = Inf) {
-  s <- vapply(seq_along(y), function(j) {
-    1 - .delay_cdf(family, y[j], pwindow[j], loc[, j], scale[, j], delay_max)
-  }, numeric(nrow(loc)))
-  matrix(s, nrow(loc), length(y))
+  nd <- nrow(loc)
+  s <- 1 - .pcd_cdf(
+    family, rep(y, each = nd), rep(pwindow, each = nd), as.vector(loc),
+    as.vector(scale), delay_max
+  )
+  matrix(s, nd, length(y))
 }
 
 # Bayes update of `prob` on a case's follow-up: p * U_D(y) / (p * U_D(y) +
@@ -176,12 +176,10 @@ posterior_prob_death <- function(object) {
   )[, info$row, drop = FALSE]
   colnames(pi_death) <- paste0("pi[", rownames(d), "]")
 
-  # Draws come out in as_draws_df() row order (see .cfr_quantities()), so the
-  # chain/iteration/draw ids line up with the pi columns computed above.
-  dr <- posterior::as_draws_df(object)
-  res <- as.data.frame(pi_death, check.names = FALSE)
-  res$.chain <- dr$.chain
-  res$.iteration <- dr$.iteration
-  res$.draw <- dr$.draw
+  # posterior_linpred() returns draws in chain order, as epidist numbers them.
+  res <- cbind(
+    as.data.frame(pi_death, check.names = FALSE),
+    epidist::epidist_draw_index(object)
+  )
   posterior::as_draws_df(res)
 }
