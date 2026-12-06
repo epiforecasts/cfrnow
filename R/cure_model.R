@@ -92,10 +92,10 @@ as_epidist_cure_model <- function(data, recovery_family = NULL,
   if (inherits(data, "cfrnow_data")) {
     data <- data$cases # one row per kept case
   }
-  stopifnot(c("y", "outcome", "pwindow", "swindow") %in% names(data))
   loss <- match.arg(loss)
   data <- as.data.frame(data)
   class(data) <- c("epidist_cure_model", "data.frame")
+  assert_epidist(data)
   use_recovery <- any(data$outcome == .CURE_RECOVERY)
   attr(data, "use_recovery") <- use_recovery
   if (use_recovery && !is.null(recovery_family)) {
@@ -247,7 +247,7 @@ assert_epidist.epidist_cure_model <- function(data, ...) {
   codes <- c(.CURE_DEATH, .CURE_RECOVERY, .CURE_RESOLVED, .CURE_CENSORED)
   checkmate::assert_data_frame(data)
   checkmate::assert_names(names(data), must.include = cols)
-  checkmate::assert_integerish(data$y)
+  checkmate::assert_integerish(data$y, lower = 0, any.missing = FALSE)
   checkmate::assert_subset(data$outcome, codes)
   checkmate::assert_numeric(data$pwindow, lower = 0, any.missing = FALSE)
   checkmate::assert_numeric(data$swindow, lower = 0, any.missing = FALSE)

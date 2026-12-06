@@ -12,8 +12,9 @@
                            loss_r = NULL) {
   nd <- nrow(cfr)
   n <- ncol(cfr)
-  # Each family's draws come from its brms mu-form: mu is the delay's mean and
-  # the second parameter is the family's own shape (sdlog for a lognormal).
+  # Each family's draws come from its brms mu-form: mu is the meanlog for a
+  # lognormal and the mean for gamma and Weibull, and the second parameter is
+  # the family's own shape (sdlog for a lognormal).
   # A recorded delay is the whole number of days from the recorded onset, so a
   # bound applies to the onset offset and the delay together; .draw_recorded()
   # draws them from the joint distribution the likelihood conditions on.
