@@ -36,7 +36,7 @@ jobs:
             local::.
           needs: website
 
-      # The vignettes that fit models are precomputed (see
+      # The pages that fit models are precompiled (see
       # render-vignettes.yaml), so the site builds without CmdStan.
       - name: Build site
         run: pkgdown::build_site_github_pages(new_process = FALSE, install = FALSE)

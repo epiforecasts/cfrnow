@@ -16,7 +16,8 @@ This guide covers the basics.
 - Add or update tests in `tests/testthat/` for any change to behaviour.
 - Run `devtools::document()`, `devtools::test()` and `lintr::lint_package()` before pushing.
 - Write documentation in UK English, one sentence per line.
-- Vignettes that fit models are knitted from `vignettes/*.Rmd.orig`. Edit the `.Rmd.orig`, not the knitted `.Rmd`.
+- Pages that fit models are `.Rmd.orig` files in `vignettes/` and `vignettes/articles/`. Edit the `.Rmd.orig`, not the knitted `.Rmd`.
+- The render-vignettes workflow knits them. Run it on your branch to update the knitted pages; do not knit them locally.
 
 ## Code of Conduct
 
