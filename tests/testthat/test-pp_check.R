@@ -150,6 +150,27 @@ test_that("the ppc plot helpers return ggplots", {
   expect_s3_class(.cfr_ppc_delay_plot(reps), "ggplot")
 })
 
+test_that("the ppc plots use epidist's theme and palette", {
+  skip_if_not_installed("ggplot2")
+  set.seed(3)
+  reps <- .cfr_ppc_stats(
+    matrix(0.4, 20, 50), matrix(2.4, 20, 50), matrix(0.5, 20, 50),
+    rep(30, 50), "lognormal", FALSE, NULL, NULL, NULL,
+    list(deaths = 15L, recoveries = NA_integer_, death_delays = c(5, 8, 12, 15))
+  )
+  counts <- .cfr_ppc_counts_plot(reps)
+  delay <- .cfr_ppc_delay_plot(reps)
+  theme <- epidist::theme_epidist()
+  expect_identical(counts$theme$legend.position, theme$legend.position)
+  expect_identical(delay$theme$legend.position, theme$legend.position)
+  expect_identical(
+    counts$layers[[1]]$aes_params$fill, epidist::epidist_palette()[1]
+  )
+  expect_identical(
+    delay$layers[[1]]$aes_params$colour, epidist::epidist_palette()[1]
+  )
+})
+
 test_that("pp_check_cfr returns ggplots and reproduces the death count", {
   skip_if_no_cmdstan()
   testthat::skip_if_not_installed("ggplot2")
