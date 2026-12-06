@@ -23,6 +23,9 @@ name: render-vignettes
 jobs:
   render-vignettes:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -69,6 +72,8 @@ jobs:
             Automated rebuild of the precomputed vignettes from their
             `.Rmd.orig` sources.
           branch: rebuild-precomputed-vignettes
+          reviewers: seabbs
+          labels: documentation
           add-paths: |
             vignettes/*.Rmd
             vignettes/figures
