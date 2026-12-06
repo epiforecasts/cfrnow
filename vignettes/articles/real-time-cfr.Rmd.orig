@@ -248,7 +248,7 @@ The prediction is then the realised fraction.
 The models differ most in weeks 10 and 11.
 Their cases are largely unresolved, which keeps their probabilities close to `prob`.
 
-- The constant model's `prob` of `r est("early", "constant", "prob", 11)` averages over the whole outbreak.
+- The constant model's `prob` of `r interval("early", "constant", "prob", 11)` averages over the whole outbreak.
   It pulls the prediction for week 11 down to `r interval("early", "constant", "nowcast", 11)`.
 - The random walk's `prob` for week 11 is `r interval("early", "random walk", "prob", 11)`.
   With few resolved cases in that week, it stays close to week 10, with a wide interval.
