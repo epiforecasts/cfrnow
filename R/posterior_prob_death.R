@@ -1,8 +1,7 @@
-# Native distribution parameters for a delay family, from posterior_linpred's
-# natural-scale `mu` and second parameter (the same reparameterisation
-# epidist_family()$param gives for cure_model.R's Stan template):
-# lognormal is already (meanlog, sdlog); gamma and weibull are mean-
-# parameterised in brms, so are converted to (shape, rate) and (shape, scale).
+# Native distribution parameters for a delay family, from the natural-scale
+# `mu` and second parameter. Lognormal is already (meanlog, sdlog). Gamma and
+# Weibull are mean-parameterised in brms, so become (shape, rate) and
+# (shape, scale).
 .delay_native_params <- function(family, loc, scale) {
   if (family == "lognormal") {
     list(pdist = stats::plnorm, args = list(meanlog = loc, sdlog = scale))

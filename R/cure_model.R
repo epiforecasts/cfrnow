@@ -1,25 +1,10 @@
 #' Real-time CFR as an `epidist` mixture-cure model
 #'
 #' `cfrnow` registers a mixture-cure survival model as an [epidist::epidist()]
-#' model type. Each case is fatal with probability `prob` and, when fatal, dies
-#' at an onset-to-death delay; cases still alive at the observation cut-off are
-#' right-censored, which corrects the downward bias of the naive deaths / cases
-#' ratio in real time. Because the model is an `epidist` subclass, `prob` and
-#' the delay both take `brms` formulas, e.g.
-#' `epidist(data, bf(mu ~ 1, prob ~ age), family = lognormal())`. `prob` is a
-#' CFR when the line list runs from onset to death; the same model fits a
-#' hospital fatality ratio or other outcome probability for a differently
-#' defined line list.
-#'
-#' With recorded recoveries, the fit becomes a two-outcome mixture-cure model
-#' that also times recoveries: a non-fatal case recovers at a second delay, so a
-#' recovered case contributes `(1 - prob) f_R(r)` and an unresolved case
-#' `prob (1 - F_D(t)) + (1 - prob)(1 - F_R(t))`. The recovery delay may use a
-#' different family from the death delay.
-#'
-#' The delay distribution's location is `mu` (as `epidist` expects); the cure
-#' probability `prob` is an additional dpar with a logit link. Supported delay
-#' families are `lognormal()`, `Gamma(link = "log")` and `weibull()`.
+#' model type.
+#' Each case is fatal with probability `prob` and, when fatal, dies after a
+#' delay.
+#' Build the data with [as_epidist_cure_model()], which describes the model.
 #'
 #' @name cfrnow-cure-model
 #' @keywords internal
@@ -43,7 +28,6 @@ NULL
 #' and the primary (`pwindow`) and secondary (`swindow`) censoring widths.
 #' Fit it with [epidist::epidist()].
 #'
-#' The data set the observation model.
 #' Recorded recoveries give the two-outcome model, which times them with a
 #' second delay.
 #' Cases still unresolved at their cut-off are right-censored.
@@ -91,11 +75,10 @@ as_epidist_cure_model <- function(data, recovery_family = NULL,
                                   ),
                                   delay_max = Inf, recovery_max = Inf) {
   if (inherits(data, "cfrnow_data")) {
-    data <- data$cases # one row per kept case
+    data <- data$cases
   }
   loss <- match.arg(loss)
   data <- as.data.frame(data)
-  # how many cases each row stands for
   if (is.null(data$n)) data$n <- 1L
   class(data) <- c("epidist_cure_model", "data.frame")
   assert_epidist(data)
@@ -294,7 +277,7 @@ epidist_family_model.epidist_cure_model <- function(data, family, ...) {
     rfam <- attr(data, "recovery_family")
     if (is.null(rfam)) rfam <- family
     .assert_delay_family(rfam, "recovery delay")
-    dpars <- c(dpars, paste0("r", rfam$dpars)) # recovery: own family
+    dpars <- c(dpars, paste0("r", rfam$dpars))
     links <- c(links, .delay_links(rfam))
   }
   loss_dpars <- attr(data, "loss_dpars")
@@ -489,9 +472,8 @@ epidist_model_prior.epidist_cure_model <- function(data, formula, ...) {
 }
 
 # Template holes for loss to follow-up. `parts` gives the Stan expression for
-# each half's loss probability (a dpar name, or a literal for a fixed one), and
-# "0" switches that half off, leaving the code it generates as it was before
-# loss was modelled. A recorded outcome also says the case was kept; an
+# each half's loss probability (a dpar name, or a literal for a fixed one). A
+# "0" part switches that half off and adds no loss terms. A recorded outcome also says the case was kept; an
 # unresolved case is a mixture over being lost and being genuinely unresolved.
 .loss_holes <- function(parts, dpars, use_recovery) {
   parts <- parts %||% list(death = "0", recovery = "0")
@@ -560,7 +542,7 @@ epidist_model_prior.epidist_cure_model <- function(data, formula, ...) {
 epidist_stancode.epidist_cure_model <- function(data, family, formula, ...) {
   family_name <- sub("^cfrnow_", "", family$name)
   loss_dpars <- intersect(c("loss", "dloss", "rloss"), family$dpars)
-  dpars <- setdiff(family$dpars, loss_dpars) # loss sits after the delay dpars
+  dpars <- setdiff(family$dpars, loss_dpars)
   prob_pos <- match("prob", dpars)
   delay_dpars <- dpars[seq_len(prob_pos - 1)]
   use_recovery <- prob_pos < length(dpars)

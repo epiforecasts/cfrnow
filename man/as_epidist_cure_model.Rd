@@ -38,7 +38,6 @@ and the primary (\code{pwindow}) and secondary (\code{swindow}) censoring widths
 Fit it with \code{\link[epidist:epidist]{epidist::epidist()}}.
 }
 \details{
-The data set the observation model.
 Recorded recoveries give the two-outcome model, which times them with a
 second delay.
 Cases still unresolved at their cut-off are right-censored.
