@@ -72,3 +72,37 @@ test_that(".prob_is_grouped detects a grouped prob formula", {
   expect_true(.prob_is_grouped(mk(brms::bf(mu ~ 1, prob ~ 0 + site))))
   expect_true(.prob_is_grouped(mk(brms::bf(mu ~ 1, prob ~ (1 | site)))))
 })
+
+test_that(".delay_summaries reports each family's mean and sd via epidist", {
+  dr <- data.frame(
+    b_Intercept = c(2.4, 2.0), b_sigma_Intercept = log(c(0.5, 0.3)),
+    b_shape_Intercept = log(c(2, 4)),
+    b_rmu_Intercept = c(2.8, 3.0), b_rsigma_Intercept = log(c(0.4, 0.6))
+  )
+  ln <- .delay_summaries(dr, "lognormal")
+  expect_equal(ln$mean, exp(c(2.4, 2.0) + c(0.5, 0.3)^2 / 2))
+  expect_equal(
+    ln$sd, sqrt(exp(c(0.5, 0.3)^2) - 1) * exp(c(2.4, 2.0) + c(0.5, 0.3)^2 / 2)
+  )
+  # gamma and Weibull use brms' mean parameterisation, so mu is the mean
+  gm <- .delay_summaries(dr, "gamma")
+  expect_equal(gm$mean, exp(c(2.4, 2.0)))
+  expect_equal(gm$sd, exp(c(2.4, 2.0)) / sqrt(c(2, 4)))
+  wb <- .delay_summaries(dr, "weibull")
+  k <- c(2, 4)
+  expect_equal(wb$mean, exp(c(2.4, 2.0)))
+  expect_equal(
+    wb$sd, exp(c(2.4, 2.0)) * sqrt(gamma(1 + 2 / k) / gamma(1 + 1 / k)^2 - 1)
+  )
+  # the recovery delay reads its own r-prefixed intercepts
+  rec <- .delay_summaries(dr, "lognormal", prefix = "r")
+  expect_equal(rec$mean, exp(c(2.8, 3.0) + c(0.4, 0.6)^2 / 2))
+  # the summaries are epidist's own
+  expect_equal(
+    ln$mean,
+    epidist::add_summaries(
+      data.frame(mu = c(2.4, 2.0), sigma = c(0.5, 0.3)),
+      family = "lognormal"
+    )$mean
+  )
+})
