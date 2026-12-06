@@ -28,8 +28,8 @@ articles:
   contents:
   - cfrnow
   - model
-  - stratified-cfr
-  - real-time-cfr
+  - articles/stratified-cfr
+  - articles/real-time-cfr
   - faq
 
 reference:

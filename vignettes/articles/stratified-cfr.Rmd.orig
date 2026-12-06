@@ -1,0 +1,221 @@
+---
+title: "Stratified and partially pooled CFRs"
+description: "Estimate CFRs by group with no, complete and partial pooling"
+output:
+  bookdown::html_vignette2:
+    fig_caption: yes
+    code_folding: show
+pkgdown:
+  as_is: true
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  fig.path = file.path("figures", "stratified-cfr-"),
+  collapse = TRUE,
+  comment = "#>",
+  message = FALSE,
+  warning = FALSE,
+  error = FALSE
+)
+```
+
+# Introduction
+
+The CFR often differs between groups, such as age groups or treatment centres.
+Fitting each group on its own gives noisy estimates for small groups.
+Fitting one CFR for all groups ignores the differences.
+Partial pooling sits between the two.
+Each group has its own CFR, and small groups are pulled towards the shared mean.
+
+## What are we going to do in this article
+
+1. Simulate a line list from six treatment centres, two large and four small.
+2. Fit three models: complete pooling, no pooling and partial pooling.
+3. Compare the CFR estimates for each centre with the truth.
+4. Let the onset-to-death delay vary by centre too.
+5. Check the fit with `pp_check_cfr()`.
+
+## What you will learn
+
+- Pooling is a change to the `prob` formula: `prob ~ 1`, `prob ~ 0 + site` or `prob ~ (1 | site)`.
+- For the large centres, the no-pool and partial-pool estimates are close.
+- The complete-pool CFR is 0.51 (95% credible interval 0.46 to 0.55).
+- For the small centres, partial pooling pulls the estimates towards this shared mean.
+- The CFR and delay for each centre come from `epidist_strata()` and `epidist`'s draw functions.
+
+## What might I need to know before starting
+
+Read `vignette("cfrnow")` first.
+The [epidist Ebola vignette](https://epidist.epinowcast.org/articles/ebola.html) shows partial pooling of delays.
+
+## Packages used in this article
+
+```{r packages}
+library(cfrnow)
+library(epidist)
+library(brms)
+library(distspec)
+library(dplyr)
+library(tidyr)
+library(purrr)
+library(ggplot2)
+library(tidybayes)
+```
+
+# Simulating six treatment centres
+
+Centres A and B are large, with 450 and 250 cases.
+Centres C to F have 15 to 20 cases each.
+The true CFRs spread around a common mean.
+Recoveries are recorded, so we fit the two-outcome model.
+
+```{r data}
+set.seed(20260714)
+sites <- tibble(
+  site = c("A", "B", "C", "D", "E", "F"),
+  n = c(450, 250, 20, 15, 15, 18),
+  cfr = c(0.45, 0.50, 0.30, 0.65, 0.35, 0.60)
+)
+death_delay <- LogNormal(mean = 11, sd = 6.5)
+recovery_delay <- LogNormal(mean = 16, sd = 8)
+
+ll <- sites |>
+  mutate(cases = map2(n, cfr, \(n, cfr) {
+    simulate_linelist(
+      n = n, cfr = cfr, delay = death_delay,
+      recovery = recovery_delay, onset_days = 45
+    )
+  })) |>
+  select(site, cases) |>
+  unnest(cases)
+
+d <- prepare_cfr_data(
+  ll, obs_time = as.Date("2026-02-20"), covariates = "site"
+)
+cure <- as_epidist_cure_model(d)
+```
+
+# Three fits: complete, no and partial pooling
+
+Only the `prob` formula changes between the three fits.
+The death and recovery delays are estimated in each.
+
+```{r fits, results = "hide"}
+# lognormal onset-to-death and onset-to-recovery delays: meanlog, log(sdlog)
+delay_prior <- prior(normal(2.4, 0.2), class = "Intercept") +
+  prior(normal(-0.69, 0.3), class = "Intercept", dpar = "sigma") +
+  prior(normal(2.7, 0.2), class = "Intercept", dpar = "rmu") +
+  prior(normal(-0.69, 0.3), class = "Intercept", dpar = "rsigma")
+fit_site <- function(formula) {
+  epidist(
+    cure,
+    formula = formula, prior = delay_prior,
+    backend = "cmdstanr", chains = 2, cores = 2, refresh = 0, seed = 1
+  )
+}
+fit_pool <- fit_site(bf(mu ~ 1, prob ~ 1))
+fit_sep <- fit_site(bf(mu ~ 1, prob ~ 0 + site))
+fit_partial <- fit_site(bf(mu ~ 1, prob ~ (1 | site)))
+```
+
+# Comparing the estimates
+
+For the complete-pool fit, `summarise_cfr()` gives one CFR.
+
+```{r summary-pool}
+pool <- summarise_cfr(fit_pool)
+pool
+pool_cfr <- filter(pool, quantity == "prob")
+```
+
+The complete-pool CFR is `r round(pool_cfr$q50, 2)` (95% credible interval `r round(pool_cfr$q2.5, 2)` to `r round(pool_cfr$q97.5, 2)`).
+
+For the grouped fits, `epidist_strata()` gives one row per centre.
+`add_linpred_draws()` from `tidybayes` adds draws of each centre's CFR.
+
+```{r site-cfr}
+site_cfr <- list("no pool" = fit_sep, "partial pool" = fit_partial) |>
+  map(\(fit) {
+    epidist_strata(fit) |>
+      add_linpred_draws(fit, dpar = "prob", transform = TRUE) |>
+      median_qi(prob)
+  }) |>
+  list_rbind(names_to = "approach")
+```
+
+<details><summary>Click to expand for code to plot the estimates by centre</summary>
+
+```{r shrinkage-code}
+estimates <- site_cfr |>
+  left_join(sites, by = "site") |>
+  mutate(label = reorder(paste0(site, " (n = ", n, ")"), n))
+
+shrinkage_plot <- ggplot(estimates, aes(y = label)) +
+  geom_vline(xintercept = pool_cfr$q50, linetype = "dotted") +
+  geom_pointrange(
+    aes(x = prob, xmin = .lower, xmax = .upper, colour = approach),
+    position = position_dodge(width = 0.5)
+  ) +
+  geom_point(aes(x = cfr), shape = 4, size = 2.5) +
+  scale_colour_epidist() +
+  labs(x = "CFR", y = NULL, colour = NULL) +
+  theme_epidist()
+```
+
+</details>
+
+(ref:shrinkage) CFR by centre, median and 95% credible interval. Crosses are the true CFRs and the dotted line is the complete-pool estimate.
+
+```{r shrinkage, fig.width = 6.5, fig.height = 4, fig.cap = "(ref:shrinkage)", fig.alt = "CFR estimates by centre from the no-pool and partial-pool fits. For centres A and B the two estimates nearly coincide. For the small centres C to F the partial-pool estimates sit closer to the complete-pool line."}
+shrinkage_plot
+```
+
+For the large centres A and B, the two estimates nearly coincide (Figure \@ref(fig:shrinkage)).
+For the small centres C to F, the no-pool intervals are wide.
+Partial pooling pulls these estimates towards the shared mean.
+This lowers their variance at the cost of some bias.
+
+# Varying the delay by centre
+
+The delay can differ between centres too.
+A pooled delay that looks irregular is often a mix of several.
+Here we pool the delay by centre as well as the CFR.
+
+```{r fit-both, results = "hide"}
+fit_both <- fit_site(bf(mu ~ (1 | site), prob ~ (1 | site)))
+```
+
+`add_delay_parameter_draws()` adds draws of the delay parameters for each centre.
+`add_summaries()` adds the mean and standard deviation of the delay.
+
+```{r delay-draws}
+delay_by_site <- epidist_strata(fit_both) |>
+  add_delay_parameter_draws(fit_both) |>
+  add_summaries(family = "lognormal")
+```
+
+```{r delay-summary}
+delay_by_site |>
+  group_by(site) |>
+  median_qi(mean)
+```
+
+(ref:delay-plot) Posterior of the mean onset-to-death delay by centre. The dashed line is the true mean of 11 days.
+
+```{r delay-plot, fig.width = 6, fig.height = 4, fig.cap = "(ref:delay-plot)", fig.alt = "Posterior densities of the mean onset-to-death delay by centre. Every density covers the true mean of 11 days, with wider densities for the small centres."}
+plot(delay_by_site, by = "site", pars = "mean", true_values = c(mean = 11))
+```
+
+All centres share the same true delay here, and every posterior covers it (Figure \@ref(fig:delay-plot)).
+The small centres have wide posteriors.
+
+# Checking the fit
+
+The real-time correction relies on the tail of the delay, so check that the fitted delay reproduces the observed delays (Figure \@ref(fig:ppcheck)).
+
+(ref:ppcheck) Observed onset-to-death delays (black) against replicates from the partial-pool fit (blue).
+
+```{r ppcheck, fig.width = 6.5, fig.height = 3.6, fig.cap = "(ref:ppcheck)", fig.alt = "Empirical distribution of the observed onset-to-death delays lying within the replicates from the partial-pool fit."}
+pp_check_cfr(fit_partial, type = "delay")
+```
