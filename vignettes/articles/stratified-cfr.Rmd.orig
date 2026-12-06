@@ -148,6 +148,7 @@ site_cfr <- list("no pool" = fit_sep, "partial pool" = fit_partial) |>
 
 ```{r shrinkage-code}
 estimates <- site_cfr |>
+  select(approach, site, prob, .lower, .upper) |>
   left_join(sites, by = "site") |>
   mutate(label = reorder(paste0(site, " (n = ", n, ")"), n))
 
