@@ -1,21 +1,3 @@
-# Native distribution parameters for a delay family, from posterior_linpred's
-# natural-scale `mu` and second parameter (the same reparameterisation
-# .family_stan_param() reads out of brms for cure_model.R's Stan template):
-# lognormal is already (meanlog, sdlog); gamma and weibull are mean-
-# parameterised in brms, so are converted to (shape, rate) and (shape, scale).
-.delay_native_params <- function(family, loc, scale) {
-  if (family == "lognormal") {
-    list(pdist = stats::plnorm, args = list(meanlog = loc, sdlog = scale))
-  } else if (family == "weibull") {
-    list(
-      pdist = stats::pweibull,
-      args = list(shape = scale, scale = loc / gamma(1 + 1 / scale))
-    )
-  } else {
-    list(pdist = stats::pgamma, args = list(shape = scale, rate = scale / loc))
-  }
-}
-
 # Distribution function of a delay at times `q`, censored for the day of onset
 # -- the censored branch of cure_lpmf_death.stan / cure_lpmf_two_outcome.stan,
 # evaluated here with primarycensored's R censored-CDF rather than its Stan
@@ -30,14 +12,19 @@
 # matrix.
 .delay_cdf <- function(family, q, pwindow, loc, scale, delay_max = Inf) {
   nd <- length(loc)
-  np <- .delay_native_params(family, loc, scale)
+  # The delay's distribution function and its native parameters, from the
+  # natural-scale `brms` parameters (`mu` and the second parameter)
+  delay_dist <- epidist::epidist_family_dist(family)
+  delay_args <- delay_dist$args(
+    stats::setNames(list(loc, scale), delay_dist$dpars)
+  )
   cdf <- function(x) {
     do.call(primarycensored::pprimarycensored, c(
       list(
-        q = rep(x, nd), pdist = np$pdist, pwindow = rep(pwindow, nd),
+        q = rep(x, nd), pdist = delay_dist$p, pwindow = rep(pwindow, nd),
         L = -Inf, D = Inf, check = FALSE
       ),
-      np$args
+      delay_args
     ))
   }
   at_max <- if (is.finite(delay_max)) cdf(delay_max) else 1
