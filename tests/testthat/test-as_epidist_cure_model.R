@@ -183,6 +183,13 @@ test_that("onset and other line-list columns are carried through", {
     as_epidist_cure_model(ll, obs_time = as.Date("2026-01-10")),
     "columns the model uses: y"
   )
+  # so is a column `n`, which the model reads as a case count
+  ll$y <- NULL
+  ll$n <- 5
+  expect_error(
+    as_epidist_cure_model(ll, obs_time = as.Date("2026-01-10")),
+    "columns the model uses: n"
+  )
 })
 
 test_that("a bounded delay simulates the recorded delays the model fits", {
