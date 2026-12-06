@@ -35,8 +35,8 @@ The [model schematic](https://epiforecasts.io/cfrnow/articles/model.html#overvie
 ## What are we going to do in this vignette
 
 1. Simulate a line list part-way through an outbreak.
-2. Prepare it at an observation cut-off with `prepare_cfr_data()`.
-3. Fit the model with `epidist(as_epidist_cure_model(d))`.
+2. Build the cure model at an observation cut-off with `as_epidist_cure_model()`.
+3. Fit it with `epidist()`.
 4. Summarise the CFR with `summarise_cfr()`.
 5. Check the fit with `pp_check_cfr()`.
 
@@ -89,13 +89,12 @@ head(ll)
 
 This section sets the cut-off and counts what the line list shows by then.
 We set it three days before the last onset.
-`prepare_cfr_data()` marks each case as a death or as unresolved at the cut-off.
-
 ```{r prepare}
 cutoff <- max(ll$onset_date) - 3
-d <- prepare_cfr_data(ll, obs_time = cutoff)
-c(cases = d$n_cases, deaths = d$n_deaths)
-naive <- d$n_deaths / d$n_cases
+n_cases <- sum(ll$onset_date <= cutoff)
+n_deaths <- sum(ll$death_date <= cutoff, na.rm = TRUE)
+c(cases = n_cases, deaths = n_deaths)
+naive <- n_deaths / n_cases
 ```
 
 Deaths divided by cases gives `r round(naive, 2)`, below the true `r true_cfr`.
@@ -103,14 +102,12 @@ Deaths divided by cases gives `r round(naive, 2)`, below the true `r true_cfr`.
 # Fitting the model
 
 This section fits the cure model.
-`as_epidist_cure_model()` turns the prepared data into an `epidist` model.
+`as_epidist_cure_model()` marks each case as a death or as unresolved at the cut-off, and returns one row per case.
 We fit it with `epidist()` and its default priors.
 
 ```{r fit, results = "hide"}
-fit <- epidist(
-  as_epidist_cure_model(d),
-  backend = "cmdstanr", chains = 2, cores = 2, refresh = 0, seed = 1
-)
+cure <- as_epidist_cure_model(ll, obs_time = cutoff)
+fit <- epidist(cure, chains = 2, cores = 2, refresh = 0, seed = 1)
 ```
 
 ::: {.alert .alert-primary}
@@ -180,7 +177,7 @@ ppc_counts
 rep_deaths <- quantile(ppc_counts$data$n, c(0.05, 0.5, 0.95))
 ```
 
-The line list has `r d$n_deaths` deaths by the cut-off.
+The line list has `r n_deaths` deaths by the cut-off.
 The replicates have a median of `r round(rep_deaths[2])` (90% interval `r round(rep_deaths[1])` to `r round(rep_deaths[3])`), so the observed count is typical of the cure model (Figure \@ref(fig:ppc-counts)).
 
 `type = "delay"` compares the onset-to-death delays of the deaths by the cut-off.

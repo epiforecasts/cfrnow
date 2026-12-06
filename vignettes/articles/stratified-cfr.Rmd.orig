@@ -60,7 +60,7 @@ knitr::kable(
 - For the large centres, the no-pool and partial-pool models give close estimates.
 - The complete-pool model's CFR is 0.51 (95% credible interval 0.46 to 0.55).
 - For the small centres, the partial-pool model pulls the estimates towards this shared mean.
-- The CFR and delay for each centre come from `epidist_strata()` and `epidist`'s draw functions.
+- The CFR and delay for each centre come from `summarise_cfr()` and `delay_summary_draws()`.
 
 ## What might I need to know before starting
 
@@ -110,10 +110,7 @@ ll <- sites |>
   select(site, cases) |>
   unnest(cases)
 
-d <- prepare_cfr_data(
-  ll, obs_time = as.Date("2026-02-20"), covariates = "site"
-)
-cure <- as_epidist_cure_model(d)
+cure <- as_epidist_cure_model(ll, obs_time = as.Date("2026-02-20"))
 ```
 
 # Three fits: complete, no and partial pooling
@@ -132,7 +129,7 @@ fit_site <- function(formula) {
   epidist(
     cure,
     formula = formula, prior = delay_prior,
-    backend = "cmdstanr", chains = 2, cores = 2, refresh = 0, seed = 1
+    chains = 2, cores = 2, refresh = 0, seed = 1
   )
 }
 fit_pool <- fit_site(bf(mu ~ 1, prob ~ 1))
@@ -153,16 +150,11 @@ pool_cfr <- filter(pool, quantity == "prob")
 
 The complete-pool model's CFR is `r round(pool_cfr$q50, 2)` (95% credible interval `r round(pool_cfr$q2.5, 2)` to `r round(pool_cfr$q97.5, 2)`).
 
-For the no-pool and partial-pool models, `epidist_strata()` gives one row per centre.
-`add_linpred_draws()` from `tidybayes` adds draws of each centre's CFR.
+For the no-pool and partial-pool models, `summarise_cfr()` gives one row per centre and quantity, with the centre first.
 
 ```{r site-cfr}
 site_cfr <- list("no pool" = fit_sep, "partial pool" = fit_partial) |>
-  map(\(fit) {
-    epidist_strata(fit) |>
-      add_linpred_draws(fit, dpar = "prob", transform = TRUE) |>
-      median_qi(prob)
-  }) |>
+  map(\(fit) filter(summarise_cfr(fit), quantity == "prob")) |>
   list_rbind(names_to = "approach")
 ```
 
@@ -170,7 +162,7 @@ site_cfr <- list("no pool" = fit_sep, "partial pool" = fit_partial) |>
 
 ```{r shrinkage-code}
 estimates <- site_cfr |>
-  select(approach, site, prob, .lower, .upper) |>
+  select(approach, site, prob = q50, .lower = q2.5, .upper = q97.5) |>
   left_join(sites, by = "site") |>
   mutate(label = reorder(paste0(site, " (n = ", n, ")"), n))
 

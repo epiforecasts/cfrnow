@@ -47,12 +47,11 @@ ll <- simulate_linelist(
   n = 500, cfr = 0.55, onset_days = 45,
   delay = LogNormal(mean = 12.75, sd = 7)
 )
-cure <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 3) |>
-  as_epidist_cure_model()
+cure <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 3)
 
 fit <- epidist(
   cure,
-  backend = "cmdstanr", chains = 2, cores = 2, refresh = 0, seed = 1
+  chains = 2, cores = 2, refresh = 0, seed = 1
 )
 ```
 
@@ -92,7 +91,7 @@ Sparse data cannot tell the families apart, so refit with another family and com
 fit_gamma <- epidist(
   cure,
   family = stats::Gamma(link = "log"),
-  backend = "cmdstanr", chains = 2, cores = 2, refresh = 0, seed = 1
+  chains = 2, cores = 2, refresh = 0, seed = 1
 )
 ```
 
@@ -172,14 +171,15 @@ ll_tv <- tibble(onset_day = sample.int(12 * 7, 4000, replace = TRUE) - 1) |>
 </details>
 
 ```{r fit-time-varying, results = "hide"}
-cure_tv <- prepare_cfr_data(ll_tv, obs_time = max(ll_tv$onset_date) + 21) |>
-  as_epidist_cure_model() |>
+cure_tv <- as_epidist_cure_model(
+  ll_tv, obs_time = max(ll_tv$onset_date) + 21
+) |>
   mutate(week = as.numeric(onset - min(onset)) %/% 7)
 fit_tv <- epidist(
   cure_tv,
   formula = bf(mu ~ 1, prob ~ splines::ns(week, df = 3)),
   prior = fixed_delay,
-  backend = "cmdstanr", chains = 2, cores = 2, refresh = 0, seed = 1
+  chains = 2, cores = 2, refresh = 0, seed = 1
 )
 ```
 
@@ -292,14 +292,13 @@ Or set `loss` in `as_epidist_cure_model()` to allow for outcomes that are never 
 
 # How do I get the delay for each stratum?
 
-`summarise_cfr()` gives the delay at the population level.
-For the delay in each stratum, use `delay_summary_draws()`, which gives draws of the delay parameters with its mean and standard deviation.
+`summarise_cfr()` gives the mean and standard deviation of the delay in each stratum.
+For their draws, use `delay_summary_draws()`, which gives draws of the delay parameters with its mean and standard deviation.
 The [stratified CFR article](https://epiforecasts.io/cfrnow/articles/stratified-cfr.html) does this for treatment centres.
 The recovery delay parameters are the `r`-prefixed columns of the same draws.
 
 # How can I make fitting faster?
 
-Use the `cmdstanr` backend with `backend = "cmdstanr"` (see the README for installing CmdStan).
 Run chains in parallel with `cores`.
 For large line lists, within-chain threading also helps.
 Pass `threads = threading(2)` to `epidist()`.
