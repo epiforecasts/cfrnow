@@ -36,6 +36,29 @@ loglik_rows <- function(prep) {
   )
 }
 
+# primarycensored's R functions recycle the parameters to the length of `x`,
+# so the reference evaluates one draw at a time.
+by_draw <- function(fun, ...) {
+  pars <- list(...)
+  vapply(seq_along(pars[[1]]), function(s) {
+    do.call(fun, lapply(pars, `[`, s))
+  }, numeric(1))
+}
+
+ref_pmf <- function(y, pdist, pwindow, D = Inf, ...) {
+  by_draw(function(...) {
+    primarycensored::dprimarycensored(
+      y, pdist, pwindow = pwindow, swindow = 1, D = D, ...
+    )
+  }, ...)
+}
+
+ref_cdf <- function(y, pdist, pwindow, D = Inf, ...) {
+  by_draw(function(...) {
+    primarycensored::pprimarycensored(y, pdist, pwindow = pwindow, D = D, ...)
+  }, ...)
+}
+
 test_that("the death-only log_lik matches an R reference", {
   mu <- c(2.2, 2.0)
   sigma <- c(0.6, 0.5)
@@ -50,16 +73,10 @@ test_that("the death-only log_lik matches an R reference", {
   ll <- loglik_rows(prep)
   expect_identical(dim(ll), c(2L, 5L))
   pmf <- function(y, pw) {
-    primarycensored::dprimarycensored(
-      y, stats::plnorm,
-      pwindow = pw, swindow = 1, D = Inf, meanlog = mu, sdlog = sigma
-    )
+    ref_pmf(y, stats::plnorm, pw, meanlog = mu, sdlog = sigma)
   }
   cdf <- function(y, pw) {
-    primarycensored::pprimarycensored(
-      y, stats::plnorm,
-      pwindow = pw, D = Inf, meanlog = mu, sdlog = sigma
-    )
+    ref_cdf(y, stats::plnorm, pw, meanlog = mu, sdlog = sigma)
   }
   expect_equal(ll[, 1], 2 * (log(prob) + log(pmf(4, 1))), tolerance = 1e-10)
   expect_equal(ll[, 2], log(prob) + log(pmf(9, 3)), tolerance = 1e-10)
@@ -83,13 +100,11 @@ test_that("a gamma delay with a max uses its native parameters", {
     cure_meta("gamma", delay_max = 30)
   )
   ll <- loglik_rows(prep)
-  pmf <- primarycensored::dprimarycensored(
-    4, stats::pgamma,
-    pwindow = 1, swindow = 1, D = 30, shape = shape, rate = shape / mu
+  pmf <- ref_pmf(
+    4, stats::pgamma, 1, D = 30, shape = shape, rate = shape / mu
   )
-  cdf <- primarycensored::pprimarycensored(
-    9, stats::pgamma,
-    pwindow = 1, D = 30, shape = shape, rate = shape / mu
+  cdf <- ref_cdf(
+    9, stats::pgamma, 1, D = 30, shape = shape, rate = shape / mu
   )
   expect_equal(ll[, 1], log(prob) + log(pmf), tolerance = 1e-10)
   expect_equal(ll[, 2], log1p(-prob * cdf), tolerance = 1e-10)
@@ -116,16 +131,10 @@ test_that("the two-outcome log_lik with loss matches an R reference", {
   )
   ll <- loglik_rows(prep)
   pmf <- function(y, ml, sl) {
-    primarycensored::dprimarycensored(
-      y, stats::plnorm,
-      pwindow = 1, swindow = 1, D = Inf, meanlog = ml, sdlog = sl
-    )
+    ref_pmf(y, stats::plnorm, 1, meanlog = ml, sdlog = sl)
   }
   surv <- function(y, ml, sl) {
-    1 - primarycensored::pprimarycensored(
-      y, stats::plnorm,
-      pwindow = 1, D = Inf, meanlog = ml, sdlog = sl
-    )
+    1 - ref_cdf(y, stats::plnorm, 1, meanlog = ml, sdlog = sl)
   }
   kept <- log1p(-loss)
   expect_equal(
@@ -160,7 +169,7 @@ test_that("posterior_predict stops and points to pp_check_cfr()", {
 expect_loglik_matches_stan <- function(fit) {
   ll <- brms::log_lik(fit)
   expect_false(anyNA(ll))
-  expect_identical(dim(ll), c(brms::ndraws(fit), nrow(fit$data)))
+  expect_equal(dim(ll), c(brms::ndraws(fit), nrow(fit$data)))
   draws <- posterior::as_draws_df(fit, variable = c("lp__", "lprior"))
   expect_equal(
     rowSums(ll), draws$lp__ - draws$lprior,
