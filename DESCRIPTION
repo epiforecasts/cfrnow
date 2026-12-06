@@ -35,6 +35,7 @@ Imports:
     stats,
     tibble
 Suggests:
+    bookdown,
     cmdstanr,
     dplyr,
     ggplot2,
@@ -42,6 +43,7 @@ Suggests:
     purrr,
     rmarkdown,
     testthat (>= 3.0.0),
+    tidybayes,
     tidyr
 VignetteBuilder:
     knitr

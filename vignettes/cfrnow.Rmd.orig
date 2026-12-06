@@ -1,7 +1,12 @@
 ---
 title: "Getting started with cfrnow"
 description: "Estimate a real-time case fatality ratio from a line list"
-output: rmarkdown::html_vignette
+output:
+  bookdown::html_vignette2:
+    fig_caption: yes
+    code_folding: show
+pkgdown:
+  as_is: true
 vignette: >
   %\VignetteIndexEntry{Getting started with cfrnow}
   %\VignetteEngine{knitr::rmarkdown}
@@ -17,7 +22,6 @@ knitr::opts_chunk$set(
   warning = FALSE,
   error = FALSE
 )
-source(file.path("chunks", "_precompute-setup.R"))
 ```
 
 # Introduction
@@ -30,7 +34,7 @@ Dividing deaths by cases underestimates it in real time, because recent cases ha
 
 1. Simulate a line list part-way through an outbreak.
 2. Prepare it at an observation cut-off with `prepare_cfr_data()`.
-3. Fit the model with `epidist::epidist(as_epidist_cure_model(d))`.
+3. Fit the model with `epidist(as_epidist_cure_model(d))`.
 4. Summarise the CFR with `summarise_cfr()`.
 5. Check the fit with `pp_check_cfr()`.
 
@@ -52,13 +56,16 @@ Dividing deaths by cases underestimates it in real time, because recent cases ha
 
 ```{r packages}
 library(cfrnow)
+library(epidist)
 library(distspec)
 library(dplyr)
 library(ggplot2)
+library(tidybayes)
 ```
 
+`epidist` fits the model.
 `distspec` gives the delay distributions for `simulate_linelist()`.
-`dplyr` and `ggplot2` are for the figures.
+`dplyr`, `ggplot2` and `tidybayes` are for the figures.
 
 # Simulating a line list
 
@@ -93,10 +100,10 @@ Deaths divided by cases gives `r round(naive, 2)`, well below the true `r true_c
 # Fitting the model
 
 `as_epidist_cure_model()` turns the prepared data into an `epidist` model.
-We fit it with `epidist::epidist()` and its default priors.
+We fit it with `epidist()` and its default priors.
 
 ```{r fit, results = "hide"}
-fit <- epidist::epidist(
+fit <- epidist(
   as_epidist_cure_model(d),
   backend = "cmdstanr", chains = 2, cores = 2, refresh = 0, seed = 1
 )
@@ -118,13 +125,13 @@ cfr
 ```
 
 The corrected CFR is `r round(cfr$q50[1], 2)` (95% credible interval `r round(cfr$q2.5[1], 2)` to `r round(cfr$q97.5[1], 2)`).
-It covers the true value, unlike the naive ratio (Figure 1).
+It covers the true value, unlike the naive ratio (Figure \@ref(fig:cfr-plot)).
 
 <details><summary>Click to expand for code to plot the CFR posterior</summary>
 
 ```{r cfr-plot-code}
-cfr_draws <- posterior::as_draws_df(fit, variable = "b_prob_Intercept") |>
-  as_tibble() |>
+cfr_draws <- fit |>
+  spread_draws(b_prob_Intercept) |>
   mutate(prob = plogis(b_prob_Intercept))
 references <- tibble(
   value = c(true_cfr, naive),
@@ -137,35 +144,41 @@ cfr_plot <- ggplot(cfr_draws, aes(x = prob)) +
     aes(xintercept = value, colour = estimate),
     linewidth = 1
   ) +
-  epidist::scale_colour_epidist() +
+  scale_colour_epidist() +
   labs(x = "CFR", y = "Posterior density", colour = NULL) +
-  epidist::theme_epidist()
+  theme_epidist()
 ```
 
 </details>
 
-```{r cfr-plot, fig.width = 6, fig.height = 3.5, fig.cap = "Figure 1: Posterior of the CFR (grey) against the true CFR and the naive ratio.", fig.alt = "Posterior density of the CFR centred near the true value of 0.55, with the naive deaths over cases ratio well below it."}
+(ref:cfr-plot) Posterior of the CFR (grey) against the true CFR and the naive ratio.
+
+```{r cfr-plot, fig.width = 6, fig.height = 3.5, fig.cap = "(ref:cfr-plot)", fig.alt = "Posterior density of the CFR centred near the true value of 0.55, with the naive deaths over cases ratio well below it."}
 cfr_plot
 ```
 
 # Checking the fit
 
 `pp_check_cfr()` compares data simulated from the fitted model with the observed data.
-By default it compares the number of cases in each outcome (Figure 2).
+By default it compares the number of cases in each outcome (Figure \@ref(fig:ppc-counts)).
 
-```{r ppc-counts, fig.width = 6, fig.height = 3.5, fig.cap = "Figure 2: Deaths observed by the cut-off (line) against replicates from the fitted model.", fig.alt = "Histogram of replicated death counts with the observed count near its centre."}
+(ref:ppc-counts) Deaths observed by the cut-off (line) against replicates from the fitted model.
+
+```{r ppc-counts, fig.width = 6, fig.height = 3.5, fig.cap = "(ref:ppc-counts)", fig.alt = "Histogram of replicated death counts with the observed count near its centre."}
 pp_check_cfr(fit)
 ```
 
-`type = "delay"` compares the onset-to-death delays (Figure 3).
+`type = "delay"` compares the onset-to-death delays (Figure \@ref(fig:ppc-delay)).
 
-```{r ppc-delay, fig.width = 6, fig.height = 3.5, fig.cap = "Figure 3: Observed onset-to-death delays against replicates from the fitted model.", fig.alt = "Observed onset-to-death delays against delays simulated from the fitted model."}
+(ref:ppc-delay) Observed onset-to-death delays against replicates from the fitted model.
+
+```{r ppc-delay, fig.width = 6, fig.height = 3.5, fig.cap = "(ref:ppc-delay)", fig.alt = "Observed onset-to-death delays against delays simulated from the fitted model."}
 pp_check_cfr(fit, type = "delay")
 ```
 
 # Next steps
 
 - `vignette("model")` describes the model.
-- `vignette("stratified-cfr")` estimates CFRs by group.
-- `vignette("real-time-cfr")` estimates a CFR that changes over time.
+- [Stratified and partially pooled CFRs](https://epiforecasts.io/cfrnow/articles/stratified-cfr.html) estimates CFRs by group.
+- [Real-time CFR over time](https://epiforecasts.io/cfrnow/articles/real-time-cfr.html) estimates a CFR that changes over time.
 - `vignette("faq")` covers priors, delay families, recoveries and more.
