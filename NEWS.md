@@ -1,18 +1,34 @@
 # cfrnow (development version)
 
+## Breaking changes
+
 * Fit with `epidist::epidist(as_epidist_cure_model(d))`, like any epidist model.
-  `fit_cfr()`, its distspec priors and `summary.cfrnow_fit()` are removed.
-  Priors are brms priors, with defaults from `epidist_model_prior()` and `epidist_family_prior()`.
-  `as_epidist_cure_model()` takes `recovery_family`, `loss`, `delay_max` and `recovery_max`.
+  `fit_cfr()`, its distspec priors, the `cfrnow_fit` class and its `print()` and `summary()` methods are removed.
   `summarise_cfr()` replaces `summary()`.
+  Priors are brms priors, with defaults from `epidist_model_prior()` and `epidist_family_prior()` (#72 @seabbs-bot).
+* distspec moves to Imports, so `library(cfrnow)` no longer attaches it.
+  Call `library(distspec)` or use `distspec::LogNormal()` in scripts that build delays.
+  It also no longer masks `stats::Gamma()` (#72 @seabbs-bot).
+* `posterior_prob_death()` and `posterior_cumulative_incidence()` return long tibbles of draws, with `.row`, `.chain`, `.iteration` and `.draw` columns (#72 @seabbs-bot).
+
+## New features
+
+* `as_epidist_cure_model()` takes `recovery_family`, `loss`, `delay_max` and `recovery_max` (#72 @seabbs-bot).
+* `epidist::delay_summary_draws()` and other epidist post-processing work on cfrnow fits without naming the delay family (#72 @seabbs-bot).
+* Threading with `brms::threading()` now works (#72 @seabbs-bot).
+
+## Model and performance
+
 * Cases that share their delay, windows, outcome and covariates are fitted once, weighted by their count.
-  On 1000 simulated cases a gradient is about 7 times faster.
-* Threading with `brms::threading()` now works.
-* The Stan likelihood no longer uses `fmin()`, which hid NaN, and is tested against an R reference.
-* distspec moves to Imports, so it no longer masks `stats::Gamma()`.
-  epidist comes from GitHub.
-* `pp_check_cfr()` and the vignette figures use `epidist::theme_epidist()` and `epidist::epidist_palette()`.
-* `summarise_cfr()` computes the delay mean and sd with `epidist::add_summaries()`.
+  On 1000 simulated cases a gradient is about 7 times faster (#74 @seabbs-bot).
+* The Stan likelihood no longer uses `fmin()`, which hid NaN, and is tested against an R reference (#72 @seabbs-bot).
+* The primary event Stan code comes from `epidist::epidist_primary_stancode()` and the censored delay functions from primarycensored (#72 @seabbs-bot).
+* `summarise_cfr()` computes the delay mean and sd with `epidist::add_summaries()` (#72 @seabbs-bot).
+
+## Documentation
+
+* `pp_check_cfr()` and the vignette figures use `epidist::theme_epidist()` and `epidist::epidist_palette()` (#72 @seabbs-bot).
+* epidist and primarycensored come from GitHub until their next releases (#72 @seabbs-bot).
 
 # cfrnow 0.4.1
 
