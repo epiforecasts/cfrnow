@@ -231,9 +231,9 @@ The prediction is then the realised fraction.
 The models differ most in weeks 10 and 11.
 Their cases are largely unresolved, which keeps their probabilities close to `prob`.
 
-- The constant model's `prob` of 0.34 averages over the whole outbreak.
+- The constant model's `prob` of 0.34 (0.31 to 0.36) averages over the whole outbreak.
   It pulls the prediction for week 11 down to 0.36 (0.29 to 0.42).
-- The random walk's `prob` for week 11 is 0.45 (0.33 to 0.57).
+- The random walk's `prob` for week 11 is 0.45 (0.34 to 0.56).
   With few resolved cases in that week, it stays close to week 10, with a wide interval.
   The prediction for week 11 is 0.42 (0.33 to 0.54).
 
