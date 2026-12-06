@@ -8,7 +8,7 @@
 \description{
 \if{html}{\figure{logo.svg}{options: style='float: right' alt='logo' width='120'}}
 
-Estimates a real-time case fatality ratio (CFR) from line-list data using a Bayesian mixture-cure survival model, registered as an 'epidist' model type so the CFR and the onset-to-death delay both take 'brms' formulas. Each case is fatal with probability equal to the CFR and, when fatal, dies at an interval-censored onset-to-death delay; cases still alive at the observation cut-off are right-censored, which corrects the downward bias of the naive deaths / cases ratio in real time. The delay is co-estimated with the censored delay distributions of 'primarycensored', which adjust for interval censoring of both onset and death (Park et al. (2024) \doi{10.1101/2024.01.12.24301247}; Charniga et al. (2024) \doi{10.1371/journal.pcbi.1012520}).
+Estimates a real-time case fatality ratio (CFR) from line-list data using a Bayesian mixture-cure survival model, registered as an 'epidist' model type so the CFR and the onset-to-death delay both take 'brms' formulas. Each case is fatal with probability equal to the CFR and, when fatal, dies at an interval-censored onset-to-death delay; cases still alive at the observation cut-off are right-censored, which corrects the downward bias of the naive deaths / cases ratio in real time. The delay is co-estimated with the censored delay distributions of 'primarycensored' (Abbott et al. 2026) \doi{10.5281/zenodo.13632839}, which adjust for interval censoring of both onset and death, building on Park et al. (2024) \doi{10.1101/2024.01.12.24301247} and Charniga et al. (2024) \doi{10.1371/journal.pcbi.1012520}.
 }
 \seealso{
 Useful links:
