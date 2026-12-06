@@ -24,17 +24,18 @@
 # TRUE)), and `pwindow` is that case's onset window. `delay_max` truncates the
 # delay where the likelihood does (Inf when unbounded): the censored CDF is
 # normalised by its value at the bound, as pprimarycensored() does for a
-# finite `D`, which it will not do for vectors of parameters. `q` and
-# `pwindow` have to match the parameter vectors' length for
-# pprimarycensored() to vectorise correctly. Returns an ndraws x length(q)
-# matrix.
+# finite `D`, which it will not do for vectors of parameters. `q` matches
+# the parameter vectors' length so pprimarycensored() vectorises over draws;
+# `pwindow` stays a single value, as primarycensored main groups rows by a
+# vector `pwindow` and would reuse the first draw's parameters. Returns an
+# ndraws x length(q) matrix.
 .delay_cdf <- function(family, q, pwindow, loc, scale, delay_max = Inf) {
   nd <- length(loc)
   np <- .delay_native_params(family, loc, scale)
   cdf <- function(x) {
     do.call(primarycensored::pprimarycensored, c(
       list(
-        q = rep(x, nd), pdist = np$pdist, pwindow = rep(pwindow, nd),
+        q = rep(x, nd), pdist = np$pdist, pwindow = pwindow,
         L = -Inf, D = Inf, check = FALSE
       ),
       np$args
