@@ -1,30 +1,18 @@
-# Name of a delay's second parameter: `sigma` for a lognormal delay and
-# `shape` for gamma and Weibull. `prefix` is "r" for the recovery delay.
+# Name of a delay's second parameter, such as `sigma` for a lognormal delay
+# and `shape` for gamma and Weibull. `prefix` is "r" for the recovery delay.
 .scale_dpar <- function(family, prefix = "") {
-  paste0(prefix, if (family == "lognormal") "sigma" else "shape")
+  paste0(prefix, epidist::epidist_family_dist(family)$dpars[2])
 }
 
 # Native distribution and quantile functions for a delay family, with their
-# arguments from the natural-scale `mu` and second parameter. Lognormal is
-# already (meanlog, sdlog). Gamma and Weibull are mean-parameterised in brms,
-# so become (shape, rate) and (shape, scale).
+# arguments from the natural-scale `brms` parameters `loc` (`mu`) and `scale`
+# (the second parameter), from epidist::epidist_family_dist().
 .delay_native_params <- function(family, loc, scale) {
-  if (family == "lognormal") {
-    list(
-      pdist = stats::plnorm, qdist = stats::qlnorm,
-      args = list(meanlog = loc, sdlog = scale)
-    )
-  } else if (family == "weibull") {
-    list(
-      pdist = stats::pweibull, qdist = stats::qweibull,
-      args = list(shape = scale, scale = loc / gamma(1 + 1 / scale))
-    )
-  } else {
-    list(
-      pdist = stats::pgamma, qdist = stats::qgamma,
-      args = list(shape = scale, rate = scale / loc)
-    )
-  }
+  dist <- epidist::epidist_family_dist(family)
+  list(
+    pdist = dist$p, qdist = dist$q,
+    args = dist$args(stats::setNames(list(loc, scale), dist$dpars))
+  )
 }
 
 # Distribution function of a delay, censored for the day of onset: the
