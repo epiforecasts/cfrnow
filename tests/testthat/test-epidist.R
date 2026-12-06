@@ -271,7 +271,7 @@ test_that("cases unresolved far beyond the delays still sample", {
   ll$onset_date[never] <- min(ll$onset_date) - 90
   ll$death_date[never] <- NA
   ll$recovery_date[never] <- NA
-  d <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date), max_delay = 90)
+  d <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date))
 
   fit <- fit_quick(as_epidist_cure_model(d, loss = "shared"),
     family = stats::Gamma(link = "log"),
