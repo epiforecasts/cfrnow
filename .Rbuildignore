@@ -18,3 +18,9 @@
 ^README\.html$
 ^cran-comments\.md$
 ^CRAN-SUBMISSION$
+# precomputed vignettes: ship the knitted .Rmd and its figures only
+^vignettes/.*\.Rmd\.orig$
+^vignettes/.*\.html$
+^vignettes/.*_cache(/|$)
+^vignettes/.*_files(/|$)
+^vignettes/chunks$
