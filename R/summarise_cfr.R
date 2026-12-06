@@ -119,9 +119,10 @@ naive_cfr <- function(n_deaths, n_cases) {
 #'   columns first, then `quantity` and its summaries.
 #'   The quantities are `prob`, `delay_mean` and `delay_sd`,
 #'   `recovery_mean` and `recovery_sd` for a two-outcome fit, and `loss` (or
-#'   `loss_death` and `loss_recovery`) for a fit with `loss`. It carries `naive_cfr`, `n_cases`, `n_deaths`,
-#'   `cfr_prior_sd`, `cfr_low_information` and `ascertainment_ratio`
-#'   attributes.
+#'   `loss_death` and `loss_recovery`) for a fit with `loss`.
+#'   It carries `naive_cfr`, `n_cases`, `n_deaths`, `cfr_prior_sd`,
+#'   `cfr_low_information` and `ascertainment_ratio` attributes.
+#'   `cfr_low_information` is `NA` when there is more than one stratum.
 #' @family fit
 #' @examples
 #' \dontrun{
@@ -158,11 +159,11 @@ summarise_cfr <- function(object, newdata = NULL,
   )
   sm <- as.data.frame(sm)
   quantity <- sub("\\[[0-9]+\\]$", "", sm$variable)
-  row <- as.integer(sub("^.*\\[([0-9]+)\\]$", "\\1", sm$variable))
-  order_rows <- order(match(quantity, unique(quantity)), row)
+  stratum <- as.integer(sub("^.*\\[([0-9]+)\\]$", "\\1", sm$variable))
+  order_rows <- order(match(quantity, unique(quantity)), stratum)
   sm <- sm[order_rows, ]
   out <- cbind(
-    strata[row[order_rows], , drop = FALSE],
+    strata[stratum[order_rows], , drop = FALSE],
     quantity = quantity[order_rows],
     sm[setdiff(names(sm), "variable")]
   )

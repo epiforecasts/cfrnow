@@ -33,9 +33,10 @@ A data frame with one row per stratum and quantity: the strata
 columns first, then \code{quantity} and its summaries.
 The quantities are \code{prob}, \code{delay_mean} and \code{delay_sd},
 \code{recovery_mean} and \code{recovery_sd} for a two-outcome fit, and \code{loss} (or
-\code{loss_death} and \code{loss_recovery}) for a fit with \code{loss}. It carries \code{naive_cfr}, \code{n_cases}, \code{n_deaths},
-\code{cfr_prior_sd}, \code{cfr_low_information} and \code{ascertainment_ratio}
-attributes.
+\code{loss_death} and \code{loss_recovery}) for a fit with \code{loss}.
+It carries \code{naive_cfr}, \code{n_cases}, \code{n_deaths}, \code{cfr_prior_sd},
+\code{cfr_low_information} and \code{ascertainment_ratio} attributes.
+\code{cfr_low_information} is \code{NA} when there is more than one stratum.
 }
 \description{
 Reports the corrected CFR and the onset-to-death delay (mean and sd, in days)
