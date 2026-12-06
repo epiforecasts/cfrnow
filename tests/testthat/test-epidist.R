@@ -171,22 +171,28 @@ test_that("a young outbreak is flagged low-information", {
   expect_true(attr(summarise_cfr(fit), "cfr_low_information"))
 })
 
-test_that("summarise_cfr() reports a CFR per group for a grouped fit", {
+test_that("summarise_cfr() reports each stratum, strata columns first", {
   skip_if_no_cmdstan()
   set.seed(22)
   a <- simulate_linelist(n = 800, cfr = 0.25, delay = LogNormal(2.4, 0.5))
-  b <- simulate_linelist(n = 800, cfr = 0.6, delay = LogNormal(2.4, 0.5))
-  da <- as_epidist_cure_model(a, obs_time = NULL)
-  db <- as_epidist_cure_model(b, obs_time = NULL)
-  da$site <- "A"
-  db$site <- "B"
-  s <- summarise_cfr(fit_quick(rbind(da, db),
-    prior = otd, formula = brms::bf(mu ~ 1, prob ~ 0 + site)
+  b <- simulate_linelist(n = 800, cfr = 0.6, delay = LogNormal(2.0, 0.5))
+  a$site <- "A"
+  b$site <- "B"
+  cure <- as_epidist_cure_model(rbind(a, b))
+  s <- summarise_cfr(fit_quick(cure,
+    prior = otd, formula = brms::bf(mu ~ site, prob ~ 0 + site)
   ))
-  expect_true(all(c("prob[A]", "prob[B]") %in% s$quantity))
-  expect_lt(abs(s[s$quantity == "prob[A]", "q50"] - 0.25), 0.07)
-  expect_lt(abs(s[s$quantity == "prob[B]", "q50"] - 0.60), 0.07)
-  # the weak-identification flag is not defined for a grouped fit
+  expect_identical(names(s)[1:2], c("site", "quantity"))
+  prob <- s[s$quantity == "prob", ]
+  expect_identical(prob$site, c("A", "B"))
+  expect_true(all(abs(prob$q50 - c(0.25, 0.60)) < 0.07))
+  # the delay is summarised in each stratum, not at the intercept
+  delay_mean <- s[s$quantity == "delay_mean", ]
+  expect_identical(delay_mean$site, c("A", "B"))
+  expect_equal(
+    delay_mean$q50, exp(c(2.4, 2.0) + 0.5^2 / 2), tolerance = 0.1
+  )
+  # the weak-identification flag is not defined across strata
   expect_true(is.na(attr(s, "cfr_low_information")))
 })
 
