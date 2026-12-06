@@ -68,6 +68,7 @@ table(cure$outcome)
 }
 \seealso{
 Other cure_model:
+\code{\link[=epidist_delay_family.cfrnow_family]{epidist_delay_family.cfrnow_family()}},
 \code{\link[=epidist_model_prior.epidist_cure_model]{epidist_model_prior.epidist_cure_model()}}
 }
 \concept{cure_model}

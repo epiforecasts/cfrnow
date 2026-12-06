@@ -28,6 +28,7 @@ for example \code{prior(constant(2.4), class = "Intercept")} to fix the delay.
 }
 \seealso{
 Other cure_model:
-\code{\link[=as_epidist_cure_model]{as_epidist_cure_model()}}
+\code{\link[=as_epidist_cure_model]{as_epidist_cure_model()}},
+\code{\link[=epidist_delay_family.cfrnow_family]{epidist_delay_family.cfrnow_family()}}
 }
 \concept{cure_model}

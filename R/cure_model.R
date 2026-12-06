@@ -312,7 +312,25 @@ epidist_family_model.epidist_cure_model <- function(data, family, ...) {
     posterior_predict = function(i, prep, ...) rep(NA_real_, prep$ndraws)
   )
   fam$cfrnow <- .cfr_meta(data, family)
+  class(fam) <- c("cfrnow_family", class(fam))
   fam
+}
+
+#' The delay family behind a cfrnow fit
+#'
+#' Tells epidist which delay distribution a cfrnow fit uses, so its
+#' post-processing (for example [epidist::delay_summary_draws()]) works on
+#' cfrnow fits without naming the family.
+#'
+#' @param family The custom family of a cfrnow model.
+#' @param ... Not used.
+#'
+#' @return A list with the delay family `name` and its `dpars`.
+#' @family cure_model
+#' @exportS3Method epidist::epidist_delay_family
+epidist_delay_family.cfrnow_family <- function(family, ...) {
+  name <- family$cfrnow$family
+  list(name = name, dpars = brms::brmsfamily(name)$dpars)
 }
 
 # What post-processing needs to know about the data a fit came from, kept with
