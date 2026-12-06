@@ -112,14 +112,10 @@ as_epidist_cure_model <- function(data, recovery_family = NULL,
 }
 
 
-# A delay family as a brms family object, from a family object, a family
+# A delay family as epidist builds it, from a family object, a family
 # function such as `lognormal` or a name such as "lognormal".
 .as_delay_family <- function(family) {
-  if (is.function(family)) family <- family()
-  if (is.character(family)) family <- brms::brmsfamily(family)
-  if (!inherits(family, "brmsfamily")) {
-    family <- brms::brmsfamily(tolower(family$family), link = family$link)
-  }
+  family <- epidist::epidist_family(family = family)
   .assert_delay_family(family, "recovery delay")
   family
 }
@@ -405,8 +401,7 @@ epidist_model_prior.epidist_cure_model <- function(data, formula, ...) {
     return(NULL)
   }
   rfam <- attr(data, "recovery_family") %||%
-    brms::brmsfamily(sub("^cfrnow_", "", formula$family$name))
-  class(rfam) <- c(rfam$family, class(rfam))
+    .as_delay_family(sub("^cfrnow_", "", formula$family$name))
   prior <- epidist::epidist_family_prior(rfam, formula)
   if (is.null(prior)) {
     return(NULL)
