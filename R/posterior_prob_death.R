@@ -110,10 +110,11 @@
 #' `formula`, since the per-case parameters come from `posterior_linpred()`.
 #'
 #' @param object A cfrnow model fitted with [epidist::epidist()].
-#' @return A `draws_df` with one `pi[<i>]` column per case the fit kept,
-#'   where `<i>` is the case's row name in the data given to
-#'   [as_epidist_cure_model()], holding posterior draws of the probability of
-#'   death.
+#' @return A `tibble` with one row per case the fit kept and posterior draw,
+#'   following the conventions of [epidist::delay_parameter_draws()]. The
+#'   case's columns from [as_epidist_cure_model()] come first, then `.row`
+#'   (the case), `.chain`, `.iteration` and `.draw`, then `pi`, the
+#'   probability of death. Rows run over draws within each case.
 #' @examples
 #' \dontrun{
 #' ll <- simulate_linelist(
@@ -125,13 +126,10 @@
 #'
 #' # real-time CFR by onset week: draw each case's outcome from its pi, then
 #' # take the fatal fraction of the cases in each week
-#' pi <- posterior::as_draws_matrix(pi)
-#' fatal <- matrix(rbinom(length(pi), 1, pi), nrow(pi))
-#' week <- cut(d$cases$onset, "week")
-#' by_week <- vapply(split(seq_along(week), week), function(i) {
-#'   rowMeans(fatal[, i, drop = FALSE])
-#' }, numeric(nrow(fatal)))
-#' apply(by_week, 2, stats::quantile, probs = c(0.025, 0.5, 0.975))
+#' pi$fatal <- rbinom(nrow(pi), 1, pi$pi)
+#' pi$week <- cut(pi$onset, "week")
+#' by_week <- aggregate(fatal ~ .draw + week, pi, mean)
+#' aggregate(fatal ~ week, by_week, quantile, probs = c(0.025, 0.5, 0.975))
 #' }
 #' @family fit
 #' @export
@@ -174,12 +172,14 @@ posterior_prob_death <- function(object) {
     loss_d = .ppc_loss(info, "death", lp),
     loss_r = loss_r
   )[, info$row, drop = FALSE]
-  colnames(pi_death) <- paste0("pi[", rownames(d), "]")
 
   # posterior_linpred() returns draws in chain order, as epidist numbers them.
-  res <- cbind(
-    as.data.frame(pi_death, check.names = FALSE),
-    epidist::epidist_draw_index(object)
-  )
-  posterior::as_draws_df(res)
+  nd <- nrow(pi_death)
+  case <- rep(seq_len(nrow(d)), each = nd)
+  out <- tibble::as_tibble(as.data.frame(d)[case, , drop = FALSE])
+  out$.row <- case
+  draws <- epidist::epidist_draw_index(object)
+  out[names(draws)] <- draws[rep(seq_len(nd), times = nrow(d)), ]
+  out$pi <- as.vector(pi_death)
+  out
 }

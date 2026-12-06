@@ -140,13 +140,13 @@ test_that("posterior_prob_death gives 0/1 draws matching outcome on a fully reso
   expect_identical(names(pi), c(
     names(cases), ".row", ".chain", ".iteration", ".draw", "pi"
   ))
-  expect_identical(nrow(pi), nrow(cases) * brms::ndraws(fit))
+  expect_equal(nrow(pi), nrow(cases) * brms::ndraws(fit))
   # every draw reproduces the observed outcome exactly (no censored cases)
   expect_identical(pi$pi, as.numeric(pi$outcome == .CURE_DEATH))
   # averaging over cases reproduces the naive CFR for every draw
   by_draw <- tapply(pi$pi, pi$.draw, mean)
   expect_equal(
-    unname(by_draw),
+    as.vector(by_draw),
     rep(mean(cases$outcome == .CURE_DEATH), brms::ndraws(fit))
   )
 })

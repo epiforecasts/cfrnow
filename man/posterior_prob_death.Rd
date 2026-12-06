@@ -10,10 +10,11 @@ posterior_prob_death(object)
 \item{object}{A cfrnow model fitted with \code{\link[epidist:epidist]{epidist::epidist()}}.}
 }
 \value{
-A \code{draws_df} with one \verb{pi[<i>]} column per case the fit kept,
-where \verb{<i>} is the case's row name in the data given to
-\code{\link[=as_epidist_cure_model]{as_epidist_cure_model()}}, holding posterior draws of the probability of
-death.
+A \code{tibble} with one row per case the fit kept and posterior draw,
+following the conventions of \code{\link[epidist:delay_parameter_draws]{epidist::delay_parameter_draws()}}. The
+case's columns from \code{\link[=as_epidist_cure_model]{as_epidist_cure_model()}} come first, then \code{.row}
+(the case), \code{.chain}, \code{.iteration} and \code{.draw}, then \code{pi}, the
+probability of death. Rows run over draws within each case.
 }
 \description{
 \code{\link[brms:posterior_linpred]{brms::posterior_linpred()}} gives each case's \code{prob}, the probability of
@@ -56,13 +57,10 @@ pi <- posterior_prob_death(fit)
 
 # real-time CFR by onset week: draw each case's outcome from its pi, then
 # take the fatal fraction of the cases in each week
-pi <- posterior::as_draws_matrix(pi)
-fatal <- matrix(rbinom(length(pi), 1, pi), nrow(pi))
-week <- cut(d$cases$onset, "week")
-by_week <- vapply(split(seq_along(week), week), function(i) {
-  rowMeans(fatal[, i, drop = FALSE])
-}, numeric(nrow(fatal)))
-apply(by_week, 2, stats::quantile, probs = c(0.025, 0.5, 0.975))
+pi$fatal <- rbinom(nrow(pi), 1, pi$pi)
+pi$week <- cut(pi$onset, "week")
+by_week <- aggregate(fatal ~ .draw + week, pi, mean)
+aggregate(fatal ~ week, by_week, quantile, probs = c(0.025, 0.5, 0.975))
 }
 }
 \seealso{

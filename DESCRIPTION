@@ -31,7 +31,8 @@ Imports:
     posterior,
     primarycensored (>= 1.6.0),
     rlang,
-    stats
+    stats,
+    tibble
 Suggests:
     cmdstanr,
     data.table,
