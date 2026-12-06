@@ -2,12 +2,14 @@ url: https://epiforecasts.io/cfrnow/
 
 template:
   bootstrap: 5
+  math-rendering: mathjax
 
 articles:
 - title: Articles
   navbar: ~
   contents:
   - cfrnow
+  - model
   - stratified-cfr
   - real-time-cfr
 
