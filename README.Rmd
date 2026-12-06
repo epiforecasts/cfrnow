@@ -90,8 +90,8 @@ ll <- simulate_linelist(
   n = 400, cfr = 0.55, onset_days = 45,
   delay = Gamma(mean = 12.75, sd = 7)
 )
-d <- prepare_cfr_data(ll, obs_time = as.Date("2026-02-20"))
-c(cases = d$n_cases, deaths = d$n_deaths, censored = d$n_cens)
+cure <- as_epidist_cure_model(ll, obs_time = as.Date("2026-02-20"))
+table(cure$outcome) # 1 = death, 0 = unresolved
 ```
 
 Fit the model with `epidist::epidist()`.
@@ -104,7 +104,7 @@ It is weakly identified early on, so its prior matters.
 library(brms)
 onset_to_death <- prior(normal(2.41, 0.2), class = "Intercept") +
   prior(normal(-0.67, 0.3), class = "Intercept", dpar = "sigma")
-fit <- epidist::epidist(as_epidist_cure_model(d), prior = onset_to_death)
+fit <- epidist::epidist(cure, prior = onset_to_death)
 summarise_cfr(fit)
 #>     quantity   mean   q2.5    q50  q97.5  rhat ess_bulk
 #> 1       prob  0.560  0.505  0.560  0.615 1.001     3100
@@ -116,7 +116,6 @@ Swap the family, fix the delay with `constant()` priors (the Ghani/Nishiura esti
 Covariates, or a smooth on time, go on `prob` through the `formula`:
 
 ```{r variants, eval = FALSE}
-cure <- as_epidist_cure_model(d)
 epidist::epidist(cure, family = stats::Gamma(link = "log")) # gamma
 epidist::epidist(cure,
   prior = prior(constant(2.41), class = "Intercept") +
@@ -128,22 +127,19 @@ llr <- simulate_linelist(
   n = 400, cfr = 0.55, onset_days = 45,
   delay = Gamma(mean = 12.75, sd = 7), recovery = LogNormal(2.9, 0.5)
 )
-dr <- prepare_cfr_data(llr, obs_time = as.Date("2026-02-20"))
-epidist::epidist(as_epidist_cure_model(dr), prior = onset_to_death)
+cure_r <- as_epidist_cure_model(llr, obs_time = as.Date("2026-02-20"))
+epidist::epidist(cure_r, prior = onset_to_death)
 
-# covariate / time-varying CFR: carry the column through the prep, then
-# reference it in the formula (the onset date rides along as `onset`).
+# covariate / time-varying CFR: line-list columns are kept, so the formula
+# can use them (the onset date is kept as `onset`).
 ll$age_group <- sample(c("<65", "65+"), nrow(ll), replace = TRUE)
-dc <- prepare_cfr_data(
-  ll,
-  obs_time = as.Date("2026-02-20"), covariates = "age_group"
-)
-epidist::epidist(as_epidist_cure_model(dc),
+cure_c <- as_epidist_cure_model(ll, obs_time = as.Date("2026-02-20"))
+epidist::epidist(cure_c,
   formula = bf(mu ~ 1, prob ~ age_group), prior = onset_to_death
 )
 ```
 
-Pass `obs_time = NULL` to `prepare_cfr_data()` for a retrospective fit (it reduces
+Pass `obs_time = NULL` to `as_epidist_cure_model()` for a retrospective fit (it reduces
 to the naive ratio with the delay as a nuisance).
 
 Your line list needs `onset_date` and `death_date` (`NA` for cases that have not

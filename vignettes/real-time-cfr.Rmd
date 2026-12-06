@@ -81,16 +81,15 @@ truth <- data.table(week = week, fatal = fatal)[
 
 ## Fitting a constant and a random-walk model
 
-`prepare_cfr_data()` classifies each case at a cut-off, here one week after the last onset.
-`as_epidist_cure_model()` turns the result into one row per case, to which we add the onset week as a factor.
+`as_epidist_cure_model()` classifies each case at a cut-off, here one week after the last onset, and returns one row per case.
+We add the onset week as a factor.
 In the random-walk model, each week's `prob` (on the logit scale) stays close to the weeks either side of it, with the data deciding how close.
 brms fits this as a Markov random field smooth (`bs = "mrf"`) whose neighbour list links each week to the next.
 A week with few resolved cases follows its neighbours with a wide interval, because its own cases say little yet.
 
 ```{r fit-early, results = "hide", message = FALSE, warning = FALSE}
 prepare <- function(cut) {
-  cure <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) + cut) |>
-    as_epidist_cure_model()
+  cure <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) + cut)
   cure$week <- as.numeric(cure$onset - onset_start) %/% 7
   cure$week_factor <- factor(cure$week, levels = weeks)
   cure

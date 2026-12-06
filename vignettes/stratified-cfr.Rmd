@@ -63,8 +63,9 @@ ll <- do.call(rbind, Map(function(s, n, cfr) {
   )
 }, sites$site, sites$n, sites$cfr))
 
-d <- prepare_cfr_data(ll, obs_time = as.Date("2026-02-20"), covariates = "site")
-c(cases = d$n_cases, deaths = d$n_deaths)
+cutoff <- as.Date("2026-02-20")
+cure <- as_epidist_cure_model(ll, obs_time = cutoff)
+c(cases = nrow(cure), deaths = sum(ll$death_date <= cutoff, na.rm = TRUE))
 ```
 
 ## Three fits: complete, no, and partial pooling
@@ -79,7 +80,6 @@ prior <- brms::prior(normal(2.4, 0.2), class = "Intercept") +
   brms::prior(normal(-0.69, 0.3), class = "Intercept", dpar = "sigma") +
   brms::prior(normal(2.7, 0.2), class = "Intercept", dpar = "rmu") +
   brms::prior(normal(-0.69, 0.3), class = "Intercept", dpar = "rsigma")
-cure <- as_epidist_cure_model(d)
 fit_site <- function(formula) {
   epidist::epidist(cure,
     formula = formula, prior = prior,
@@ -105,7 +105,7 @@ For the complete-pool fit, `summarise_cfr()` reports a single `prob` row:
 summarise_cfr(fit_pool)
 ```
 
-For a grouped fit it reports one `prob[<site>]` row per site:
+For a grouped fit it reports one row per site and quantity, with the site in the first column:
 
 ```{r summary-grouped}
 summarise_cfr(fit_sep)
@@ -117,10 +117,10 @@ the complete-pool fit supplies the shared mean.
 ```{r extract}
 cfr_rows <- function(fit, approach) {
   s <- summarise_cfr(fit)
-  r <- s[grepl("^prob\\[", s$quantity), ] # the prob[<site>] rows
+  r <- s[s$quantity == "prob", ]
   data.frame(
     approach = approach,
-    site = sub("^prob\\[(.*)\\]$", "\\1", r$quantity),
+    site = r$site,
     median = r$q50, lower = r$q2.5, upper = r$q97.5
   )
 }

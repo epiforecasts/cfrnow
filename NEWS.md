@@ -10,6 +10,10 @@
   Call `library(distspec)` or use `distspec::LogNormal()` in scripts that build delays.
   It also no longer masks `stats::Gamma()` (#72 @seabbs-bot).
 * `posterior_prob_death()` and `posterior_cumulative_incidence()` return draws as a long tibble, with `.row`, `.chain`, `.iteration` and `.draw` columns (#72 @seabbs-bot).
+* `prepare_cfr_data()` is removed.
+  `as_epidist_cure_model()` takes the line list, with `obs_time` and `last_contact_date`, and keeps its other columns for use in formulas (#72 @seabbs-bot).
+* `summarise_cfr()` returns one row per stratum and quantity, with the strata columns first, as `epidist::epidist_strata()` gives them.
+  Each stratum has its own delay summaries (#72 @seabbs-bot).
 
 ## New features
 
@@ -17,13 +21,14 @@
 * `epidist::delay_summary_draws()` and other epidist post-processing work on cfrnow fits without naming the delay family (#72 @seabbs-bot).
 * Threading with `brms::threading()` now works (#72 @seabbs-bot).
 * `brms::log_lik()`, `brms::loo()` and `brms::waic()` work on cfrnow fits.
-  `brms::posterior_predict()` stops and points to `pp_check_cfr()` (@seabbs-bot).
+  `brms::posterior_predict()` stops and points to `pp_check_cfr()` (#72 @seabbs-bot).
 
 ## Model and performance
 
 * Cases that share their delay, windows, outcome and covariates are fitted once, weighted by their count.
   On 1000 simulated cases a gradient is about 7 times faster (#74 @seabbs-bot).
 * The Stan likelihood no longer uses `fmin()`, which hid NaN, and is tested against an R reference (#72 @seabbs-bot).
+* `simulate_linelist()` draws recorded delays with `primarycensored::rpcens()` (#72 @seabbs-bot).
 * The primary event Stan code comes from `epidist::epidist_primary_stancode()` and the censored delay functions from primarycensored (#72 @seabbs-bot).
 * `summarise_cfr()` computes the delay mean and sd with `epidist::add_summaries()` (#72 @seabbs-bot).
 
