@@ -1,7 +1,11 @@
 ---
 title: "The cfrnow model"
 description: "The mixture-cure survival model behind cfrnow"
-output: rmarkdown::html_vignette
+output:
+  bookdown::html_vignette2:
+    fig_caption: yes
+pkgdown:
+  as_is: true
 vignette: >
   %\VignetteIndexEntry{The cfrnow model}
   %\VignetteEngine{knitr::rmarkdown}
@@ -11,15 +15,56 @@ vignette: >
 This vignette describes the model that `cfrnow` fits.
 `vignette("cfrnow")` shows how to fit it.
 
-# Why deaths divided by cases is biased
+# Overview {#overview}
 
-In real time, some cases that will die have not died yet.
-Deaths divided by cases counts them as survivors, so it is too low.
-Deaths divided by resolved cases (deaths plus recoveries) is usually too high, because deaths tend to happen sooner than recoveries.
-`cfrnow` uses every case and the time it has been followed, so it avoids both biases.
+```{r schematic, echo = FALSE, fig.cap = "What the line list records for four cases at the cut-off. Each case starts at its onset (circle). One died after an onset-to-death delay $d$ and one recovered after an onset-to-recovery delay $r$. The other two are unresolved: they have been followed for $t$ days and may still die or recover (dotted).", out.width = "100%"}
+knitr::include_graphics(file.path("figures", "model-schematic.svg"))
+```
+
+Figure \@ref(fig:schematic) shows the pieces of the model.
+
+- The *case fatality ratio* (CFR) is the probability $p$ that a case dies.
+- The *cut-off* is the date the line list was extracted.
+- A case is *resolved* once its death or recovery is recorded. Otherwise it is *unresolved*.
+- The *follow-up* $t$ of an unresolved case is the time from its onset to the cut-off.
+
+In real time, some unresolved cases will die.
+The model asks which CFR and delay distributions best explain the recorded deaths, the recorded recoveries and how long each unresolved case has gone without either.
+Table \@ref(tab:estimators) compares it with simpler estimators.
+
+```{r estimators, echo = FALSE}
+knitr::kable(
+  data.frame(
+    Estimator = c(
+      "Deaths divided by cases",
+      "Deaths divided by resolved cases",
+      "Ghani and Nishiura",
+      "cfrnow"
+    ),
+    Uses = c(
+      "Deaths and cases",
+      "Deaths and recoveries",
+      "Every case, its follow-up and a known delay",
+      "Every case, its follow-up and a delay estimated with the CFR"
+    ),
+    `In real time` = c(
+      "Too low: unresolved fatal cases count as survivors",
+      "Too high when deaths come sooner than recoveries",
+      "Unbiased if the delay is right",
+      "Unbiased, with the delay's uncertainty carried into the CFR"
+    ),
+    check.names = FALSE
+  ),
+  caption = "Estimators of the CFR during an outbreak."
+)
+```
+
+The sections below give the likelihood with deaths only, then with deaths and recoveries.
+They then cover censoring, loss to follow-up and the link to the Ghani and Nishiura estimator.
 
 # A mixture-cure model
 
+This section gives the likelihood when only deaths are recorded, the top row and the two unresolved rows of Figure \@ref(fig:schematic).
 Each case $i$ dies with probability $p_i$, the CFR.
 A fatal case dies after an onset-to-death delay with distribution function $F_D$ and probability mass $f_D$.
 A non-fatal case is "cured": it never dies.
@@ -36,10 +81,9 @@ p_i \, f_D(d_i) & \text{died after } d_i \text{ days,} \\
 \end{cases}
 $$
 
-An alive case is a survivor so far.
-It is either a fatal case that has not died yet, or a non-fatal case.
+An alive case is either a fatal case that has not died yet, or a non-fatal case.
 The longer it has been followed, the more likely it is non-fatal.
-In a retrospective analysis every survivor is known to have survived.
+A retrospective analysis treats every case as not truncated, so every survivor is known to have survived.
 
 Both $p_i$ and the delay take [brms](https://paulbuerkner.com/brms/) formulas.
 $p_i$ uses a logit link.
@@ -47,6 +91,7 @@ The delay can be lognormal, gamma or Weibull.
 
 # Two outcomes: deaths and recoveries
 
+This section adds recorded recoveries, the second row of Figure \@ref(fig:schematic).
 When the line list records recoveries, a non-fatal case recovers after a second delay with distribution function $F_R$ and mass $f_R$.
 
 $$
@@ -63,6 +108,7 @@ This sharpens the estimate of $p_i$ when recoveries are recorded reliably.
 
 # Censoring
 
+This section covers how dates recorded to the day and the cut-off enter the likelihood.
 Dates are recorded to the day, so both onset and outcome are interval censored.
 `cfrnow` accounts for this with [primarycensored](https://primarycensored.epinowcast.org/) (Abbott *et al.*, 2026), as `epidist` does.
 primarycensored builds on Park *et al.* (2024) and Charniga *et al.* (2024).
@@ -71,6 +117,7 @@ Each case can have its own cut-off, or a last date it was known to be alive.
 
 # Loss to follow-up
 
+This section allows for outcomes that never reach the line list.
 Some outcomes never reach the line list.
 With `loss`, a case is lost with probability $\lambda_D$ if fatal and $\lambda_R$ if not.
 A recorded outcome then has a factor $1 - \lambda$, and an unresolved case is a mixture:
@@ -85,10 +132,10 @@ Loss needs recorded recoveries (see `?as_epidist_cure_model`).
 
 # Relation to the Ghani and Nishiura estimators
 
-With deaths only, a single CFR, and a known delay distribution, the model is the estimator of Ghani *et al.* (2005) and Nishiura *et al.* (2009).
-In practice the delay is uncertain.
-`cfrnow` estimates it alongside the CFR, and carries its uncertainty into the CFR.
-Fixing the delay parameters with `constant()` priors gives the original estimator.
+With deaths only, a single CFR and a known delay distribution, the model is the estimator of Ghani *et al.* (2005) and Nishiura *et al.* (2009).
+`cfrnow` with the delay fixed by `constant()` priors gives that estimator.
+`cfrnow` is more general: it estimates the delay alongside the CFR and carries its uncertainty into the CFR.
+It also takes recoveries, covariates and loss to follow-up.
 
 # References
 
