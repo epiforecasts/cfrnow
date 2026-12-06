@@ -194,7 +194,7 @@ test_that("a delay max is a positive whole number of days", {
   expect_identical(.delay_max(Inf), Inf)
   expect_identical(.delay_max(30), 30)
   expect_identical(.delay_max(34.5), 35)
-  expect_error(.delay_max(0), "positive number")
+  expect_error(.delay_max(0), "not >=")
 })
 
 test_that("loss adds loss parameters and the mixture to the lpmf", {

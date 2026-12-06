@@ -152,10 +152,7 @@ as_epidist_cure_model <- function(data, obs_time = NULL,
 
 # A delay's upper bound as a positive whole number of days, or Inf.
 .delay_max <- function(mx) {
-  checkmate::assert_number(mx, lower = 0)
-  if (mx <= 0) {
-    stop("a delay's max must be a positive number of days.", call. = FALSE)
-  }
+  checkmate::assert_number(mx, lower = .Machine$double.eps)
   ceiling(mx)
 }
 
