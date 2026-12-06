@@ -189,3 +189,15 @@ test_that("posterior_prob_death gives an unresolved case's pi near prob or 0/1",
   dist_oldest <- abs(rowMeans(prob_draws) - rowMeans(pi_mat[, oldest, drop = FALSE]))
   expect_lt(mean(dist_newest), mean(dist_oldest))
 })
+
+test_that(".delay_native_params gives matching p and q and the brms mean", {
+  for (fam in c("gamma", "weibull")) {
+    np <- .delay_native_params(fam, loc = 10, scale = 2.5)
+    x <- c(1, 5, 10, 30)
+    p <- do.call(np$pdist, c(list(x), np$args))
+    expect_equal(do.call(np$qdist, c(list(p), np$args)), x)
+    # brms parameterises gamma and weibull by their mean, mu
+    mean_fn <- function(u) do.call(np$qdist, c(list(u), np$args))
+    expect_equal(stats::integrate(mean_fn, 0, 1)$value, 10, tolerance = 1e-4)
+  }
+})
