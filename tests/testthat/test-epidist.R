@@ -312,3 +312,36 @@ test_that("an outcome-specific loss recovers a recovery-only loss", {
   )
   expect_gt(summarise_cfr(shared)[1, "q2.5"], 0.4)
 })
+
+test_that("a cure fit compiles with primarycensored's C++ header", {
+  skip_if_no_cmdstan()
+  skip_if_not(
+    exists("pcd_stan_compile_args", asNamespace("primarycensored")),
+    "primarycensored has no pcd_stan_compile_args()"
+  )
+  set.seed(13)
+  ll <- simulate_linelist(n = 200, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+  cure <- as_epidist_cure_model(
+    prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
+  )
+  # the cure lpmf calls functions that have a C++ version, so epidist()
+  # compiles it with the header on both backends
+  code <- epidist::epidist(cure, fn = brms::make_stancode)
+  cmdstanr_args <- primarycensored::pcd_stan_compile_args(code, "cmdstanr")
+  expect_named(cmdstanr_args$stan_model_args, "user_header")
+  rstan_args <- primarycensored::pcd_stan_compile_args(code, "rstan")
+  expect_match(rstan_args$env[["PKG_CXXFLAGS"]], "-include", fixed = TRUE)
+  backends <- c("cmdstanr", if (requireNamespace("rstan", quietly = TRUE)) {
+    "rstan"
+  })
+  cfr <- vapply(backends, function(backend) {
+    fit <- epidist::epidist(cure,
+      prior = otd, backend = backend, chains = 1, iter = 800,
+      refresh = 0, seed = 1
+    )
+    s <- summarise_cfr(fit)
+    s$q50[s$quantity == "prob"]
+  }, numeric(1))
+  expect_true(all(abs(cfr - 0.4) < 0.15))
+  expect_lt(diff(range(cfr)), 0.05)
+})
