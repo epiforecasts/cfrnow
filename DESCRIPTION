@@ -19,19 +19,20 @@ License: MIT + file LICENSE
 URL: https://epiforecasts.io/cfrnow/, https://github.com/epiforecasts/cfrnow
 BugReports: https://github.com/epiforecasts/cfrnow/issues
 Encoding: UTF-8
+Language: en-GB
 Roxygen: list(markdown = TRUE)
 Depends:
-    distspec (>= 0.1.0),
     R (>= 4.1.0)
 Imports:
     brms (>= 2.23.0),
     checkmate,
-    epidist (>= 1.0.0),
-    lifecycle,
+    distspec (>= 0.1.0),
+    epidist (>= 1.0.0.1000),
     posterior,
-    primarycensored (>= 1.5.2),
+    primarycensored (>= 1.6.0.1000),
     rlang,
-    stats
+    stats,
+    tibble
 Suggests:
     cmdstanr,
     data.table,
@@ -41,8 +42,10 @@ Suggests:
     testthat (>= 3.0.0)
 VignetteBuilder:
     knitr
+Remotes:
+    epinowcast/epidist,
+    epinowcast/primarycensored
 Additional_repositories:
     https://stan-dev.r-universe.dev
 Config/testthat/edition: 3
-Config/roxygen2/version: 8.0.0
-RoxygenNote: 7.3.3
+Config/roxygen2/version: 8.1.0

@@ -23,41 +23,37 @@ test_that(".ascertainment_adjust shifts the CFR the documented way", {
   )
 })
 
-test_that("summary() rejects an invalid ascertainment_ratio", {
-  stub <- structure(list(cfrnow = list()), class = "cfrnow_fit")
+test_that("summarise_cfr() rejects an invalid ascertainment_ratio", {
+  stub <- structure(list(family = list(cfrnow = list())), class = "brmsfit")
   for (bad in list(0, -1, NA_real_, Inf, c(1, 2), "1")) {
     expect_error(
-      summary(stub, ascertainment_ratio = bad),
+      summarise_cfr(stub, ascertainment_ratio = bad),
       "positive number"
     )
   }
 })
 
-test_that("summary() applies the ascertainment correction to a real fit", {
-  testthat::skip_if_not_installed("cmdstanr")
-  testthat::skip_if(
-    is.null(tryCatch(cmdstanr::cmdstan_version(), error = function(e) NULL)),
-    "cmdstan not installed"
-  )
+test_that("summarise_cfr() applies the ascertainment correction to a real fit", {
+  skip_if_no_cmdstan()
 
   set.seed(1)
   ll <- simulate_linelist(n = 300, cfr = 0.4, delay = LogNormal(2.4, 0.5))
   d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
-  fit <- fit_cfr(d,
-    delay = LogNormal(meanlog = Normal(2.4, 0.2), sdlog = Normal(0.5, 0.15)),
+  fit <- epidist::epidist(as_epidist_cure_model(d),
+    prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
     backend = "cmdstanr", chains = 1, iter = 400, warmup = 200,
     refresh = 0, seed = 1
   )
 
-  base <- summary(fit)
-  down <- summary(fit, ascertainment_ratio = 2)
-  up <- summary(fit, ascertainment_ratio = 0.5)
+  base <- summarise_cfr(fit)
+  down <- summarise_cfr(fit, ascertainment_ratio = 2)
+  up <- summarise_cfr(fit, ascertainment_ratio = 0.5)
 
   cfr_med <- function(s) s[s$quantity == "prob", "q50"]
   expect_lt(cfr_med(down), cfr_med(base))
   expect_gt(cfr_med(up), cfr_med(base))
   # the default leaves the CFR untouched
-  expect_equal(cfr_med(summary(fit, ascertainment_ratio = 1)), cfr_med(base))
+  expect_equal(cfr_med(summarise_cfr(fit, ascertainment_ratio = 1)), cfr_med(base))
   expect_equal(attr(down, "ascertainment_ratio"), 2)
 
   # the weak-identification flag reflects the fit, not the ascertainment lens
@@ -75,4 +71,38 @@ test_that(".prob_is_grouped detects a grouped prob formula", {
   expect_true(.prob_is_grouped(mk(brms::bf(mu ~ 1, prob ~ site))))
   expect_true(.prob_is_grouped(mk(brms::bf(mu ~ 1, prob ~ 0 + site))))
   expect_true(.prob_is_grouped(mk(brms::bf(mu ~ 1, prob ~ (1 | site)))))
+})
+
+test_that(".delay_summaries reports each family's mean and sd via epidist", {
+  dr <- data.frame(
+    b_Intercept = c(2.4, 2.0), b_sigma_Intercept = log(c(0.5, 0.3)),
+    b_shape_Intercept = log(c(2, 4)),
+    b_rmu_Intercept = c(2.8, 3.0), b_rsigma_Intercept = log(c(0.4, 0.6))
+  )
+  ln <- .delay_summaries(dr, "lognormal")
+  expect_equal(ln$mean, exp(c(2.4, 2.0) + c(0.5, 0.3)^2 / 2))
+  expect_equal(
+    ln$sd, sqrt(exp(c(0.5, 0.3)^2) - 1) * exp(c(2.4, 2.0) + c(0.5, 0.3)^2 / 2)
+  )
+  # gamma and Weibull use brms' mean parameterisation, so mu is the mean
+  gm <- .delay_summaries(dr, "gamma")
+  expect_equal(gm$mean, exp(c(2.4, 2.0)))
+  expect_equal(gm$sd, exp(c(2.4, 2.0)) / sqrt(c(2, 4)))
+  wb <- .delay_summaries(dr, "weibull")
+  k <- c(2, 4)
+  expect_equal(wb$mean, exp(c(2.4, 2.0)))
+  expect_equal(
+    wb$sd, exp(c(2.4, 2.0)) * sqrt(gamma(1 + 2 / k) / gamma(1 + 1 / k)^2 - 1)
+  )
+  # the recovery delay reads its own r-prefixed intercepts
+  rec <- .delay_summaries(dr, "lognormal", prefix = "r")
+  expect_equal(rec$mean, exp(c(2.8, 3.0) + c(0.4, 0.6)^2 / 2))
+  # the summaries are epidist's own
+  expect_equal(
+    ln$mean,
+    epidist::add_summaries(
+      data.frame(mu = c(2.4, 2.0), sigma = c(0.5, 0.3)),
+      family = "lognormal"
+    )$mean
+  )
 })

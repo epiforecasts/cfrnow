@@ -21,12 +21,12 @@
 #' assume proportional hazards; covariates act on `prob` and on the delays
 #' separately.
 #'
-#' A fit without a `recovery_delay` returns death only. Its survivors never
+#' A fit without recorded recoveries returns death only. Its survivors never
 #' resolve in the model, so the cause-specific and subdistribution hazards
 #' coincide. Loss to follow-up only changes which outcomes get recorded and
 #' plays no part here.
 #'
-#' @param object A `cfrnow_fit` from [fit_cfr()].
+#' @param object A cfrnow model fitted with [epidist::epidist()].
 #' @param newdata A data frame with the covariates of the `prob` and delay
 #'   formulas, one row per covariate pattern. Defaults to the distinct
 #'   covariate patterns among the fitted cases, in the order they first appear
@@ -37,35 +37,39 @@
 #'   cause-specific hazard or `"subdistribution_hazard"`.
 #' @param pwindow Width of the onset window, in days, that the delays are
 #'   censored over. Defaults to a single day.
-#' @return A data frame with one row per posterior draw, row of `newdata`,
-#'   time and outcome: `.draw`, `row` (the row of `newdata`), `time`,
-#'   `outcome` (`"death"` or `"recovery"`) and `value`. A hazard is `NA` at a
-#'   time when every case has already resolved.
+#' @return A `tibble` with one row per posterior draw, row of `newdata`, time
+#'   and outcome, following the conventions of
+#'   [epidist::delay_parameter_draws()]. The covariates in `newdata` come first,
+#'   then `.row` (the row of `newdata`), `.chain`, `.iteration` and `.draw`,
+#'   then `time`, `outcome` (`"death"` or `"recovery"`) and `value`. A hazard
+#'   is `NA` at a time when every case has already resolved.
 #' @examples
 #' \dontrun{
-#' ll <- simulate_linelist(n = 500, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+#' ll <- simulate_linelist(
+#'   n = 500, cfr = 0.4, delay = distspec::LogNormal(2.4, 0.5)
+#' )
 #' ll$group <- sample(c("a", "b"), nrow(ll), replace = TRUE)
 #' d <- prepare_cfr_data(ll,
 #'   obs_time = max(ll$onset_date) - 5,
 #'   covariates = "group"
 #' )
-#' fit <- fit_cfr(d,
-#'   delay = LogNormal(Normal(2.4, 0.2), Normal(0.5, 0.15)),
-#'   formula = brms::bf(mu ~ group, prob ~ group)
+#' fit <- epidist::epidist(as_epidist_cure_model(d),
+#'   formula = brms::bf(mu ~ group, prob ~ group),
+#'   chains = 2, cores = 2
 #' )
 #' groups <- data.frame(group = c("a", "b"))
 #'
 #' # cumulative incidence of death by day 7, 14 and 28 in each group
 #' ci <- posterior_cumulative_incidence(fit, groups, times = c(7, 14, 28))
-#' aggregate(value ~ row + time, ci, stats::median)
+#' aggregate(value ~ group + time, ci, stats::median)
 #'
 #' # cause-specific hazard ratio of death, group b vs a, over time
 #' h <- posterior_cumulative_incidence(fit, groups,
 #'   times = 0:28,
 #'   type = "hazard"
 #' )
-#' a <- h[h$outcome == "death" & h$row == 1, ]
-#' b <- h[h$outcome == "death" & h$row == 2, ]
+#' a <- h[h$outcome == "death" & h$group == "a", ]
+#' b <- h[h$outcome == "death" & h$group == "b", ]
 #' a$hr <- b$value / a$value
 #' aggregate(hr ~ time, a, stats::median)
 #' }
@@ -79,11 +83,12 @@ posterior_cumulative_incidence <- function(object, newdata = NULL,
                                              "subdistribution_hazard"
                                            ),
                                            pwindow = 1) {
-  if (!inherits(object, "cfrnow_fit")) {
-    stop("`object` must come from fit_cfr().", call. = FALSE)
-  }
+  info <- .cfr_info(object)
   type <- match.arg(type)
   newdata <- .with_addition_terms(newdata %||% .covariate_patterns(object))
+  # the model's own columns are placeholders, so only covariates are returned
+  covariates <- tibble::as_tibble(newdata)
+  covariates <- covariates[setdiff(names(covariates), c(.cure_cols(), "n"))]
   times <- times %||% seq(0, ceiling(max(object$data$y)))
   checkmate::assert_numeric(times, lower = 0, any.missing = FALSE, min.len = 1)
   checkmate::assert_number(pwindow, lower = 0)
@@ -102,13 +107,13 @@ posterior_cumulative_incidence <- function(object, newdata = NULL,
   }
   prob <- lp("prob")
   incidence <- list(death = .cumulative_incidence(
-    prob, object$cfrnow$family, c("mu", "sigma", "shape"),
-    lp, eval_times, pwindow, object$cfrnow$delay_max %||% Inf
+    prob, info$family, c("mu", "sigma", "shape"),
+    lp, eval_times, pwindow, info$delay_max %||% Inf
   ))
-  if (isTRUE(object$cfrnow$use_recovery)) {
+  if (isTRUE(info$use_recovery)) {
     incidence$recovery <- .cumulative_incidence(
-      1 - prob, object$cfrnow$recovery_family, c("rmu", "rsigma", "rshape"),
-      lp, eval_times, pwindow, object$cfrnow$recovery_max %||% Inf
+      1 - prob, info$recovery_family, c("rmu", "rsigma", "rshape"),
+      lp, eval_times, pwindow, info$recovery_max %||% Inf
     )
   }
 
@@ -119,33 +124,32 @@ posterior_cumulative_incidence <- function(object, newdata = NULL,
     .daily_hazards(incidence, eval_times, times, type)
   }
 
-  draws <- posterior::as_draws_df(object)$.draw
-  out <- lapply(names(values), function(outcome) {
-    v <- values[[outcome]]
-    data.frame(
-      .draw = rep(draws, times = dim(v)[2] * dim(v)[3]),
-      row = rep(rep(seq_len(dim(v)[2]), each = dim(v)[1]), times = dim(v)[3]),
-      time = rep(times, each = dim(v)[1] * dim(v)[2]),
-      outcome = outcome,
-      value = as.vector(v)
+  # draws vary fastest, then rows of newdata, then times
+  draws <- epidist::epidist_draw_index(object)
+  nd <- nrow(draws)
+  nrows <- nrow(newdata)
+  draw <- rep(seq_len(nd), times = nrows * length(times))
+  newdata_row <- rep(rep(seq_len(nrows), each = nd), times = length(times))
+  out <- lapply(names(values), function(name) {
+    tibble::tibble(
+      covariates[newdata_row, , drop = FALSE],
+      .row = newdata_row,
+      draws[draw, ],
+      time = rep(times, each = nd * nrows),
+      outcome = name,
+      value = as.vector(values[[name]])
     )
   })
   do.call(rbind, out)
 }
 
-# Distinct covariate patterns among the fitted cases: cases that share one have
-# identical curves, so evaluating every case would only repeat them.
+# Distinct covariate patterns among the fitted cases, from
+# epidist::epidist_strata(): cases that share one have identical curves, so
+# evaluating every case would only repeat them.
 .covariate_patterns <- function(object) {
-  covariates <- setdiff(
-    names(object$data), c("y", "outcome", "pwindow", "swindow")
-  )
-  patterns <- if (length(covariates) == 0) {
-    object$data[1, covariates, drop = FALSE]
-  } else {
-    unique(object$data[, covariates, drop = FALSE])
-  }
-  rownames(patterns) <- NULL
-  patterns
+  covariates <- setdiff(names(object$data), c(.cure_cols(), "n"))
+  strata <- epidist::epidist_strata(object, vars = covariates)
+  as.data.frame(strata[covariates])
 }
 
 # brms checks newdata for the variables in the response's addition terms even
@@ -153,7 +157,7 @@ posterior_cumulative_incidence <- function(object, newdata = NULL,
 # newdata that holds covariates only.
 .with_addition_terms <- function(newdata) {
   placeholders <- list(
-    y = 0, outcome = .CURE_CENSORED, pwindow = 1, swindow = 1
+    y = 0, outcome = .CURE_CENSORED, pwindow = 1, swindow = 1, n = 1
   )
   for (v in setdiff(names(placeholders), names(newdata))) {
     newdata[[v]] <- placeholders[[v]]

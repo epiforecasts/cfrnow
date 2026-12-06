@@ -13,7 +13,7 @@ posterior_cumulative_incidence(
 )
 }
 \arguments{
-\item{object}{A \code{cfrnow_fit} from \code{\link[=fit_cfr]{fit_cfr()}}.}
+\item{object}{A cfrnow model fitted with \code{\link[epidist:epidist]{epidist::epidist()}}.}
 
 \item{newdata}{A data frame with the covariates of the \code{prob} and delay
 formulas, one row per covariate pattern. Defaults to the distinct
@@ -30,10 +30,12 @@ cause-specific hazard or \code{"subdistribution_hazard"}.}
 censored over. Defaults to a single day.}
 }
 \value{
-A data frame with one row per posterior draw, row of \code{newdata},
-time and outcome: \code{.draw}, \code{row} (the row of \code{newdata}), \code{time},
-\code{outcome} (\code{"death"} or \code{"recovery"}) and \code{value}. A hazard is \code{NA} at a
-time when every case has already resolved.
+A \code{tibble} with one row per posterior draw, row of \code{newdata}, time
+and outcome, following the conventions of
+\code{\link[epidist:delay_parameter_draws]{epidist::delay_parameter_draws()}}. The covariates in \code{newdata} come first,
+then \code{.row} (the row of \code{newdata}), \code{.chain}, \code{.iteration} and \code{.draw},
+then \code{time}, \code{outcome} (\code{"death"} or \code{"recovery"}) and \code{value}. A hazard
+is \code{NA} at a time when every case has already resolved.
 }
 \description{
 Turns a fit's outcome probability and delay distributions into the
@@ -58,45 +60,46 @@ are ratios of these draws. They vary with \code{t}, since the model does not
 assume proportional hazards; covariates act on \code{prob} and on the delays
 separately.
 
-A fit without a \code{recovery_delay} returns death only. Its survivors never
+A fit without recorded recoveries returns death only. Its survivors never
 resolve in the model, so the cause-specific and subdistribution hazards
 coincide. Loss to follow-up only changes which outcomes get recorded and
 plays no part here.
 }
 \examples{
 \dontrun{
-ll <- simulate_linelist(n = 500, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+ll <- simulate_linelist(
+  n = 500, cfr = 0.4, delay = distspec::LogNormal(2.4, 0.5)
+)
 ll$group <- sample(c("a", "b"), nrow(ll), replace = TRUE)
 d <- prepare_cfr_data(ll,
   obs_time = max(ll$onset_date) - 5,
   covariates = "group"
 )
-fit <- fit_cfr(d,
-  delay = LogNormal(Normal(2.4, 0.2), Normal(0.5, 0.15)),
-  formula = brms::bf(mu ~ group, prob ~ group)
+fit <- epidist::epidist(as_epidist_cure_model(d),
+  formula = brms::bf(mu ~ group, prob ~ group),
+  chains = 2, cores = 2
 )
 groups <- data.frame(group = c("a", "b"))
 
 # cumulative incidence of death by day 7, 14 and 28 in each group
 ci <- posterior_cumulative_incidence(fit, groups, times = c(7, 14, 28))
-aggregate(value ~ row + time, ci, stats::median)
+aggregate(value ~ group + time, ci, stats::median)
 
 # cause-specific hazard ratio of death, group b vs a, over time
 h <- posterior_cumulative_incidence(fit, groups,
   times = 0:28,
   type = "hazard"
 )
-a <- h[h$outcome == "death" & h$row == 1, ]
-b <- h[h$outcome == "death" & h$row == 2, ]
+a <- h[h$outcome == "death" & h$group == "a", ]
+b <- h[h$outcome == "death" & h$group == "b", ]
 a$hr <- b$value / a$value
 aggregate(hr ~ time, a, stats::median)
 }
 }
 \seealso{
 Other fit:
-\code{\link[=fit_cfr]{fit_cfr()}},
 \code{\link[=posterior_prob_death]{posterior_prob_death()}},
 \code{\link[=pp_check_cfr]{pp_check_cfr()}},
-\code{\link[=summary.cfrnow_fit]{summary.cfrnow_fit()}}
+\code{\link[=summarise_cfr]{summarise_cfr()}}
 }
 \concept{fit}

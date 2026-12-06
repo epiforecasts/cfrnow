@@ -41,6 +41,7 @@ acts mainly on them. Site labels are synthetic.
 
 ```{r data}
 library(cfrnow)
+library(distspec) # delay distributions for simulate_linelist()
 set.seed(20260714)
 
 sites <- data.frame(
@@ -73,35 +74,41 @@ and recovery delay are co-estimated in each. (Two short chains keep the build
 time short; use more for inference.)
 
 ```{r fits, results = "hide", message = FALSE, warning = FALSE}
-otd <- LogNormal(meanlog = Normal(2.4, 0.2), sdlog = Normal(0.5, 0.15))
-otr <- LogNormal(meanlog = Normal(2.7, 0.2), sdlog = Normal(0.5, 0.15))
-args <- list(
-  delay = otd, recovery_delay = otr, prob_prior = Beta(1, 1),
-  backend = "cmdstanr", chains = 2, iter = 1000, refresh = 0, seed = 1
-)
+# lognormal onset-to-death and onset-to-recovery delays (meanlog, log(sdlog))
+prior <- brms::prior(normal(2.4, 0.2), class = "Intercept") +
+  brms::prior(normal(-0.69, 0.3), class = "Intercept", dpar = "sigma") +
+  brms::prior(normal(2.7, 0.2), class = "Intercept", dpar = "rmu") +
+  brms::prior(normal(-0.69, 0.3), class = "Intercept", dpar = "rsigma")
+cure <- as_epidist_cure_model(d)
+fit_site <- function(formula) {
+  epidist::epidist(cure,
+    formula = formula, prior = prior,
+    backend = "cmdstanr", chains = 2, iter = 1000, refresh = 0, seed = 1
+  )
+}
 
 # complete pooling: a single CFR
-fit_pool    <- do.call(fit_cfr, c(list(d, formula = brms::bf(mu ~ 1, prob ~ 1)), args))
+fit_pool    <- fit_site(brms::bf(mu ~ 1, prob ~ 1))
 
 # no pooling: an independent CFR per site (one estimated logit-CFR per site)
-fit_sep     <- do.call(fit_cfr, c(list(d, formula = brms::bf(mu ~ 1, prob ~ 0 + site)), args))
+fit_sep     <- fit_site(brms::bf(mu ~ 1, prob ~ 0 + site))
 
 # partial pooling: per-site CFR shrunk to a common mean
-fit_partial <- do.call(fit_cfr, c(list(d, formula = brms::bf(mu ~ 1, prob ~ (1 | site))), args))
+fit_partial <- fit_site(brms::bf(mu ~ 1, prob ~ (1 | site)))
 ```
 
 ## Reading the estimates
 
-For the complete-pool fit, `summary()` reports a single `prob` row:
+For the complete-pool fit, `summarise_cfr()` reports a single `prob` row:
 
 ```{r summary-pool}
-summary(fit_pool)
+summarise_cfr(fit_pool)
 ```
 
 For a grouped fit it reports one `prob[<site>]` row per site:
 
 ```{r summary-grouped}
-summary(fit_sep)
+summarise_cfr(fit_sep)
 ```
 
 Collect those per-site CFR rows from the two grouped fits for the figure below;
@@ -109,7 +116,7 @@ the complete-pool fit supplies the shared mean.
 
 ```{r extract}
 cfr_rows <- function(fit, approach) {
-  s <- summary(fit)
+  s <- summarise_cfr(fit)
   r <- s[grepl("^prob\\[", s$quantity), ] # the prob[<site>] rows
   data.frame(
     approach = approach,
@@ -122,7 +129,7 @@ est <- rbind(cfr_rows(fit_sep, "no pool"), cfr_rows(fit_partial, "partial pool")
 est <- merge(est, sites[, c("site", "n", "cfr")], by = "site")
 names(est)[names(est) == "cfr"] <- "truth"
 
-s_pool <- summary(fit_pool)
+s_pool <- summarise_cfr(fit_pool)
 pool_mean <- s_pool$q50[s_pool$quantity == "prob"]
 ```
 
@@ -148,7 +155,8 @@ ggplot(est, aes(median, site, colour = approach)) +
     x = "CFR: median & 95% CrI   (× = truth, dotted = complete-pool mean)",
     y = NULL, colour = NULL
   ) +
-  theme_minimal()
+  epidist::scale_colour_epidist() +
+  epidist::theme_epidist()
 ```
 
 ## Varying the delay by group
@@ -159,9 +167,7 @@ site as well, so each retains its own onset-to-death distribution rather than
 contributing to a single multimodal one:
 
 ```{r delay-pool, eval = FALSE}
-fit_both <- do.call(fit_cfr, c(
-  list(d, formula = brms::bf(mu ~ (1 | site), prob ~ (1 | site))), args
-))
+fit_both <- fit_site(brms::bf(mu ~ (1 | site), prob ~ (1 | site)))
 ```
 
 ## Check the fit
