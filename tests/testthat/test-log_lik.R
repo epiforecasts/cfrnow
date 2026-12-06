@@ -23,10 +23,11 @@ cure_meta <- function(family = "lognormal", use_recovery = FALSE,
 }
 
 cure_data <- function(y, outcome, pwindow, swindow, n) {
-  list(
+  d <- list(
     Y = y, vreal1 = outcome, vreal2 = pwindow, vreal3 = swindow,
     weights = n
   )
+  lapply(d, rep_len, length(y))
 }
 
 loglik_rows <- function(prep) {
