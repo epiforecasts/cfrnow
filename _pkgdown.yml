@@ -4,6 +4,24 @@ template:
   bootstrap: 5
   math-rendering: mathjax
 
+navbar:
+  structure:
+    left: [intro, faq, articles, reference, news]
+    right: [search, github, lightswitch]
+  components:
+    faq:
+      text: FAQ
+      href: articles/faq.html
+    articles:
+      text: Articles
+      menu:
+      - text: Stratified and partially pooled CFRs
+        href: articles/stratified-cfr.html
+      - text: Real-time CFR over time
+        href: articles/real-time-cfr.html
+      - text: The cfrnow model
+        href: articles/model.html
+
 articles:
 - title: Articles
   navbar: ~
@@ -12,6 +30,7 @@ articles:
   - model
   - stratified-cfr
   - real-time-cfr
+  - faq
 
 reference:
 - title: Prepare and fit
