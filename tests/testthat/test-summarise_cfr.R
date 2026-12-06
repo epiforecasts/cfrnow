@@ -143,6 +143,8 @@ test_that("delay summaries match known means and sds for each family", {
 test_that("post-processing rejects an object that is not a cfrnow fit", {
   msg <- "must be a cfrnow model"
   expect_error(summarise_cfr(data.frame()), msg)
+  # the object is checked before the other arguments
+  expect_error(summarise_cfr(data.frame(), ascertainment_ratio = -1), msg)
   expect_error(posterior_prob_death(data.frame()), msg)
   expect_error(posterior_cumulative_incidence(data.frame()), msg)
   expect_error(pp_check_cfr(data.frame()), msg)
