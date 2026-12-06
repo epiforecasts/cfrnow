@@ -84,16 +84,16 @@ sample_delay <- function(n, delay) {
   }
   d <- switch(fam,
     lognormal = list(
-      q = stats::qlnorm, p = stats::plnorm,
-      a = pars[["meanlog"]], b = pars[["sdlog"]]
+      pdist = stats::plnorm, qdist = stats::qlnorm,
+      args = list(meanlog = pars[["meanlog"]], sdlog = pars[["sdlog"]])
     ),
     gamma = list(
-      q = stats::qgamma, p = stats::pgamma,
-      a = pars[["shape"]], b = pars[["rate"]]
+      pdist = stats::pgamma, qdist = stats::qgamma,
+      args = list(shape = pars[["shape"]], rate = pars[["rate"]])
     ),
     weibull = list(
-      q = stats::qweibull, p = stats::pweibull,
-      a = pars[["shape"]], b = pars[["scale"]]
+      pdist = stats::pweibull, qdist = stats::qweibull,
+      args = list(shape = pars[["shape"]], scale = pars[["scale"]])
     )
   )
   if (is.null(d)) {
@@ -124,19 +124,23 @@ sample_delay <- function(n, delay) {
 #' costs no more than one whose bulk is inside.
 #'
 #' @param n Number of delays to draw.
-#' @param d A list of the family's quantile and distribution functions (`q`,
-#'   `p`) and its two parameters (`a`, `b`), each a scalar or a vector of `n`.
+#' @param d A list of the family's distribution and quantile functions
+#'   (`pdist`, `qdist`) and their named arguments (`args`), each a scalar or
+#'   a vector of `n`.
 #' @param delay_max The bound, or `Inf`.
 #' @return An integer-valued vector of `n` recorded delays (whole days).
 #' @noRd
 .draw_recorded <- function(n, d, delay_max) {
+  pd <- function(x, args) do.call(d$pdist, c(list(x), args))
+  qd <- function(u, args) do.call(d$qdist, c(list(u), args))
   frac <- stats::runif(n)
   if (is.infinite(delay_max)) {
-    return(floor(frac + d$q(stats::runif(n), d$a, d$b)))
+    return(floor(frac + qd(stats::runif(n), d$args)))
   }
-  # a and b are one value, or one per draw
+  # each value is one value, or one per draw
   at <- function(v, i) if (length(v) == 1) v else v[i]
-  ceiling_mass <- d$p(delay_max, d$a, d$b)
+  args_at <- function(i) lapply(d$args, at, i = i)
+  ceiling_mass <- pd(delay_max, d$args)
   if (any(ceiling_mass <= 0)) {
     stop("the delay's `max` (", delay_max, " days) leaves it no probability; ",
       "raise the max, or widen the delay.",
@@ -149,9 +153,9 @@ sample_delay <- function(n, delay) {
   while (length(pending) > 0) {
     frac[pending] <- stats::runif(length(pending))
     accept <- stats::runif(length(pending)) * at(ceiling_mass, pending) <=
-      d$p(delay_max - frac[pending], at(d$a, pending), at(d$b, pending))
+      pd(delay_max - frac[pending], args_at(pending))
     pending <- pending[!accept]
   }
-  u <- stats::runif(n) * d$p(delay_max - frac, d$a, d$b)
-  floor(frac + d$q(u, d$a, d$b))
+  u <- stats::runif(n) * pd(delay_max - frac, d$args)
+  floor(frac + qd(u, d$args))
 }

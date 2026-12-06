@@ -19,23 +19,12 @@
   # bound applies to the onset offset and the delay together; .draw_recorded()
   # draws them from the joint distribution the likelihood conditions on.
   draw_day <- function(loc_i, sc_i, family, delay_max) {
-    d <- switch(family,
-      lognormal = list(
-        q = stats::qlnorm, p = stats::plnorm, a = loc_i, b = sc_i
-      ),
-      gamma = list(
-        q = stats::qgamma, p = stats::pgamma, a = sc_i, b = sc_i / loc_i
-      ),
-      weibull = list(
-        q = stats::qweibull, p = stats::pweibull,
-        a = sc_i, b = loc_i / gamma(1 + 1 / sc_i)
-      )
-    )
-    if (is.null(d)) {
+    if (!family %in% c("lognormal", "gamma", "weibull")) {
       stop("pp_check_cfr() supports lognormal, gamma and weibull delays only.",
         call. = FALSE
       )
     }
+    d <- .delay_native_params(family, loc_i, sc_i)
     .draw_recorded(length(loc_i), d, delay_max)
   }
 

@@ -1,17 +1,23 @@
-# Native distribution parameters for a delay family, from the natural-scale
-# `mu` and second parameter. Lognormal is already (meanlog, sdlog). Gamma and
-# Weibull are mean-parameterised in brms, so become (shape, rate) and
-# (shape, scale).
+# Native distribution and quantile functions for a delay family, with their
+# arguments from the natural-scale `mu` and second parameter. Lognormal is
+# already (meanlog, sdlog). Gamma and Weibull are mean-parameterised in brms,
+# so become (shape, rate) and (shape, scale).
 .delay_native_params <- function(family, loc, scale) {
   if (family == "lognormal") {
-    list(pdist = stats::plnorm, args = list(meanlog = loc, sdlog = scale))
+    list(
+      pdist = stats::plnorm, qdist = stats::qlnorm,
+      args = list(meanlog = loc, sdlog = scale)
+    )
   } else if (family == "weibull") {
     list(
-      pdist = stats::pweibull,
+      pdist = stats::pweibull, qdist = stats::qweibull,
       args = list(shape = scale, scale = loc / gamma(1 + 1 / scale))
     )
   } else {
-    list(pdist = stats::pgamma, args = list(shape = scale, rate = scale / loc))
+    list(
+      pdist = stats::pgamma, qdist = stats::qgamma,
+      args = list(shape = scale, rate = scale / loc)
+    )
   }
 }
 
