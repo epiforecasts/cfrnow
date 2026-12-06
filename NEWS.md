@@ -9,7 +9,7 @@
 * distspec moves to Imports, so `library(cfrnow)` no longer attaches it.
   Call `library(distspec)` or use `distspec::LogNormal()` in scripts that build delays.
   It also no longer masks `stats::Gamma()` (#72 @seabbs-bot).
-* `posterior_prob_death()` and `posterior_cumulative_incidence()` return long tibbles of draws, with `.row`, `.chain`, `.iteration` and `.draw` columns (#72 @seabbs-bot).
+* `posterior_prob_death()` and `posterior_cumulative_incidence()` return draws as a long tibble, with `.row`, `.chain`, `.iteration` and `.draw` columns (#72 @seabbs-bot).
 
 ## New features
 

@@ -474,8 +474,9 @@ epidist_model_prior.epidist_cure_model <- function(data, formula, ...) {
 
 # Template holes for loss to follow-up. `parts` gives the Stan expression for
 # each half's loss probability (a dpar name, or a literal for a fixed one). A
-# "0" part switches that half off and adds no loss terms. A recorded outcome also says the case was kept; an
-# unresolved case is a mixture over being lost and being genuinely unresolved.
+# "0" part switches that half off and adds no loss terms. A recorded outcome
+# also says the case was kept. An unresolved case is a mixture over being lost
+# and being genuinely unresolved.
 .loss_holes <- function(parts, dpars, use_recovery) {
   parts <- parts %||% list(death = "0", recovery = "0")
   kept <- function(part) {
