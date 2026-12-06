@@ -154,6 +154,14 @@ naive_cfr <- function(n_deaths, n_cases) {
 #' shift, sweep a range of `r` to show its leverage rather than trusting a
 #' single value.
 #'
+#' The delay summaries come from [epidist::add_summaries()] at the delay's
+#' population-level intercepts.
+#' For delay draws by stratum, use [epidist::delay_parameter_draws()] and
+#' [epidist::add_summaries()] directly, giving the delay family as `family`
+#' (for example `family = "lognormal"`).
+#' The recovery delay's parameters are the `r`-prefixed columns of the same
+#' draws.
+#'
 #' @param object A cfrnow model fitted with [epidist::epidist()].
 #' @param probs Quantiles to report.
 #' @param info_tol Low-information threshold: flag when the CFR posterior sd is

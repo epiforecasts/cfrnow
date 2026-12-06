@@ -62,6 +62,14 @@ fatal to non-fatal cases; the reported CFR is shifted on the logit scale by
 and defaults to 1 (no correction); because the correction is a post-hoc logit
 shift, sweep a range of \code{r} to show its leverage rather than trusting a
 single value.
+
+The delay summaries come from \code{\link[epidist:add_summaries]{epidist::add_summaries()}} at the delay's
+population-level intercepts.
+For delay draws by stratum, use \code{\link[epidist:delay_parameter_draws]{epidist::delay_parameter_draws()}} and
+\code{\link[epidist:add_summaries]{epidist::add_summaries()}} directly, giving the delay family as \code{family}
+(for example \code{family = "lognormal"}).
+The recovery delay's parameters are the \code{r}-prefixed columns of the same
+draws.
 }
 \examples{
 \dontrun{
