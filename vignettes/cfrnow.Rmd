@@ -27,7 +27,9 @@ Dividing deaths by cases underestimates it in real time, because recent cases ha
 ## What you will learn
 
 - Why deaths divided by cases is too low in real time.
+  Here it gives 0.4 against a true CFR of 0.55.
 - How to fit `cfrnow` to a line list and read off the corrected CFR.
+  Here the corrected CFR is 0.58 (95% credible interval 0.52 to 0.64).
 - How to check that the fitted model reproduces the data.
 
 ## What might I need to know before starting
