@@ -38,7 +38,7 @@ The [model schematic](https://epiforecasts.io/cfrnow/articles/model.html#overvie
 2. Build the cure model at an observation cut-off with `as_epidist_cure_model()`.
 3. Fit it with `epidist()`.
 4. Summarise the CFR with `summarise_cfr()`.
-5. Check the fit with `pp_check_cfr()`.
+5. Check the fit with `pp_check()`.
 
 ## What you will learn
 
@@ -58,6 +58,7 @@ The [model schematic](https://epiforecasts.io/cfrnow/articles/model.html#overvie
 ```{r packages}
 library(cfrnow)
 library(epidist)
+library(brms)
 library(distspec)
 library(dplyr)
 library(ggplot2)
@@ -167,13 +168,13 @@ The cure model's posterior covers the true `r true_cfr`, while deaths divided by
 # Checking the fit
 
 This section checks that the cure model reproduces the deaths and delays in the data.
-`pp_check_cfr()` simulates line lists from the fitted model, replays the cut-off and compares them with the observed data.
+`pp_check()` simulates line lists from the fitted model, replays the cut-off and compares them with the observed data.
 By default it compares the number of deaths by the cut-off.
 
 (ref:ppc-counts) Deaths observed by the cut-off (line) against replicates from the cure model.
 
 ```{r ppc-counts, fig.width = 6, fig.height = 3.5, fig.cap = "(ref:ppc-counts)", fig.alt = "Histogram of replicated death counts with the observed count near its centre."}
-ppc_counts <- pp_check_cfr(fit)
+ppc_counts <- pp_check(fit)
 ppc_counts
 ```
 
@@ -189,7 +190,7 @@ The replicates have a median of `r round(rep_deaths[2])` (90% interval `r round(
 (ref:ppc-delay) Distribution of the observed onset-to-death delays (black) against replicates from the cure model (blue).
 
 ```{r ppc-delay, fig.width = 6, fig.height = 3.5, fig.cap = "(ref:ppc-delay)", fig.alt = "Observed onset-to-death delays against delays simulated from the fitted model."}
-ppc_delay <- pp_check_cfr(fit, type = "delay")
+ppc_delay <- pp_check(fit, type = "delay")
 ppc_delay
 ```
 
