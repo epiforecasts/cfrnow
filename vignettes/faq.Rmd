@@ -283,7 +283,7 @@ Or set `loss` in `as_epidist_cure_model()` to allow for outcomes that are never 
 # How do I get the delay for each stratum?
 
 `summarise_cfr()` gives the delay at the population level.
-For the delay in each stratum, pass `epidist_strata()` to `add_delay_parameter_draws()`, then use `add_summaries()` with the delay family, such as `family = "lognormal"`.
+For the delay in each stratum, use `delay_summary_draws()`, which gives draws of the delay parameters with its mean and standard deviation.
 The [stratified CFR article](https://epiforecasts.io/cfrnow/articles/stratified-cfr.html) does this for treatment centres.
 The recovery delay parameters are the `r`-prefixed columns of the same draws.
 

@@ -197,14 +197,11 @@ Here we pool the delay by centre as well as the CFR.
 fit_both <- fit_site(bf(mu ~ (1 | site), prob ~ (1 | site)))
 ```
 
-`add_delay_parameter_draws()` adds draws of the delay parameters for each centre.
-`add_summaries()` adds the mean and standard deviation of the delay.
+`delay_summary_draws()` gives draws of the delay parameters for each centre, with the mean and standard deviation of the delay.
 
 
 ``` r
-delay_by_site <- epidist_strata(fit_both) |>
-  add_delay_parameter_draws(fit_both) |>
-  add_summaries(family = "lognormal")
+delay_by_site <- delay_summary_draws(fit_both)
 ```
 
 
