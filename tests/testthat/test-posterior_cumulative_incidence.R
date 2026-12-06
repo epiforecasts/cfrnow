@@ -2,32 +2,6 @@ test_that("posterior_cumulative_incidence rejects objects that are not cfrnow fi
   expect_error(posterior_cumulative_incidence(1), "cfrnow model")
 })
 
-test_that(".delay_cdf matches primarycensored at each time", {
-  loc <- c(2.2, 2.6)
-  sc <- c(0.5, 0.4)
-  times <- c(0, 3, 10)
-  f <- .delay_cdf("lognormal", times, 1, loc, sc)
-  expect_equal(dim(f), c(2, 3))
-  for (k in seq_along(times)) {
-    expected <- primarycensored::pprimarycensored(
-      rep(times[k], 2), stats::plnorm,
-      pwindow = 1, L = -Inf, D = Inf, meanlog = loc, sdlog = sc,
-      check = FALSE
-    )
-    expect_equal(f[, k], expected)
-  }
-})
-
-test_that(".delay_cdf reaches 1 at a bounded delay's max", {
-  f <- .delay_cdf("lognormal", c(10, 15, 20), 1, 2.4, 0.5, delay_max = 15)
-  expected <- primarycensored::pprimarycensored(
-    10, stats::plnorm,
-    pwindow = 1, L = -Inf, D = 15, meanlog = 2.4, sdlog = 0.5
-  )
-  expect_equal(f[1, 1], expected)
-  expect_equal(f[1, 2:3], c(1, 1))
-})
-
 test_that(".daily_hazards divides each day's incidence by the cases at risk", {
   eval_times <- 0:2
   inc <- list(

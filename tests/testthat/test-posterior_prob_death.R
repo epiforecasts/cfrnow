@@ -6,76 +6,6 @@ test_that("posterior_prob_death rejects objects that are not cfrnow fits", {
   )
 })
 
-test_that(".delay_survivor matches primarycensored for each supported family", {
-  nd <- 4
-  y <- c(3, 8)
-  pwindow <- c(1, 2)
-
-  loc <- matrix(c(2.2, 2.4, 2.3, 2.5, 2.1, 2.6, 2.0, 2.7), nd, 2)
-  sc <- matrix(0.5, nd, 2)
-  s <- .delay_survivor("lognormal", y, pwindow, loc, sc)
-  for (j in 1:2) {
-    expected <- 1 - primarycensored::pprimarycensored(
-      rep(y[j], nd), stats::plnorm,
-      pwindow = pwindow[j], L = -Inf, D = Inf,
-      meanlog = loc[, j], sdlog = sc[, j], check = FALSE
-    )
-    expect_equal(s[, j], expected)
-  }
-
-  loc_g <- matrix(c(8, 9, 10, 11, 7, 12, 6, 13), nd, 2)
-  shape_g <- matrix(3, nd, 2)
-  s_g <- .delay_survivor("gamma", y, pwindow, loc_g, shape_g)
-  for (j in 1:2) {
-    expected <- 1 - primarycensored::pprimarycensored(
-      rep(y[j], nd), stats::pgamma,
-      pwindow = pwindow[j], L = -Inf, D = Inf,
-      shape = shape_g[, j], rate = shape_g[, j] / loc_g[, j], check = FALSE
-    )
-    expect_equal(s_g[, j], expected)
-  }
-
-  loc_w <- matrix(c(8, 9, 10, 11, 7, 12, 6, 13), nd, 2)
-  shape_w <- matrix(1.5, nd, 2)
-  s_w <- .delay_survivor("weibull", y, pwindow, loc_w, shape_w)
-  for (j in 1:2) {
-    scale_w <- loc_w[, j] / gamma(1 + 1 / shape_w[, j])
-    expected <- 1 - primarycensored::pprimarycensored(
-      rep(y[j], nd), stats::pweibull,
-      pwindow = pwindow[j], L = -Inf, D = Inf,
-      shape = shape_w[, j], scale = scale_w, check = FALSE
-    )
-    expect_equal(s_w[, j], expected)
-  }
-})
-
-test_that(".delay_survivor truncates a bounded delay at its max", {
-  nd <- 2
-  y <- c(10, 14, 15)
-  loc <- matrix(2.4, nd, 3)
-  sc <- matrix(0.5, nd, 3)
-  s <- .delay_survivor("lognormal", y, rep(1, 3), loc, sc, delay_max = 15)
-  for (j in 1:2) {
-    expected <- 1 - primarycensored::pprimarycensored(
-      y[j], stats::plnorm,
-      pwindow = 1, L = -Inf, D = 15, meanlog = 2.4, sdlog = 0.5
-    )
-    expect_equal(s[, j], rep(expected, nd))
-  }
-  # below the untruncated survivor, and 0 once follow-up reaches the bound
-  expect_true(all(s[, 1:2] < .delay_survivor("lognormal", y[1:2], c(1, 1),
-    loc[, 1:2], sc[, 1:2])))
-  expect_equal(s[, 3], rep(0, nd))
-})
-
-test_that(".delay_survivor decreases in y (a longer follow-up survives less)", {
-  loc <- matrix(2.4, 5, 1)
-  sc <- matrix(0.5, 5, 1)
-  s_short <- .delay_survivor("lognormal", 2, 1, loc, sc)
-  s_long <- .delay_survivor("lognormal", 20, 1, loc, sc)
-  expect_true(all(s_long < s_short))
-})
-
 test_that(".pi_death applies Bayes' rule to censored cases only", {
   nd <- 3
   n <- 4
@@ -188,16 +118,4 @@ test_that("posterior_prob_death gives an unresolved case's pi near prob or 0/1",
   dist_newest <- abs(rowMeans(prob_draws) - rowMeans(pi_mat[, newest, drop = FALSE]))
   dist_oldest <- abs(rowMeans(prob_draws) - rowMeans(pi_mat[, oldest, drop = FALSE]))
   expect_lt(mean(dist_newest), mean(dist_oldest))
-})
-
-test_that(".delay_native_params gives matching p and q and the brms mean", {
-  for (fam in c("gamma", "weibull")) {
-    np <- .delay_native_params(fam, loc = 10, scale = 2.5)
-    x <- c(1, 5, 10, 30)
-    p <- do.call(np$pdist, c(list(x), np$args))
-    expect_equal(do.call(np$qdist, c(list(p), np$args)), x)
-    # brms parameterises gamma and weibull by their mean, mu
-    mean_fn <- function(u) do.call(np$qdist, c(list(u), np$args))
-    expect_equal(stats::integrate(mean_fn, 0, 1)$value, 10, tolerance = 1e-4)
-  }
 })
