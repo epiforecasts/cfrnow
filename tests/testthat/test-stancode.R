@@ -243,3 +243,12 @@ test_that("loss adds loss parameters and the mixture to the lpmf", {
   expect_warning(both <- code_for("both"), "cannot tell apart")
   expect_true(grepl("real dloss, real rloss", both, fixed = TRUE))
 })
+
+test_that("the primarycensored Stan functions need no C++ header", {
+  code <- .pcd_stan_functions()
+  # a function declared without a body needs a C++ definition from a header
+  declared <- "(?m)^\\s*real\\s+primarycensored_\\w+\\([^;{]*\\)\\s*;"
+  expect_false(grepl(declared, code, perl = TRUE))
+  expect_match(code, "primarycensored_lpmf", fixed = TRUE)
+  expect_match(code, "primarycensored_lcdf", fixed = TRUE)
+})
