@@ -7,27 +7,25 @@ naive_cfr <- function(n_deaths, n_cases) {
   if (n_cases == 0) NA_real_ else n_deaths / n_cases
 }
 
-#' Mean and sd (days) of a delay from its brms native parameters
+#' Mean and sd (days) of a delay from its intercept draws
 #'
-#' `loc_var` is the location intercept and `scale_var` the second parameter's
-#' intercept; the second parameter is log-linked. Handles lognormal (loc is
-#' meanlog), gamma and weibull (loc is log-mean, second parameter is the shape).
+#' Reads the delay's population-level intercepts, maps them to the response
+#' scale and summarises them with [epidist::add_summaries()]. The location is
+#' `mu` (meanlog for a lognormal, the log mean for gamma and Weibull) and the
+#' second parameter (`sigma` or `shape`) is log-linked. `prefix = "r"` reads
+#' the recovery delay's intercepts.
 #' @noRd
-.delay_moments <- function(dr, loc_var, scale_var, family) {
-  loc <- dr[[loc_var]]
-  sc <- exp(dr[[scale_var]])
-  if (family == "lognormal") {
-    dmean <- exp(loc + sc^2 / 2)
-    list(mean = dmean, sd = sqrt(exp(sc^2) - 1) * dmean)
-  } else if (family == "weibull") {
-    # brms weibull: mu is the mean (log link), sc is the shape k
-    dmean <- exp(loc)
-    cv <- sqrt(gamma(1 + 2 / sc) / gamma(1 + 1 / sc)^2 - 1)
-    list(mean = dmean, sd = dmean * cv)
-  } else {
-    dmean <- exp(loc)
-    list(mean = dmean, sd = dmean / sqrt(sc))
+.delay_summaries <- function(dr, family, prefix = "") {
+  shape <- if (family == "lognormal") "sigma" else "shape"
+  loc <- if (nzchar(prefix)) paste0("b_", prefix, "mu_Intercept") else
+    "b_Intercept"
+  pars <- data.frame(mu = dr[[loc]])
+  if (family != "lognormal") {
+    pars$mu <- exp(pars$mu)
   }
+  pars[[shape]] <- exp(dr[[paste0("b_", prefix, shape, "_Intercept")]])
+  out <- epidist::add_summaries(pars, family = family)
+  list(mean = out$mean, sd = out$sd)
 }
 
 #' Correct the ascertained CFR for outcome-dependent ascertainment
@@ -92,12 +90,7 @@ naive_cfr <- function(n_deaths, n_cases) {
       call. = FALSE
     )
   }
-  fam <- info$family
-  scale2 <- if (fam == "lognormal") "sigma" else "shape"
-  d <- .delay_moments(
-    dr, "b_Intercept",
-    paste0("b_", scale2, "_Intercept"), fam
-  )
+  d <- .delay_summaries(dr, info$family)
   res <- if (grouped) {
     as.data.frame(
       .prob_group_draws(object, ascertainment_ratio),
@@ -114,12 +107,7 @@ naive_cfr <- function(n_deaths, n_cases) {
   res$delay_mean <- d$mean
   res$delay_sd <- d$sd
   if (isTRUE(info$use_recovery)) {
-    rfam <- info$recovery_family
-    rscale2 <- if (rfam == "lognormal") "sigma" else "shape"
-    r <- .delay_moments(
-      dr, "b_rmu_Intercept",
-      paste0("b_r", rscale2, "_Intercept"), rfam
-    )
+    r <- .delay_summaries(dr, info$recovery_family, prefix = "r")
     res$recovery_mean <- r$mean
     res$recovery_sd <- r$sd
   }

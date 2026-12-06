@@ -10,6 +10,7 @@
 * distspec moves to Imports, so it no longer masks `stats::Gamma()`.
   epidist comes from GitHub.
 * `pp_check_cfr()` and the vignette figures use `epidist::theme_epidist()` and `epidist::epidist_palette()`.
+* `summarise_cfr()` computes the delay mean and sd with `epidist::add_summaries()`.
 
 # cfrnow 0.4.1
 
