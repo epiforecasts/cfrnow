@@ -6,20 +6,6 @@ test_that("pp_check_cfr rejects objects that are not cfrnow fits", {
   )
 })
 
-test_that(".cfr_horizon builds each case's horizon from its own cut-off", {
-  onset <- as.Date(c("2026-01-01", "2026-01-05"))
-
-  # per-case cut-offs: each case's horizon runs to its own, not the other's
-  obs_time <- as.Date(c("2026-01-10", "2026-01-30"))
-  expect_equal(.cfr_horizon(obs_time, onset), c(10, 26))
-
-  # a single shared cut-off still broadcasts to every case
-  expect_equal(.cfr_horizon(as.Date("2026-01-10"), onset), c(10, 6))
-
-  # NA (retrospective) means no truncation
-  expect_equal(.cfr_horizon(as.Date(c(NA, NA)), onset), c(Inf, Inf))
-})
-
 test_that(".cfr_ppc_stats counts deaths and replays truncation", {
   set.seed(1)
   nd <- 20

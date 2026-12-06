@@ -86,24 +86,14 @@
   lp(part)
 }
 
-# Per-case follow-up horizon: days from each case's own recorded onset to its
-# own cut-off (broadcasting a single shared `obs_time`, if that is all the fit
-# stored). NA `obs_time` (a retrospective fit) means no truncation.
-.cfr_horizon <- function(obs_time, onset) {
-  obs_time <- as.Date(obs_time)
-  if (length(obs_time) == 1) obs_time <- rep(obs_time, length(onset))
-  ifelse(is.na(obs_time), Inf, as.numeric(obs_time - as.Date(onset)) + 1)
-}
-
 # Pull the per-draw, per-case CFR and delay parameters out of the fit with
 # posterior_linpred (so covariate and time-varying fits work the same as
-# intercept-only ones), build the follow-up horizon, then hand off to
+# intercept-only ones), then hand off to
 # .cfr_ppc_stats.
 .cfr_replicate <- function(object, ndraws) {
   info <- .cfr_info(object)
-  onset <- info$cases$onset
-  if (is.null(onset)) {
-    stop("pp_check_cfr() needs per-case onset dates; refit from a line ",
+  if (is.null(info$cases$onset) || is.null(info$cases$follow_up)) {
+    stop("pp_check_cfr() needs each case's onset and follow-up; refit from a line ",
       "list passed to as_epidist_cure_model().",
       call. = FALSE
     )
@@ -141,8 +131,7 @@
   # Per-case follow-up horizon, as as_epidist_cure_model() measured it: days
   # from the start of the onset window to the cut-off, or to the last contact
   # when that comes first. A retrospective fit watched every case indefinitely.
-  h <- info$cases$follow_up %||%
-    .cfr_horizon(info$cases$obs_time %||% as.Date(NA), onset)
+  h <- info$cases$follow_up
 
   observed <- list(
     deaths = sum(d$outcome == .CURE_DEATH),
