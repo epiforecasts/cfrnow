@@ -126,7 +126,7 @@ test_that("posterior_prob_death gives 0/1 draws matching outcome on a fully reso
 
   set.seed(1)
   ll <- simulate_linelist(n = 300, cfr = 0.4, delay = LogNormal(2.4, 0.5))
-  d <- prepare_cfr_data(ll, obs_time = NULL) # every case resolved: no censoring
+  d <- as_epidist_cure_model(ll, obs_time = NULL) # every case resolved: no censoring
   fit <- epidist::epidist(as_epidist_cure_model(d),
     prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
     backend = "cmdstanr", chains = 1, iter = 400, warmup = 200,
@@ -158,7 +158,7 @@ test_that("posterior_prob_death gives an unresolved case's pi near prob or 0/1",
   ll <- simulate_linelist(
     n = 600, cfr = 0.4, onset_days = 40, delay = LogNormal(2.4, 0.5)
   )
-  d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 2)
+  d <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 2)
   fit <- epidist::epidist(as_epidist_cure_model(d),
     prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
     backend = "cmdstanr", chains = 1, iter = 400, warmup = 200,

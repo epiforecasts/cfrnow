@@ -8,17 +8,20 @@ test_that("as_epidist_cure_model needs the model columns", {
   )
 })
 
-test_that("as_epidist_cure_model builds cure rows from prepare_cfr_data output", {
+test_that("as_epidist_cure_model builds cure rows from a line list", {
   ll <- data.frame(
     onset_date = as.Date("2026-01-01") + c(0, 1, 2),
     death_date = as.Date(c("2026-01-05", "2026-01-20", NA))
   )
-  d <- prepare_cfr_data(ll, obs_time = as.Date("2026-01-10"))
-  cure <- as_epidist_cure_model(d)
+  cure <- as_epidist_cure_model(ll, obs_time = as.Date("2026-01-10"))
   expect_s3_class(cure, "epidist_cure_model")
-  expect_equal(sum(cure$outcome == 1), d$n_deaths) # 1 observed death
-  expect_equal(sum(cure$outcome == 0), d$n_cens) # future death + survivor
-  expect_equal(nrow(cure), d$n_cases)
+  expect_false(attr(cure, "use_recovery"))
+  # one observed death; the later death and the survivor are unresolved
+  expect_equal(cure$outcome, c(1, 0, 0))
+  expect_error(
+    as_epidist_cure_model(cure, obs_time = as.Date("2026-01-10")),
+    "apply to a line list"
+  )
 })
 
 test_that("recovery dates produce timed-recovery rows flagged for two outcomes", {
@@ -27,11 +30,9 @@ test_that("recovery dates produce timed-recovery rows flagged for two outcomes",
     death_date = as.Date(c("2026-01-05", NA, NA)),
     recovery_date = as.Date(c(NA, "2026-01-08", NA))
   )
-  d <- prepare_cfr_data(ll, obs_time = as.Date("2026-01-10"))
-  cure <- as_epidist_cure_model(d)
+  cure <- as_epidist_cure_model(ll, obs_time = as.Date("2026-01-10"))
   expect_true(attr(cure, "use_recovery"))
-  expect_equal(sum(cure$outcome == 2), d$n_recovery) # timed recovery row
-  expect_equal(sum(cure$outcome == 1), d$n_deaths)
+  expect_equal(cure$outcome, c(1, 2, 0))
 })
 
 test_that("naive_cfr is deaths/cases, and NA when there are no cases", {
@@ -51,13 +52,13 @@ test_that("simulate_linelist requires a delay", {
   expect_error(simulate_linelist(n = 5), "supply a `delay`")
 })
 
-test_that("prepare_cfr_data requires onset_date and death_date columns", {
+test_that("a line list needs onset_date and death_date columns", {
   expect_error(
-    prepare_cfr_data(data.frame(death_date = as.Date("2026-01-05"))),
+    as_epidist_cure_model(data.frame(death_date = as.Date("2026-01-05"))),
     "onset_date"
   )
   expect_error(
-    prepare_cfr_data(data.frame(onset_date = as.Date("2026-01-01"))),
+    as_epidist_cure_model(data.frame(onset_date = as.Date("2026-01-01"))),
     "death_date"
   )
 })

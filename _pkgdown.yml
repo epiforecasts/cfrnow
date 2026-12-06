@@ -14,7 +14,6 @@ articles:
 reference:
 - title: Prepare and fit
   contents:
-  - prepare_cfr_data
   - as_epidist_cure_model
   - epidist_model_prior.epidist_cure_model
   - epidist_delay_family.cfrnow_family

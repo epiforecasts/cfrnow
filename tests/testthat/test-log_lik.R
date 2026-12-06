@@ -180,7 +180,7 @@ test_that("log_lik of a death-only fit sums to its Stan likelihood", {
   skip_if_no_cmdstan()
   set.seed(21)
   ll <- simulate_linelist(n = 300, cfr = 0.4, delay = LogNormal(2.4, 0.5))
-  d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
+  d <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
   fit <- fit_quick(d, prior = otd, iter = 200, sig_figs = 18)
   expect_loglik_matches_stan(fit)
   loo <- suppressWarnings(brms::loo(fit))
@@ -197,7 +197,7 @@ test_that("log_lik of a two-outcome fit with loss sums to its likelihood", {
   lost <- stats::runif(nrow(ll)) < 0.2
   ll$death_date[lost] <- NA
   ll$recovery_date[lost] <- NA
-  d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
+  d <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
   fit <- fit_quick(as_epidist_cure_model(d, loss = "shared"),
     prior = lognormal_prior(2.0, 0.2, -0.69, 0.3) +
       lognormal_prior(2.6, 0.2, -0.92, 0.375, prefix = "r"),

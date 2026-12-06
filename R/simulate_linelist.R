@@ -8,8 +8,9 @@
 #' by mean and sd (e.g. `distspec::LogNormal(mean = 12.75, sd = 7)`). Returns a
 #' line list with `onset_date`, `death_date` (`NA` for non-fatal cases) and,
 #' when `recovery` is given, `recovery_date` (`NA` for fatal cases). The full,
-#' untruncated outcomes are simulated; pass the result to [prepare_cfr_data()]
-#' with an `obs_time` to induce the real-time truncation.
+#' untruncated outcomes are simulated; pass the result to
+#' [as_epidist_cure_model()] with an `obs_time` to induce the real-time
+#' truncation.
 #'
 #' Data are generated to match the model's daily interval-censoring: each case's
 #' true onset falls uniformly within its recorded day, and the event day is the

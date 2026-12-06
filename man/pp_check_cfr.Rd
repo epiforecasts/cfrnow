@@ -28,7 +28,8 @@ two-outcome fit), and the distribution of the observed onset-to-death delays.
 The check reuses the fit's own posterior draws of the CFR and the delay, so
 it works for covariate and time-varying \code{prob ~ ...} fits as well as
 intercept-only ones. It needs the observation cut-off, which the model
-records when the data come from \code{\link[=prepare_cfr_data]{prepare_cfr_data()}}; each case's follow-up
+records when the data come from a line list passed to
+\code{\link[=as_epidist_cure_model]{as_epidist_cure_model()}}; each case's follow-up
 horizon is built from its own cut-off, so a per-case \code{obs_time} (e.g. one
 cut-off per reporting site) is replayed correctly. A retrospective fit
 (\code{obs_time = NULL}) has no truncation to replay, so every fatal case shows up
@@ -47,8 +48,8 @@ outcomes, so call \code{\link[=set.seed]{set.seed()}} beforehand for reproducibl
 ll <- simulate_linelist(
   n = 500, cfr = 0.4, delay = distspec::LogNormal(2.4, 0.5)
 )
-d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
-fit <- epidist::epidist(as_epidist_cure_model(d), chains = 1)
+cure <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
+fit <- epidist::epidist(cure, chains = 1)
 pp_check_cfr(fit, type = "counts")
 pp_check_cfr(fit, type = "delay")
 }

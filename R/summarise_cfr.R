@@ -183,8 +183,8 @@ naive_cfr <- function(n_deaths, n_cases) {
 #' ll <- simulate_linelist(
 #'   n = 500, cfr = 0.4, delay = distspec::LogNormal(2.4, 0.5)
 #' )
-#' d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
-#' fit <- epidist::epidist(as_epidist_cure_model(d), chains = 1)
+#' cure <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
+#' fit <- epidist::epidist(cure, chains = 1)
 #' summarise_cfr(fit)
 #' # fatal cases twice as likely to be ascertained as non-fatal ones
 #' summarise_cfr(fit, ascertainment_ratio = 2)

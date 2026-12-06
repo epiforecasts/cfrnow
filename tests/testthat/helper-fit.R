@@ -52,3 +52,6 @@ fit_quick <- function(data, ..., iter = 800, warmup = iter / 2) {
     refresh = 0, seed = 1, ...
   )
 }
+
+# Number of cases with an outcome code in the model data.
+n_outcome <- function(cure, code) sum(cure$n[cure$outcome == code])

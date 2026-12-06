@@ -11,7 +11,6 @@ export(as_epidist_cure_model)
 export(posterior_cumulative_incidence)
 export(posterior_prob_death)
 export(pp_check_cfr)
-export(prepare_cfr_data)
 export(simulate_linelist)
 export(summarise_cfr)
 importFrom(distspec,

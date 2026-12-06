@@ -80,7 +80,7 @@ test_that("posterior_cumulative_incidence is consistent with prob and the hazard
     recovery = LogNormal(2.6, 0.4)
   )
   ll$group <- sample(c("a", "b"), nrow(ll), replace = TRUE)
-  d <- prepare_cfr_data(ll, obs_time = NULL, covariates = "group")
+  d <- as_epidist_cure_model(ll, obs_time = NULL)
   fit <- epidist::epidist(as_epidist_cure_model(d),
     prior = lognormal_prior(2.4, 0.2, -0.69, 0.3) +
       lognormal_prior(2.6, 0.2, -0.92, 0.375, prefix = "r"),
@@ -147,7 +147,7 @@ test_that("posterior_cumulative_incidence returns death only without recorded re
 
   set.seed(4)
   ll <- simulate_linelist(n = 200, cfr = 0.4, delay = LogNormal(2.4, 0.5))
-  d <- prepare_cfr_data(ll, obs_time = NULL)
+  d <- as_epidist_cure_model(ll, obs_time = NULL)
   fit <- epidist::epidist(as_epidist_cure_model(d),
     prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
     backend = "cmdstanr", chains = 1, iter = 300, warmup = 150,

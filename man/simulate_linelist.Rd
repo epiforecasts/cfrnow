@@ -43,8 +43,9 @@ with fixed parameters, so you can specify them
 by mean and sd (e.g. \code{distspec::LogNormal(mean = 12.75, sd = 7)}). Returns a
 line list with \code{onset_date}, \code{death_date} (\code{NA} for non-fatal cases) and,
 when \code{recovery} is given, \code{recovery_date} (\code{NA} for fatal cases). The full,
-untruncated outcomes are simulated; pass the result to \code{\link[=prepare_cfr_data]{prepare_cfr_data()}}
-with an \code{obs_time} to induce the real-time truncation.
+untruncated outcomes are simulated; pass the result to
+\code{\link[=as_epidist_cure_model]{as_epidist_cure_model()}} with an \code{obs_time} to induce the real-time
+truncation.
 }
 \details{
 Data are generated to match the model's daily interval-censoring: each case's

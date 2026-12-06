@@ -177,7 +177,7 @@ test_that("pp_check_cfr returns ggplots and reproduces the death count", {
 
   set.seed(1)
   ll <- simulate_linelist(n = 300, cfr = 0.4, delay = LogNormal(2.4, 0.5))
-  d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
+  d <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
   fit <- epidist::epidist(as_epidist_cure_model(d),
     prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
     backend = "cmdstanr", chains = 1, iter = 400, warmup = 200,
@@ -218,7 +218,7 @@ test_that("the fit and pp_check_cfr replay a per-site cut-off", {
   ll$site_cutoff[ll$site == "A"] <- max(ll$onset_date) - 15
   ll$site_cutoff[ll$site == "B"] <- max(ll$onset_date) - 5
 
-  d <- prepare_cfr_data(ll, obs_time = "site_cutoff")
+  d <- as_epidist_cure_model(ll, obs_time = "site_cutoff")
   fit <- epidist::epidist(as_epidist_cure_model(d),
     prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
     backend = "cmdstanr", chains = 1, iter = 400, warmup = 200,
@@ -238,8 +238,8 @@ test_that("pp_check_cfr works when a formula covariate has missing values", {
   ll <- simulate_linelist(n = 200, cfr = 0.4, delay = LogNormal(2.4, 0.5))
   ll$age_group <- sample(c("young", "old"), nrow(ll), replace = TRUE)
   ll$age_group[c(5, 40)] <- NA
-  d <- prepare_cfr_data(ll,
-    obs_time = max(ll$onset_date) - 5, covariates = "age_group"
+  d <- as_epidist_cure_model(ll,
+    obs_time = max(ll$onset_date) - 5
   )
 
   # brms drops the NA-covariate rows during fitting; pp_check_cfr() must still
@@ -295,7 +295,7 @@ test_that("replicates follow each case only as long as the data did", {
   ll$seen[early] <- ll$onset_date[early] + 2
   ll$death_date[early] <- NA
   ll$recovery_date[early] <- NA
-  d <- prepare_cfr_data(ll,
+  d <- as_epidist_cure_model(ll,
     obs_time = max(ll$onset_date) - 5, last_contact_date = "seen"
   )
   fit <- epidist::epidist(as_epidist_cure_model(d),

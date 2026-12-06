@@ -21,16 +21,41 @@ NULL
 .CURE_RESOLVED <- 3
 .CURE_CENSORED <- 0
 
-#' Build an `epidist_cure_model` from a line list or `prepare_cfr_data()` output
+#' Prepare a line list for the cure model
 #'
-#' Produces the one-row-per-case data frame the model needs: `y` (a delay for
-#' deaths and recoveries, the follow-up time for survivors), an `outcome` code,
-#' and the primary (`pwindow`) and secondary (`swindow`) censoring widths.
+#' Turns a line list into the data the cure model is fitted to, one row per
+#' case, as other `epidist` model constructors do.
 #' Fit it with [epidist::epidist()].
 #'
-#' Recorded recoveries give the two-outcome model, which times them with a
-#' second delay.
-#' Cases still unresolved at their cut-off are right-censored.
+#' The line list has one row per case with an `onset_date` and a
+#' `death_date` (`NA` for a case that has not died).
+#' Use the date a death was notified, so the censoring absorbs any reporting
+#' lag.
+#' An optional `recovery_date` records non-fatal recoveries, and optional
+#' `onset_lower` and `onset_upper` give an onset window where the onset is
+#' uncertain.
+#' Other columns are kept, so they can be used in formulas.
+#'
+#' Each case is classified at its cut-off, `obs_time`:
+#' - A death on or before the cut-off is an observed death, with its
+#'   onset-to-death delay.
+#' - A recovery on or before the cut-off is a recorded recovery, with its
+#'   onset-to-recovery delay.
+#'   Recorded recoveries give the two-outcome model, which times them with a
+#'   second delay.
+#' - Any other case is unresolved and is right-censored at its follow-up, the
+#'   days from its onset to the cut-off.
+#'   With `obs_time = NULL` every case is treated as not truncated, so an
+#'   unresolved case is a known survivor.
+#' - A case whose onset is after its cut-off is not yet known and is
+#'   excluded with a message.
+#' - A record with no onset, an inverted onset window, a death before onset
+#'   or a recovery before onset is dropped with a warning.
+#'
+#' The returned data frame has `y` (the delay for deaths and recoveries, the
+#' follow-up for unresolved cases), an `outcome` code, the primary
+#' (`pwindow`) and secondary (`swindow`) censoring windows, `onset`,
+#' `obs_time` and `follow_up`.
 #'
 #' `loss` adds a probability that a case is lost to follow-up, so its outcome
 #' never reaches the line list.
@@ -46,9 +71,18 @@ NULL
 #' `delay_max` and `recovery_max` truncate the delays.
 #' Recorded delays then run from 0 to `max - 1` days.
 #'
-#' @param data Either the list returned by [prepare_cfr_data()] or a data frame
-#'   already carrying `y`, `outcome`, `pwindow` and `swindow`, and optionally
-#'   `n`, the number of cases each row stands for (1 when absent).
+#' @param data A line list, as described in Details, or a data frame already
+#'   carrying `y`, `outcome`, `pwindow` and `swindow`, and optionally `n`, the
+#'   number of cases each row stands for (1 when absent).
+#' @param obs_time The cut-off: a single date, one date per row, or the name
+#'   of a column of per-case dates, for data that reach the analyst at
+#'   different times by site.
+#'   `NULL`, the default, treats every case as not truncated.
+#' @param last_contact_date Optional name of a column holding the last date a
+#'   case was known to be alive and unresolved.
+#'   Such a case is censored there instead of at its cut-off.
+#'   `NA` means followed to the cut-off.
+#'   It is ignored for a case whose death or recovery was recorded.
 #' @param recovery_family The family of the onset-to-recovery delay, used when
 #'   the data have recorded recoveries.
 #'   `NULL`, the default, uses the family of the death delay.
@@ -63,19 +97,28 @@ NULL
 #' ll <- simulate_linelist(
 #'   n = 100, cfr = 0.4, delay = distspec::LogNormal(2.4, 0.5)
 #' )
-#' d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
-#' cure <- as_epidist_cure_model(d)
+#' cure <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
 #' head(cure)
 #' table(cure$outcome)
 #' @export
-as_epidist_cure_model <- function(data, recovery_family = NULL,
+as_epidist_cure_model <- function(data, obs_time = NULL,
+                                  last_contact_date = NULL,
+                                  recovery_family = NULL,
                                   loss = c(
                                     "none", "shared", "death", "recovery",
                                     "both"
                                   ),
                                   delay_max = Inf, recovery_max = Inf) {
-  if (inherits(data, "cfrnow_data")) {
-    data <- data$cases
+  if (any(c("onset_date", "death_date") %in% names(data))) {
+    data <- .cure_cases(data, obs_time, last_contact_date)
+    if (nrow(data) == 0) {
+      stop("The line list has no usable cases.", call. = FALSE)
+    }
+  } else if (!is.null(obs_time) || !is.null(last_contact_date)) {
+    stop("`obs_time` and `last_contact_date` apply to a line list with an ",
+      "`onset_date` column.",
+      call. = FALSE
+    )
   }
   loss <- match.arg(loss)
   data <- as.data.frame(data)

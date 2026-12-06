@@ -49,11 +49,8 @@
 #'   n = 500, cfr = 0.4, delay = distspec::LogNormal(2.4, 0.5)
 #' )
 #' ll$group <- sample(c("a", "b"), nrow(ll), replace = TRUE)
-#' d <- prepare_cfr_data(ll,
-#'   obs_time = max(ll$onset_date) - 5,
-#'   covariates = "group"
-#' )
-#' fit <- epidist::epidist(as_epidist_cure_model(d),
+#' cure <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
+#' fit <- epidist::epidist(cure,
 #'   formula = brms::bf(mu ~ group, prob ~ group),
 #'   chains = 2, cores = 2
 #' )

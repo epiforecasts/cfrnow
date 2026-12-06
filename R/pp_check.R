@@ -103,8 +103,8 @@
   info <- .cfr_info(object)
   onset <- info$cases$onset
   if (is.null(onset)) {
-    stop("pp_check_cfr() needs per-case onset dates; refit from ",
-      "prepare_cfr_data() output.",
+    stop("pp_check_cfr() needs per-case onset dates; refit from a line ",
+      "list passed to as_epidist_cure_model().",
       call. = FALSE
     )
   }
@@ -138,8 +138,8 @@
     rsc <- lp(rscale_dpar)
   }
 
-  # Per-case follow-up horizon, as prepare_cfr_data() measured it: days from
-  # the start of the onset window to the cut-off, or to the case's last contact
+  # Per-case follow-up horizon, as as_epidist_cure_model() measured it: days
+  # from the start of the onset window to the cut-off, or to the last contact
   # when that comes first. A retrospective fit watched every case indefinitely.
   h <- info$cases$follow_up %||%
     .cfr_horizon(info$cases$obs_time %||% as.Date(NA), onset)
@@ -204,7 +204,8 @@
 #' The check reuses the fit's own posterior draws of the CFR and the delay, so
 #' it works for covariate and time-varying `prob ~ ...` fits as well as
 #' intercept-only ones. It needs the observation cut-off, which the model
-#' records when the data come from [prepare_cfr_data()]; each case's follow-up
+#' records when the data come from a line list passed to
+#' [as_epidist_cure_model()]; each case's follow-up
 #' horizon is built from its own cut-off, so a per-case `obs_time` (e.g. one
 #' cut-off per reporting site) is replayed correctly. A retrospective fit
 #' (`obs_time = NULL`) has no truncation to replay, so every fatal case shows up
@@ -228,8 +229,8 @@
 #' ll <- simulate_linelist(
 #'   n = 500, cfr = 0.4, delay = distspec::LogNormal(2.4, 0.5)
 #' )
-#' d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
-#' fit <- epidist::epidist(as_epidist_cure_model(d), chains = 1)
+#' cure <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
+#' fit <- epidist::epidist(cure, chains = 1)
 #' pp_check_cfr(fit, type = "counts")
 #' pp_check_cfr(fit, type = "delay")
 #' }
