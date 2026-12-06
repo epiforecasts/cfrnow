@@ -64,7 +64,8 @@ This sharpens the estimate of $p_i$ when recoveries are recorded reliably.
 # Censoring
 
 Dates are recorded to the day, so both onset and outcome are interval censored.
-`cfrnow` accounts for this with [primarycensored](https://primarycensored.epinowcast.org/), as `epidist` does.
+`cfrnow` accounts for this with [primarycensored](https://primarycensored.epinowcast.org/) (Abbott *et al.*, 2026), as `epidist` does.
+primarycensored builds on Park *et al.* (2024) and Charniga *et al.* (2024).
 A case without an outcome by the cut-off is right censored at $t_i$.
 Each case can have its own cut-off, or a last date it was known to be alive.
 
@@ -91,6 +92,8 @@ Fixing the delay parameters with `constant()` priors gives the original estimato
 
 # References
 
+- [Abbott *et al.* (2026)](https://doi.org/10.5281/zenodo.13632839). primarycensored: Primary Event Censored Distributions.
+- [Charniga *et al.* (2024)](https://doi.org/10.1371/journal.pcbi.1012520). Best practices for estimating and reporting epidemiological delay distributions of infectious diseases.
 - [Ghani *et al.* (2005)](https://doi.org/10.1093/aje/kwi230). Methods for estimating the case fatality ratio for a novel, emerging infectious disease.
 - [Nishiura *et al.* (2009)](https://doi.org/10.1371/journal.pone.0006852). Early epidemiological assessment of the virulence of emerging infectious diseases.
 - [Park *et al.* (2024)](https://doi.org/10.1101/2024.01.12.24301247). Estimating epidemiological delay distributions for infectious diseases.
