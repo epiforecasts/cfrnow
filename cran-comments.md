@@ -22,5 +22,6 @@
 
 * `cfrnow` registers a model type with `epidist`. Users fit it with `epidist::epidist(as_epidist_cure_model(d))`.
 * The examples that fit a model are wrapped in `\dontrun{}` because they compile a Stan model. The other examples run.
-* Tests and vignette chunks that compile or fit a Stan model do not run on CRAN.
+* Tests that compile or fit a Stan model do not run on CRAN.
+* The vignettes are precomputed, so building them fits no models.
 * `cmdstanr` is a suggested package from the Stan r-universe, listed under `Additional_repositories`.
