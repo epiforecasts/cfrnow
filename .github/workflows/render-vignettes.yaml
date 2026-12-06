@@ -8,6 +8,9 @@ on:
   push:
     paths:
       - 'vignettes/*.Rmd.orig'
+      - 'vignettes/chunks/**'
+      - 'R/**'
+      - 'inst/stan/**'
     branches: [main]
   workflow_dispatch:
 
