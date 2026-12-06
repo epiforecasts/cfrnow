@@ -134,13 +134,21 @@ test_that("posterior_prob_death gives 0/1 draws matching outcome on a fully reso
   )
 
   pi <- posterior_prob_death(fit)
-  pi_df <- as.data.frame(pi)
-  pi_mat <- unname(as.matrix(pi_df[, grep("^pi\\[", names(pi_df))]))
-  expected <- as.numeric(.cfr_info(fit)$cases$outcome == .CURE_DEATH)
+  cases <- .cfr_info(fit)$cases
+  # one row per case and draw, with the case's columns first
+  expect_s3_class(pi, "tbl_df")
+  expect_identical(names(pi), c(
+    names(cases), ".row", ".chain", ".iteration", ".draw", "pi"
+  ))
+  expect_identical(nrow(pi), nrow(cases) * brms::ndraws(fit))
   # every draw reproduces the observed outcome exactly (no censored cases)
-  expect_true(all(apply(pi_mat, 1, identical, expected)))
+  expect_identical(pi$pi, as.numeric(pi$outcome == .CURE_DEATH))
   # averaging over cases reproduces the naive CFR for every draw
-  expect_equal(rowMeans(pi_mat), rep(mean(expected), nrow(pi_mat)))
+  by_draw <- tapply(pi$pi, pi$.draw, mean)
+  expect_equal(
+    unname(by_draw),
+    rep(mean(cases$outcome == .CURE_DEATH), brms::ndraws(fit))
+  )
 })
 
 test_that("posterior_prob_death gives an unresolved case's pi near prob or 0/1", {
@@ -158,9 +166,10 @@ test_that("posterior_prob_death gives an unresolved case's pi near prob or 0/1",
   )
 
   pi <- posterior_prob_death(fit)
-  pi_df <- as.data.frame(pi)
-  pi_mat <- as.matrix(pi_df[, grep("^pi\\[", names(pi_df))])
   cases <- .cfr_info(fit)$cases
+  # rows run over draws within each case
+  pi_mat <- matrix(pi$pi, ncol = nrow(cases))
+  expect_identical(pi$.row, rep(seq_len(nrow(cases)), each = nrow(pi_mat)))
   cens <- which(cases$outcome == .CURE_CENSORED)
   expect_gt(length(cens), 0)
 
