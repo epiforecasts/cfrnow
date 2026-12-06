@@ -547,7 +547,7 @@ epidist_stancode.epidist_cure_model <- function(data, family, formula, ...) {
   lpmf <- .fill_stan_template(template, holes)
 
   brms::stanvar(
-    scode = primarycensored::pcd_load_stan_functions(),
+    scode = .pcd_stan_functions(),
     block = "functions"
   ) +
     brms::stanvar(scode = lpmf, block = "functions") +
@@ -557,4 +557,14 @@ epidist_stancode.epidist_cure_model <- function(data, family, formula, ...) {
       scode = "array[0] real primary_params;", block = "parameters",
       pll_args = "array[] real primary_params"
     )
+}
+
+# The primarycensored Stan functions, as plain Stan code. primarycensored
+# main can declare some functions for a C++ header instead (`cpp = TRUE`);
+# cfrnow passes no header, so it asks for the Stan versions.
+.pcd_stan_functions <- function() {
+  if ("cpp" %in% names(formals(primarycensored::pcd_load_stan_functions))) {
+    return(primarycensored::pcd_load_stan_functions(cpp = FALSE))
+  }
+  primarycensored::pcd_load_stan_functions()
 }
