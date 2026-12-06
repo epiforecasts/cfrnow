@@ -12,12 +12,15 @@ experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](h
 coverage](https://codecov.io/gh/epiforecasts/cfrnow/branch/main/graph/badge.svg)](https://app.codecov.io/gh/epiforecasts/cfrnow)
 
 [![Universe](https://epiforecasts.r-universe.dev/badges/cfrnow)](https://epiforecasts.r-universe.dev/cfrnow)
-<!-- TODO: add the CRAN downloads badge once cfrnow is on CRAN. -->
+[![CRAN
+status](https://www.r-pkg.org/badges/version/cfrnow)](https://cran.r-project.org/package=cfrnow)
+[![CRAN
+downloads](https://cranlogs.r-pkg.org/badges/grand-total/cfrnow)](https://cran.r-project.org/package=cfrnow)
 [![MIT
 license](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/epiforecasts/cfrnow/blob/main/LICENSE)
 [![GitHub
 contributors](https://img.shields.io/github/contributors/epiforecasts/cfrnow)](https://github.com/epiforecasts/cfrnow/graphs/contributors)
-<!-- TODO: add the Zenodo DOI badge once a release is archived. -->
+[![DOI](https://zenodo.org/badge/1286402760.svg)](https://zenodo.org/badge/latestdoi/1286402760)
 <!-- badges: end -->
 
 ## Summary
