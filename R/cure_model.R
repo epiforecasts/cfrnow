@@ -283,7 +283,7 @@ epidist_family_model.epidist_cure_model <- function(data, family, ...) {
   }
   loss_dpars <- attr(data, "loss_dpars")
   if (length(loss_dpars) > 0) {
-    # last, so the delay / recovery split still holds
+    # last, as in the arguments of the cure lpmf
     dpars <- c(dpars, loss_dpars)
     links <- c(links, rep("logit", length(loss_dpars)))
   }
@@ -542,12 +542,12 @@ epidist_model_prior.epidist_cure_model <- function(data, formula, ...) {
 #' @method epidist_stancode epidist_cure_model
 #' @export
 epidist_stancode.epidist_cure_model <- function(data, family, formula, ...) {
-  family_name <- sub("^cfrnow_", "", family$name)
-  loss_dpars <- intersect(c("loss", "dloss", "rloss"), family$dpars)
-  dpars <- setdiff(family$dpars, loss_dpars)
-  prob_pos <- match("prob", dpars)
-  delay_dpars <- dpars[seq_len(prob_pos - 1)]
-  use_recovery <- prob_pos < length(dpars)
+  # the model's structure comes from the metadata the family carries
+  meta <- family$cfrnow
+  family_name <- meta$family
+  delay_dpars <- brms::brmsfamily(family_name)$dpars
+  loss_dpars <- meta$loss_dpars
+  use_recovery <- meta$use_recovery
 
   holes <- c(
     .loss_holes(attr(data, "loss_parts"), loss_dpars, use_recovery),
@@ -562,7 +562,9 @@ epidist_stancode.epidist_cure_model <- function(data, family, formula, ...) {
   )
   template <- "cure_lpmf_death.stan"
   if (use_recovery) {
-    recovery_dpars <- dpars[(prob_pos + 1):length(dpars)]
+    recovery_dpars <- paste0(
+      "r", brms::brmsfamily(meta$recovery_family)$dpars
+    )
     holes <- c(holes, .recovery_holes(
       family, attr(data, "recovery_family"),
       recovery_dpars, attr(data, "recovery_max")
