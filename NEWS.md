@@ -48,6 +48,7 @@
 * epidist and primarycensored come from GitHub until their next releases (#72 @seabbs-bot).
 * The README now follows the layout of `epidist`'s, with installation, resources and citation sections and a quickstart over the vignettes (#67 @seabbs-bot).
 * The docs follow `epidist`'s structure: getting started, the model and a FAQ as vignettes, and two case studies as articles. Pages that fit models are knitted by the render-vignettes workflow (#67 @seabbs-bot).
+* `vignette("model")` opens with a schematic of what the line list records and a table comparing cfrnow with simpler CFR estimators. Each figure in the vignettes and articles is described with its numbers (#67 @seabbs-bot).
 
 # cfrnow 0.4.1
 
