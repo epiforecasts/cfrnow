@@ -34,3 +34,27 @@ test_that("unsupported families and prior-parameter delays are rejected", {
     meanlog = Normal(2, 0.1), sdlog = Normal(0.5, 0.1)
   )), "fixed")
 })
+
+test_that("sample_delay draws recorded delays with primarycensored::rpcens", {
+  cases <- list(
+    list(LogNormal(2.4, 0.5), stats::rlnorm, list(meanlog = 2.4, sdlog = 0.5),
+      Inf
+    ),
+    list(Gamma(shape = 3, rate = 0.3, max = 20), stats::rgamma,
+      list(shape = 3, rate = 0.3), 20
+    ),
+    list(Weibull(shape = 2, scale = 10), stats::rweibull,
+      list(shape = 2, scale = 10), Inf
+    )
+  )
+  for (cs in cases) {
+    set.seed(3)
+    got <- sample_delay(50, cs[[1]])
+    set.seed(3)
+    expected <- do.call(primarycensored::rpcens, c(
+      list(n = 50, rdist = cs[[2]], pwindow = 1, swindow = 1, D = cs[[4]]),
+      cs[[3]]
+    ))
+    expect_identical(got, expected)
+  }
+})
