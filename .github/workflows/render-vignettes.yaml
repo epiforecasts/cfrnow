@@ -14,6 +14,8 @@
 # - on the first day of each month, to catch changes in cfrnow or its
 #   dependencies
 # To see what a page will look like, run this workflow on your branch.
+# The rebuild pull request is opened with GITHUB_TOKEN, which does not start
+# other workflows, so close and reopen it to run the checks.
 on:
   push:
     branches: [main]
