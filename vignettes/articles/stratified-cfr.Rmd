@@ -40,9 +40,9 @@ Table: (\#tab:pooling)The three pooling models compared in this article.
 
 - Pooling is a change to the `prob` formula: `prob ~ 1`, `prob ~ 0 + site` or `prob ~ (1 | site)`.
 - For the large centres, the no-pool and partial-pool models give close estimates.
-- The complete-pool model's CFR is 0.51 (95% credible interval 0.46 to 0.55).
+- The complete-pool model's CFR is 0.47 (95% credible interval 0.43 to 0.51).
 - For the small centres, the partial-pool model pulls the estimates towards this shared mean.
-- The CFR and delay for each centre come from `epidist_strata()` and `epidist`'s draw functions.
+- The CFR and delay for each centre come from `summarise_cfr()` and `delay_summary_draws()`.
 
 ## What might I need to know before starting
 
@@ -94,10 +94,7 @@ ll <- sites |>
   select(site, cases) |>
   unnest(cases)
 
-d <- prepare_cfr_data(
-  ll, obs_time = as.Date("2026-02-20"), covariates = "site"
-)
-cure <- as_epidist_cure_model(d)
+cure <- as_epidist_cure_model(ll, obs_time = as.Date("2026-02-20"))
 ```
 
 # Three fits: complete, no and partial pooling
@@ -135,27 +132,22 @@ For the complete-pool model, `summarise_cfr()` gives one CFR.
 pool <- summarise_cfr(fit_pool)
 pool
 #>        quantity       mean       q2.5        q50      q97.5      rhat ess_bulk
-#> 1          prob  0.5060281  0.4637446  0.5057801  0.5468822 1.0015918 1864.469
-#> 2    delay_mean 11.7979298 10.7968417 11.7743335 12.9174652 1.0021472 1762.133
-#> 3      delay_sd  8.2223629  6.8409691  8.1822127  9.8610090 0.9993283 1858.635
-#> 4 recovery_mean 15.4226670 14.4367800 15.3965295 16.5318817 1.0006980 1851.369
-#> 5   recovery_sd  7.7852542  6.7001101  7.7533457  9.0823213 1.0024398 1607.591
+#> 1          prob  0.4683482  0.4291891  0.4682973  0.5063791 1.0002566 2116.645
+#> 2    delay_mean 10.2682346  9.5827209 10.2418836 11.0533768 1.0003836 2078.878
+#> 3      delay_sd  5.8023257  5.0037966  5.7560095  6.8218278 0.9999936 2056.009
+#> 4 recovery_mean 16.7045238 15.7382231 16.6891368 17.8535005 0.9999124 2030.291
+#> 5   recovery_sd  9.1069576  7.9526599  9.0710256 10.4385822 1.0005423 2036.295
 pool_cfr <- filter(pool, quantity == "prob")
 ```
 
-The complete-pool model's CFR is 0.51 (95% credible interval 0.46 to 0.55).
+The complete-pool model's CFR is 0.47 (95% credible interval 0.43 to 0.51).
 
-For the no-pool and partial-pool models, `epidist_strata()` gives one row per centre.
-`add_linpred_draws()` from `tidybayes` adds draws of each centre's CFR.
+For the no-pool and partial-pool models, `summarise_cfr()` gives one row per centre and quantity, with the centre first.
 
 
 ``` r
 site_cfr <- list("no pool" = fit_sep, "partial pool" = fit_partial) |>
-  map(\(fit) {
-    epidist_strata(fit) |>
-      add_linpred_draws(fit, dpar = "prob", transform = TRUE) |>
-      median_qi(prob)
-  }) |>
+  map(\(fit) filter(summarise_cfr(fit), quantity == "prob")) |>
   list_rbind(names_to = "approach")
 ```
 
@@ -164,7 +156,7 @@ site_cfr <- list("no pool" = fit_sep, "partial pool" = fit_partial) |>
 
 ``` r
 estimates <- site_cfr |>
-  select(approach, site, prob, .lower, .upper) |>
+  select(approach, site, prob = q50, .lower = q2.5, .upper = q97.5) |>
   left_join(sites, by = "site") |>
   mutate(label = reorder(paste0(site, " (n = ", n, ")"), n))
 
@@ -196,9 +188,9 @@ shrinkage_plot
 
 
 
-For centre A, with 450 cases, the no-pool model gives 0.48 (95% interval 0.43 to 0.53) and the partial-pool model 0.48 (95% interval 0.43 to 0.53) (Figure \@ref(fig:shrinkage)).
-For centre F, with 18 cases and a true CFR of 0.6, the no-pool model gives 0.79 (95% interval 0.52 to 0.95).
-The partial-pool model pulls it towards the complete-pool model's 0.51, to 0.70 (95% interval 0.46 to 0.91).
+For centre A, with 450 cases, the no-pool model gives 0.45 (95% interval 0.40 to 0.51) and the partial-pool model 0.46 (95% interval 0.41 to 0.50) (Figure \@ref(fig:shrinkage)).
+For centre C, with 20 cases and a true CFR of 0.3, the no-pool model gives 0.22 (95% interval 0.08 to 0.43).
+The partial-pool model pulls it towards the complete-pool model's 0.47, to 0.38 (95% interval 0.17 to 0.52).
 This lowers the variance of the small centres' estimates at the cost of some bias.
 
 # Varying the delay by centre
@@ -227,12 +219,12 @@ delay_means
 #> # A tibble: 6 × 7
 #>   site   mean .lower .upper .width .point .interval
 #>   <chr> <dbl>  <dbl>  <dbl>  <dbl> <chr>  <chr>
-#> 1 A      11.8  10.6    13.3   0.95 median qi
-#> 2 B      11.6  10.3    13.0   0.95 median qi
-#> 3 C      11.9   7.96   17.8   0.95 median qi
-#> 4 D      11.4   7.41   14.5   0.95 median qi
-#> 5 E      13.8  10.8    24.2   0.95 median qi
-#> 6 F      12.2   9.77   16.5   0.95 median qi
+#> 1 A      9.54   8.76   10.5   0.95 median qi
+#> 2 B     11.1   10.0    12.3   0.95 median qi
+#> 3 C     11.5    8.68   17.8   0.95 median qi
+#> 4 D     10.1    7.23   13.7   0.95 median qi
+#> 5 E     11.6    9.21   17.3   0.95 median qi
+#> 6 F      9.93   7.59   12.5   0.95 median qi
 ```
 
 (ref:delay-plot) Posterior of the mean onset-to-death delay by centre. The dashed line is the true mean of 11 days.
@@ -249,8 +241,8 @@ plot(delay_by_site, by = "site", pars = "mean", true_values = c(mean = 11))
 
 
 
-All centres share a true mean delay of 11 days, and 6 of the 6 posteriors cover it (Figure \@ref(fig:delay-plot)).
-The mean delay is 11.8 days (95% interval 10.6 to 13.3) for centre A and 11.4 days (95% interval 7.4 to 14.5) for centre D, whose posterior is wider.
+All centres share a true mean delay of 11 days, and 5 of the 6 posteriors cover it (Figure \@ref(fig:delay-plot)).
+The mean delay is 9.5 days (95% interval 8.8 to 10.5) for centre A and 10.1 days (95% interval 7.2 to 13.7) for centre D, whose posterior is wider.
 
 # Checking the fit
 

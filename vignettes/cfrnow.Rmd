@@ -26,17 +26,17 @@ The [model schematic](https://epiforecasts.io/cfrnow/articles/model.html#overvie
 ## What are we going to do in this vignette
 
 1. Simulate a line list part-way through an outbreak.
-2. Prepare it at an observation cut-off with `prepare_cfr_data()`.
-3. Fit the model with `epidist(as_epidist_cure_model(d))`.
+2. Build the cure model at an observation cut-off with `as_epidist_cure_model()`.
+3. Fit it with `epidist()`.
 4. Summarise the CFR with `summarise_cfr()`.
 5. Check the fit with `pp_check_cfr()`.
 
 ## What you will learn
 
 - Why deaths divided by cases is too low in real time.
-  Here it gives 0.4 against a true CFR of 0.55.
+  Here it gives 0.39 against a true CFR of 0.55.
 - How to fit the cure model to a line list and read off its CFR.
-  Here the cure model's CFR is 0.58 (95% credible interval 0.52 to 0.64).
+  Here the cure model's CFR is 0.59 (95% credible interval 0.53 to 0.65).
 - How to check that the cure model reproduces the data.
 
 ## What might I need to know before starting
@@ -77,10 +77,10 @@ ll <- simulate_linelist(
 )
 head(ll)
 #>   onset_date death_date
-#> 1 2026-01-04 2026-01-09
-#> 2 2026-02-08 2026-02-18
+#> 1 2026-01-04 2026-02-15
+#> 2 2026-02-08 2026-02-21
 #> 3 2026-01-01       <NA>
-#> 4 2026-02-03 2026-02-20
+#> 4 2026-02-03 2026-02-15
 #> 5 2026-01-23       <NA>
 #> 6 2026-02-12       <NA>
 ```
@@ -89,30 +89,31 @@ head(ll)
 
 This section sets the cut-off and counts what the line list shows by then.
 We set it three days before the last onset.
-`prepare_cfr_data()` marks each case as a death or as unresolved at the cut-off.
 
 
 ``` r
 cutoff <- max(ll$onset_date) - 3
-d <- prepare_cfr_data(ll, obs_time = cutoff)
-c(cases = d$n_cases, deaths = d$n_deaths)
+n_cases <- sum(ll$onset_date <= cutoff)
+n_deaths <- sum(ll$death_date <= cutoff, na.rm = TRUE)
+c(cases = n_cases, deaths = n_deaths)
 #>  cases deaths
-#>    465    184
-naive <- d$n_deaths / d$n_cases
+#>    465    181
+naive <- n_deaths / n_cases
 ```
 
-Deaths divided by cases gives 0.4, below the true 0.55.
+Deaths divided by cases gives 0.39, below the true 0.55.
 
 # Fitting the model
 
 This section fits the cure model.
-`as_epidist_cure_model()` turns the prepared data into an `epidist` model.
+`as_epidist_cure_model()` marks each case as a death or as unresolved at the cut-off, and returns one row per case.
 We fit it with `epidist()` and its default priors.
 
 
 ``` r
+cure <- as_epidist_cure_model(ll, obs_time = cutoff)
 fit <- epidist(
-  as_epidist_cure_model(d),
+  cure,
   backend = "cmdstanr", chains = 2, cores = 2, refresh = 0, seed = 1
 )
 ```
@@ -132,13 +133,13 @@ This section compares the cure model's CFR with deaths divided by cases and the 
 ``` r
 cfr <- summarise_cfr(fit)
 cfr
-#>     quantity       mean       q2.5        q50     q97.5     rhat ess_bulk
-#> 1       prob  0.5790613  0.5184746  0.5786279  0.636477 1.000602 1311.034
-#> 2 delay_mean 11.4652758 10.4859494 11.4411939 12.742080 1.000622 1078.825
-#> 3   delay_sd  6.2694236  5.0772871  6.1939424  7.897728 1.001136 1068.823
+#>     quantity      mean       q2.5        q50      q97.5     rhat  ess_bulk
+#> 1       prob  0.590447  0.5251919  0.5909335  0.6559603 1.001496 1233.0040
+#> 2 delay_mean 12.616580 11.4019721 12.5399998 14.3030126 1.002313  995.5294
+#> 3   delay_sd  7.296050  5.8546941  7.1792920  9.4469031 1.003617 1004.7802
 ```
 
-The cure model's CFR is 0.58 (95% credible interval 0.52 to 0.64).
+The cure model's CFR is 0.59 (95% credible interval 0.53 to 0.66).
 
 <details><summary>Click to expand for code to plot the CFR posterior</summary>
 
@@ -177,7 +178,7 @@ cfr_plot
 <p class="caption">(\#fig:cfr-plot)(ref:cfr-plot)</p>
 </div>
 
-The cure model's posterior covers the true 0.55, while deaths divided by cases, 0.4, lies below all of it (Figure \@ref(fig:cfr-plot)).
+The cure model's posterior covers the true 0.55, while deaths divided by cases, 0.39, lies below all of it (Figure \@ref(fig:cfr-plot)).
 
 # Checking the fit
 
@@ -200,8 +201,8 @@ ppc_counts
 
 
 
-The line list has 184 deaths by the cut-off.
-The replicates have a median of 184 (90% interval 162 to 205), so the observed count is typical of the cure model (Figure \@ref(fig:ppc-counts)).
+The line list has 181 deaths by the cut-off.
+The replicates have a median of 181 (90% interval 162 to 202), so the observed count is typical of the cure model (Figure \@ref(fig:ppc-counts)).
 
 `type = "delay"` compares the onset-to-death delays of the deaths by the cut-off.
 
@@ -220,8 +221,8 @@ ppc_delay
 
 
 
-The observed median delay is 9 days.
-The replicates' medians run from 8 to 10 days (90% interval), so the cure model reproduces the delays (Figure \@ref(fig:ppc-delay)).
+The observed median delay is 10 days.
+The replicates' medians run from 9 to 11 days (90% interval), so the cure model reproduces the delays (Figure \@ref(fig:ppc-delay)).
 
 # Next steps
 

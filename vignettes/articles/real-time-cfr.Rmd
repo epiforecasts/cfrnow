@@ -42,8 +42,8 @@ Table: (\#tab:models)The two models for prob compared in this article.
 ## What you will learn
 
 - One week after the last onset, deaths divided by cases is 0.19 in the last week, against a realised fraction of 0.52.
-- The constant model's `prob` averages over the rise, so it pulls the prediction for the last week down to 0.36 (90% credible interval 0.29 to 0.42).
-- The random walk lets `prob` follow the rise, so the prediction for the last week is 0.42 (0.33 to 0.54).
+- The constant model's `prob` averages over the rise, so it pulls the prediction for the last week down to 0.34 (90% credible interval 0.29 to 0.42).
+- The random walk lets `prob` follow the rise, so the prediction for the last week is 0.42 (0.33 to 0.53).
 - Six weeks after the last onset, the predicted fatal fraction matches the realised fraction in every week, while `prob` keeps its uncertainty.
 
 ## What might I need to know before starting
@@ -106,8 +106,7 @@ truth <- cases |>
 # Fitting a constant and a random-walk model
 
 This section fits the two models in Table \@ref(tab:models) one week after the last onset.
-`prepare_cfr_data()` classifies each case at the cut-off.
-`as_epidist_cure_model()` turns the result into one row per case, to which we add the onset week.
+`as_epidist_cure_model()` classifies each case at the cut-off and returns one row per case, to which we add the onset week.
 In the random-walk model, each week's `prob` (on the logit scale) stays close to the weeks either side of it.
 The data decide how close.
 brms fits this as a Markov random field smooth (`bs = "mrf"`) whose neighbour list links each week to the next.
@@ -116,8 +115,7 @@ brms fits this as a Markov random field smooth (`bs = "mrf"`) whose neighbour li
 ``` r
 weeks <- 0:11
 prepare <- function(cut) {
-  prepare_cfr_data(ll, obs_time = max(ll$onset_date) + cut) |>
-    as_epidist_cure_model() |>
+  as_epidist_cure_model(ll, obs_time = max(ll$onset_date) + cut) |>
     mutate(
       week = as.numeric(onset - onset_start) %/% 7,
       week_factor = factor(week, levels = weeks)
@@ -250,8 +248,8 @@ The two models differ most in weeks 10 and 11.
 Their cases are largely unresolved, which keeps their probabilities close to `prob`.
 
 - The constant model's `prob` of 0.34 (0.31 to 0.36) averages over the whole outbreak.
-  It pulls the prediction for week 11 down to 0.36 (0.29 to 0.42).
-- The random walk's `prob` for week 11 is 0.45 (0.33 to 0.57).
+  It pulls the prediction for week 11 down to 0.34 (0.29 to 0.42).
+- The random walk's `prob` for week 11 is 0.45 (0.34 to 0.57).
   With few resolved cases in that week, it stays close to week 10, with a wide interval.
   The prediction for week 11 is 0.42 (0.33 to 0.54).
 
