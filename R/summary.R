@@ -159,8 +159,13 @@ cfrnow_cfr_draws <- function(object, newdata = NULL, ndraws = NULL,
 #' shift, sweep a range of `r` to show its leverage rather than trusting a
 #' single value.
 #'
-#' The delay summaries come from [epidist::delay_summary_draws()] in each
-#' stratum, and those of the recovery delay from [epidist::add_summaries()].
+#' The delay summaries come from [epidist::add_summaries()] at the delay's
+#' population-level intercepts.
+#' For delay draws by stratum, pass [epidist::epidist_strata()] to
+#' [epidist::delay_parameter_draws()], then use [epidist::add_summaries()],
+#' giving the delay family as `family` (for example `family = "lognormal"`).
+#' The recovery delay's parameters are the `r`-prefixed columns of the same
+#' draws.
 #'
 #' @param object A cfrnow model fitted with [epidist::epidist()].
 #' @param newdata A data frame of strata, with the variables of the model's
@@ -186,9 +191,9 @@ cfrnow_cfr_draws <- function(object, newdata = NULL, ndraws = NULL,
 #' ll <- simulate_linelist(
 #'   n = 500, cfr = 0.4, mean = 12.49, sd = 6.64
 #' )
-#' cure <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
-#' fit <- epidist::epidist(cure, chains = 1)
-#' cfrnow_summary(fit)
+#' d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
+#' fit <- epidist::epidist(as_epidist_cure_model(d), chains = 2, cores = 2)
+#' summarise_cfr(fit)
 #' # fatal cases twice as likely to be ascertained as non-fatal ones
 #' cfrnow_summary(fit, ascertainment_ratio = 2)
 #' }

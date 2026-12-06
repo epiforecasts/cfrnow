@@ -42,7 +42,7 @@ Each group has its own CFR, and small groups are pulled towards the shared mean.
 - For the large centres, the no-pool and partial-pool estimates are close.
 - The complete-pool CFR is 0.51 (95% credible interval 0.46 to 0.55).
 - For the small centres, partial pooling pulls the estimates towards this shared mean.
-- The delay for each centre comes from `epidist::delay_parameter_draws()`.
+- The delay for each centre comes from `epidist::epidist_strata()` and `epidist::add_delay_parameter_draws()`.
 
 ## What might I need to know before starting
 
@@ -185,15 +185,13 @@ Here we pool the delay by centre as well as the CFR.
 fit_both <- fit_site(brms::bf(mu ~ (1 | site), prob ~ (1 | site)))
 ```
 
-`epidist::delay_parameter_draws()` gives draws of the delay parameters for each row of `newdata`.
+`epidist::epidist_strata()` gives one row per centre.
+`epidist::add_delay_parameter_draws()` adds draws of the delay parameters for each row.
 `epidist::add_summaries()` adds the mean and standard deviation of the delay.
 
 ```{r delay-draws}
-centres <- cure |>
-  distinct(site, .keep_all = TRUE)
-delay_by_site <- epidist::delay_parameter_draws(
-  fit_both, newdata = centres
-) |>
+delay_by_site <- epidist::epidist_strata(fit_both) |>
+  epidist::add_delay_parameter_draws(fit_both) |>
   epidist::add_summaries(family = "lognormal")
 ```
 
