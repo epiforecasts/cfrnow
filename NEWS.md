@@ -12,6 +12,7 @@
 * The Stan likelihood no longer uses `fmin()`, which hid NaN, and is tested against an R reference.
 * distspec moves to Imports, so it no longer masks `stats::Gamma()`.
   epidist comes from GitHub.
+* `pp_check_cfr()` and the vignette figures use `epidist::theme_epidist()` and `epidist::epidist_palette()`.
 
 # cfrnow 0.4.1
 

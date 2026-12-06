@@ -181,8 +181,7 @@ plot_weekly <- function(cut, cure) {
     geom_point(data = truth, aes(y = realised), shape = 4, size = 2) +
     geom_point(data = naive, aes(y = naive), colour = "grey50") +
     facet_wrap(~model_name) +
-    scale_colour_brewer(palette = "Dark2") +
-    scale_fill_brewer(palette = "Dark2") +
+    epidist::scale_colour_epidist() +
     labs(
       x = "onset week", y = "CFR", colour = NULL, fill = NULL,
       caption = paste(
@@ -190,8 +189,7 @@ plot_weekly <- function(cut, cure) {
         "Grey points: deaths / cases at the cut-off."
       )
     ) +
-    theme_minimal() +
-    theme(legend.position = "bottom")
+    epidist::theme_epidist()
 }
 ```
 

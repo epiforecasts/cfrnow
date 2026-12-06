@@ -155,7 +155,8 @@ ggplot(est, aes(median, site, colour = approach)) +
     x = "CFR: median & 95% CrI   (× = truth, dotted = complete-pool mean)",
     y = NULL, colour = NULL
   ) +
-  theme_minimal()
+  epidist::scale_colour_epidist() +
+  epidist::theme_epidist()
 ```
 
 ## Varying the delay by group

@@ -169,14 +169,18 @@ ggplot(tv, aes(week)) +
   geom_line(aes(y = median, colour = "posterior median"), linewidth = 1) +
   geom_point(aes(y = median, colour = "posterior median")) +
   scale_colour_manual(
-    values = c("true CFR" = "black", "posterior median" = "steelblue")
+    values = c(
+      "true CFR" = "black", "posterior median" = epidist::epidist_palette()[1]
+    )
   ) +
-  scale_fill_manual(values = c("90% credible interval" = "steelblue")) +
+  scale_fill_manual(
+    values = c("90% credible interval" = epidist::epidist_palette()[1])
+  ) +
   labs(
     x = "onset week", y = "CFR", colour = NULL, fill = NULL,
     title = "Recovered vs true time-varying CFR"
   ) +
-  theme_minimal()
+  epidist::theme_epidist()
 ```
 
 ## Delay family and fixing the delay

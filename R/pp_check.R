@@ -169,7 +169,9 @@
 
 .cfr_ppc_counts_plot <- function(reps) {
   ggplot2::ggplot(reps$counts, ggplot2::aes(x = .data[["n"]])) +
-    ggplot2::geom_histogram(bins = 30, fill = "steelblue", alpha = 0.6) +
+    ggplot2::geom_histogram(
+      bins = 30, fill = epidist::epidist_palette()[1], alpha = 0.6
+    ) +
     ggplot2::geom_vline(
       data = reps$observed_counts,
       ggplot2::aes(xintercept = .data[["n"]]), linewidth = 1
@@ -181,14 +183,14 @@
       title = "Posterior-predictive check: observed counts",
       subtitle = "histogram = replicates, line = observed"
     ) +
-    ggplot2::theme_minimal()
+    epidist::theme_epidist()
 }
 
 .cfr_ppc_delay_plot <- function(reps) {
   ggplot2::ggplot(mapping = ggplot2::aes(x = .data[["delay"]])) +
     ggplot2::stat_ecdf(
       data = reps$delays, ggplot2::aes(group = .data[[".draw"]]),
-      geom = "step", colour = "steelblue", alpha = 0.2
+      geom = "step", colour = epidist::epidist_palette()[1], alpha = 0.2
     ) +
     ggplot2::stat_ecdf(
       data = reps$observed_delays, geom = "step", linewidth = 1
@@ -198,7 +200,7 @@
       title = "Posterior-predictive check: observed delays",
       subtitle = "blue = replicates, black = observed"
     ) +
-    ggplot2::theme_minimal()
+    epidist::theme_epidist()
 }
 
 #' Posterior-predictive check for a cfrnow fit
