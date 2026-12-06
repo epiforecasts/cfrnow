@@ -7,7 +7,8 @@
      <<death_reparam>>  delay parameters in primarycensored's native order
      <<death_upper>>    upper truncation of the delay (positive_infinity() when
                         the delay has no max)
-     <<primary_id>>     primarycensored primary (uniform) distribution id
+     <<primary>>        primarycensored primary distribution id and parameters,
+                        from epidist::epidist_primary_stancode()
 
    outcome: 1 = observed death, 3 = resolved non-death, else = censored. */
 real cfrnow_<<family>>_lpmf(data int y, <<death_pars>>, real prob,
@@ -16,7 +17,7 @@ real cfrnow_<<family>>_lpmf(data int y, <<death_pars>>, real prob,
   if (outcome == 1) {
     return log(prob) + primarycensored_lpmf(
         y | <<death_id>>, {<<death_reparam>>}, pwindow, y + swindow, 0.0,
-        <<death_upper>>, <<primary_id>>, primary_params);
+        <<death_upper>>, <<primary>>);
   } else if (outcome == 3) {
     return log1m(prob);
   } else {
@@ -26,7 +27,7 @@ real cfrnow_<<family>>_lpmf(data int y, <<death_pars>>, real prob,
     // passes a NaN on rather than hiding it.
     real log_fbar = primarycensored_lcdf(
         y | <<death_id>>, {<<death_reparam>>}, pwindow, 0.0,
-        <<death_upper>>, <<primary_id>>, primary_params);
+        <<death_upper>>, <<primary>>);
     real log_dead = log(prob) + log_fbar;
     return log1m_exp(log_dead > -1e-12 ? -1e-12 : log_dead);
   }

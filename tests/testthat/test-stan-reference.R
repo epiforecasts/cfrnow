@@ -4,7 +4,7 @@
 cure_functions <- function(template, holes) {
   code <- paste(
     "functions {",
-    primarycensored::pcd_load_stan_functions(),
+    .pcd_stan_functions(),
     .fill_stan_template(template, holes),
     "}",
     sep = "\n"
@@ -22,7 +22,7 @@ lognormal_holes <- function() {
     death_pars = "real mu, real sigma",
     death_id = primarycensored::pcd_stan_dist_id("lognormal", "delay"),
     death_reparam = "mu, sigma",
-    primary_id = primarycensored::pcd_stan_dist_id("uniform", "primary"),
+    primary = epidist::epidist_primary_stancode("uniform"),
     death_upper = "positive_infinity()"
   )
 }

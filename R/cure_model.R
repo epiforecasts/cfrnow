@@ -554,10 +554,7 @@ epidist_stancode.epidist_cure_model <- function(data, family, formula, ...) {
       death_pars = toString(paste0("real ", delay_dpars)),
       death_id = primarycensored::pcd_stan_dist_id(family_name, type = "delay"),
       death_reparam = family$param,
-      primary_id = primarycensored::pcd_stan_dist_id(
-        "uniform",
-        type = "primary"
-      ),
+      primary = epidist::epidist_primary_stancode("uniform"),
       death_upper = .stan_upper(attr(data, "delay_max"))
     )
   )
@@ -585,12 +582,9 @@ epidist_stancode.epidist_cure_model <- function(data, family, formula, ...) {
     )
 }
 
-# The primarycensored Stan functions, as plain Stan code. primarycensored
-# main can declare some functions for a C++ header instead (`cpp = TRUE`);
+# The primarycensored Stan functions, as plain Stan code. By default
+# primarycensored declares some functions for a C++ header (`cpp = TRUE`);
 # cfrnow passes no header, so it asks for the Stan versions.
 .pcd_stan_functions <- function() {
-  if ("cpp" %in% names(formals(primarycensored::pcd_load_stan_functions))) {
-    return(primarycensored::pcd_load_stan_functions(cpp = FALSE))
-  }
-  primarycensored::pcd_load_stan_functions()
+  primarycensored::pcd_load_stan_functions(cpp = FALSE)
 }

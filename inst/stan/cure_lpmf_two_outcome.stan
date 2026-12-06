@@ -19,11 +19,11 @@ real cfrnow_<<family>>_lpmf(data int y, <<death_pars>>, real prob,
   if (outcome == 1) {
     return <<death_kept>>log(prob) + primarycensored_lpmf(
         y | <<death_id>>, {<<death_reparam>>}, pwindow, y + swindow, 0.0,
-        <<death_upper>>, <<primary_id>>, primary_params);
+        <<death_upper>>, <<primary>>);
   } else if (outcome == 2) {
     return <<recovery_kept>>log1m(prob) + primarycensored_lpmf(
         y | <<recovery_id>>, {<<recovery_reparam>>}, pwindow, y + swindow, 0.0,
-        <<recovery_upper>>, <<primary_id>>, primary_params);
+        <<recovery_upper>>, <<primary>>);
   } else if (outcome == 3) {
     return <<recovery_kept>>log1m(prob);
   } else {
@@ -33,10 +33,10 @@ real cfrnow_<<family>>_lpmf(data int y, <<death_pars>>, real prob,
     // passes a NaN on rather than hiding it.
     real log_cdf_d = primarycensored_lcdf(
         y | <<death_id>>, {<<death_reparam>>}, pwindow, 0.0,
-        <<death_upper>>, <<primary_id>>, primary_params);
+        <<death_upper>>, <<primary>>);
     real log_cdf_r = primarycensored_lcdf(
         y | <<recovery_id>>, {<<recovery_reparam>>}, pwindow, 0.0,
-        <<recovery_upper>>, <<primary_id>>, primary_params);
+        <<recovery_upper>>, <<primary>>);
     real log_surv_d = log1m_exp(log_cdf_d > -1e-12 ? -1e-12 : log_cdf_d);
     real log_surv_r = log1m_exp(log_cdf_r > -1e-12 ? -1e-12 : log_cdf_r);
     return log_sum_exp({<<unresolved_terms>>});
