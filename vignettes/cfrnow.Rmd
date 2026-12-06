@@ -1,0 +1,212 @@
+---
+title: "Getting started with cfrnow"
+description: "Estimate a real-time case fatality ratio from a line list"
+output:
+  bookdown::html_vignette2:
+    fig_caption: yes
+    code_folding: show
+pkgdown:
+  as_is: true
+vignette: >
+  %\VignetteIndexEntry{Getting started with cfrnow}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+
+
+# Introduction
+
+During an outbreak, the case fatality ratio (CFR) is the probability that a case dies.
+Dividing deaths by cases underestimates it in real time, because recent cases have not yet had time to die.
+`cfrnow` corrects this with a mixture-cure survival model fitted with [epidist](https://epidist.epinowcast.org/).
+
+## What are we going to do in this vignette
+
+1. Simulate a line list part-way through an outbreak.
+2. Prepare it at an observation cut-off with `prepare_cfr_data()`.
+3. Fit the model with `epidist(as_epidist_cure_model(d))`.
+4. Summarise the CFR with `summarise_cfr()`.
+5. Check the fit with `pp_check_cfr()`.
+
+## What you will learn
+
+- Why deaths divided by cases is too low in real time.
+  Here it gives 0.4 against a true CFR of 0.55.
+- How to fit `cfrnow` to a line list and read off the corrected CFR.
+  Here the corrected CFR is 0.58 (95% credible interval 0.52 to 0.64).
+- How to check that the fitted model reproduces the data.
+
+## What might I need to know before starting
+
+`vignette("model")` describes the model.
+`cfrnow` models are `epidist` models, so the [epidist getting started vignette](https://epidist.epinowcast.org/articles/epidist.html) is useful background.
+`vignette("faq")` answers common questions.
+
+## Packages used in this vignette
+
+
+``` r
+library(cfrnow)
+library(epidist)
+library(distspec)
+library(dplyr)
+library(ggplot2)
+library(tidybayes)
+```
+
+`epidist` fits the model.
+`distspec` gives the delay distributions for `simulate_linelist()`.
+`dplyr`, `ggplot2` and `tidybayes` are for the figures.
+
+# Simulating a line list
+
+A line list needs an `onset_date` and a `death_date`, which is `NA` for cases that have not died.
+We simulate 500 cases over 45 days with a true CFR of 0.55.
+The onset-to-death delay is lognormal with a mean of about 13 days.
+
+
+``` r
+set.seed(1)
+true_cfr <- 0.55
+ll <- simulate_linelist(
+  n = 500, cfr = true_cfr, onset_days = 45,
+  delay = LogNormal(mean = 12.75, sd = 7)
+)
+head(ll)
+#>   onset_date death_date
+#> 1 2026-01-04 2026-01-09
+#> 2 2026-02-08 2026-02-18
+#> 3 2026-01-01       <NA>
+#> 4 2026-02-03 2026-02-20
+#> 5 2026-01-23       <NA>
+#> 6 2026-02-12       <NA>
+```
+
+# Preparing the data at a cut-off
+
+We analyse the data three days before the last onset.
+`prepare_cfr_data()` marks each case as a death or as still unresolved at the cut-off.
+
+
+``` r
+cutoff <- max(ll$onset_date) - 3
+d <- prepare_cfr_data(ll, obs_time = cutoff)
+c(cases = d$n_cases, deaths = d$n_deaths)
+#>  cases deaths
+#>    465    184
+naive <- d$n_deaths / d$n_cases
+```
+
+Deaths divided by cases gives 0.4, well below the true 0.55.
+
+# Fitting the model
+
+`as_epidist_cure_model()` turns the prepared data into an `epidist` model.
+We fit it with `epidist()` and its default priors.
+
+
+``` r
+fit <- epidist(
+  as_epidist_cure_model(d),
+  backend = "cmdstanr", chains = 2, cores = 2, refresh = 0, seed = 1
+)
+```
+
+::: {.alert .alert-primary}
+The default prior on `prob` is wide.
+Early in an outbreak the data say little about the CFR, so an informative prior can help.
+See `vignette("faq")` for how to set one.
+:::
+
+# Summarising the CFR
+
+`summarise_cfr()` gives the CFR (`prob`) and the mean and standard deviation of the onset-to-death delay in days.
+
+
+``` r
+cfr <- summarise_cfr(fit)
+cfr
+#>     quantity       mean       q2.5        q50     q97.5     rhat ess_bulk
+#> 1       prob  0.5790613  0.5184746  0.5786279  0.636477 1.000602 1311.034
+#> 2 delay_mean 11.4652758 10.4859494 11.4411939 12.742080 1.000622 1078.825
+#> 3   delay_sd  6.2694236  5.0772871  6.1939424  7.897728 1.001136 1068.823
+```
+
+The corrected CFR is 0.58 (95% credible interval 0.52 to 0.64).
+It covers the true value, unlike the naive ratio (Figure \@ref(fig:cfr-plot)).
+
+<details><summary>Click to expand for code to plot the CFR posterior</summary>
+
+
+``` r
+cfr_draws <- fit |>
+  spread_draws(b_prob_Intercept) |>
+  mutate(prob = plogis(b_prob_Intercept))
+references <- tibble(
+  value = c(true_cfr, naive),
+  estimate = c("True CFR", "Deaths / cases")
+)
+cfr_plot <- ggplot(cfr_draws, aes(x = prob)) +
+  geom_density(fill = "grey80", colour = NA) +
+  geom_vline(
+    data = references,
+    aes(xintercept = value, colour = estimate),
+    linewidth = 1
+  ) +
+  scale_colour_epidist() +
+  labs(x = "CFR", y = "Posterior density", colour = NULL) +
+  theme_epidist()
+```
+
+</details>
+
+(ref:cfr-plot) Posterior of the CFR (grey) against the true CFR and the naive ratio.
+
+
+``` r
+cfr_plot
+```
+
+<div class="figure">
+<img src="figures/cfrnow-cfr-plot-1.png" alt="Posterior density of the CFR centred near the true value of 0.55, with the naive deaths over cases ratio well below it."  />
+<p class="caption">(\#fig:cfr-plot)(ref:cfr-plot)</p>
+</div>
+
+# Checking the fit
+
+`pp_check_cfr()` compares data simulated from the fitted model with the observed data.
+By default it compares the number of cases in each outcome (Figure \@ref(fig:ppc-counts)).
+
+(ref:ppc-counts) Deaths observed by the cut-off (line) against replicates from the fitted model.
+
+
+``` r
+pp_check_cfr(fit)
+```
+
+<div class="figure">
+<img src="figures/cfrnow-ppc-counts-1.png" alt="Histogram of replicated death counts with the observed count near its centre."  />
+<p class="caption">(\#fig:ppc-counts)(ref:ppc-counts)</p>
+</div>
+
+`type = "delay"` compares the onset-to-death delays (Figure \@ref(fig:ppc-delay)).
+
+(ref:ppc-delay) Observed onset-to-death delays against replicates from the fitted model.
+
+
+``` r
+pp_check_cfr(fit, type = "delay")
+```
+
+<div class="figure">
+<img src="figures/cfrnow-ppc-delay-1.png" alt="Observed onset-to-death delays against delays simulated from the fitted model."  />
+<p class="caption">(\#fig:ppc-delay)(ref:ppc-delay)</p>
+</div>
+
+# Next steps
+
+- `vignette("model")` describes the model.
+- [Stratified and partially pooled CFRs](https://epiforecasts.io/cfrnow/articles/stratified-cfr.html) estimates CFRs by group.
+- [Real-time CFR over time](https://epiforecasts.io/cfrnow/articles/real-time-cfr.html) estimates a CFR that changes over time.
+- `vignette("faq")` covers priors, delay families, recoveries and more.
