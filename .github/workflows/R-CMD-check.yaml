@@ -60,7 +60,8 @@ jobs:
 
       # cmdstanr needs a CmdStan toolchain to compile the model at test time.
       # Not available on Windows here; the Stan-backed tests skip themselves
-      # when CmdStan is absent (see tests/testthat/test-fit_cfr.R).
+      # when CmdStan is absent (see skip_if_no_cmdstan() in
+      # tests/testthat/helper-fit.R).
       - name: Install cmdstan
         if: runner.os != 'Windows'
         uses: epinowcast/actions/install-cmdstan@v1

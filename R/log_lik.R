@@ -80,7 +80,7 @@ NULL
 #' @param loss A list with draws of the `death` and `recovery` loss
 #'   probabilities, each `NULL` when that outcome is never lost.
 #' @return A vector of log-likelihoods, one per draw.
-#' @keywords internal
+#' @noRd
 .cure_loglik <- function(outcome, y, pwindow, swindow, prob, death,
                          recovery = NULL, loss = list()) {
   # primarycensored's R functions recycle the parameters to the length of

@@ -35,6 +35,9 @@
 ## Documentation
 
 * `pp_check_cfr()` and the vignette figures use `epidist::theme_epidist()` and `epidist::epidist_palette()` (#72 @seabbs-bot).
+
+## Dependencies
+
 * epidist and primarycensored come from GitHub until their next releases (#72 @seabbs-bot).
 
 # cfrnow 0.4.1
