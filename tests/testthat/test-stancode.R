@@ -303,3 +303,69 @@ test_that("an unsupported recovery family is rejected without recoveries", {
     "supports"
   )
 })
+
+test_that("the family epidist passes to the stancode carries cfrnow's meta", {
+  cure <- lognormal_cure()
+  family <- epidist::epidist_family(cure, brms::lognormal())
+  expect_identical(family$cfrnow$family, "lognormal")
+  expect_false(family$cfrnow$use_recovery)
+})
+
+test_that("the cure lpmf has the expected structure for each model", {
+  set.seed(11)
+  ll <- simulate_linelist(
+    n = 300, cfr = 0.4, delay = Gamma(mean = 6, sd = 4),
+    recovery = Gamma(mean = 12, sd = 4)
+  )
+  d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
+  has <- function(code, lines) {
+    for (line in lines) expect_true(grepl(line, code, fixed = TRUE), line)
+  }
+  lacks <- function(code, lines) {
+    for (line in lines) expect_false(grepl(line, code, fixed = TRUE), line)
+  }
+
+  death_only <- stancode_for(lognormal_cure())
+  has(death_only, c(
+    "real cfrnow_lognormal_lpmf(data int y, real mu, real sigma, real prob,",
+    "data real outcome, data real pwindow,",
+    "y | 1, {mu, sigma}, pwindow, y + swindow, 0.0,",
+    "cfrnow_lognormal_lpmf(Y[n] | mu[n], sigma[n], prob[n], vreal1[n]"
+  ))
+  lacks(death_only, c("outcome == 2", "rmu", "loss"))
+
+  two <- stancode_for(
+    as_epidist_cure_model(d,
+      recovery_family = brms::lognormal(), delay_max = 60,
+      recovery_max = 90
+    ),
+    stats::Gamma(link = "log")
+  )
+  has(two, c(
+    "real cfrnow_gamma_lpmf(data int y, real mu, real shape, real prob,",
+    "real rmu, real rsigma, data real outcome,",
+    "y | 2, {shape, shape ./ mu}, pwindow, y + swindow, 0.0,",
+    "y | 1, {rmu, rsigma}, pwindow, y + swindow, 0.0,",
+    "60.00000000, 1, primary_params);",
+    "90.00000000, 1, primary_params);",
+    "prob[n], rmu[n], rsigma[n], vreal1[n]"
+  ))
+  lacks(two, "loss")
+
+  expect_warning(
+    both <- stancode_for(
+      as_epidist_cure_model(d,
+        loss = "both", recovery_family = brms::lognormal()
+      ),
+      stats::Gamma(link = "log")
+    ),
+    "cannot tell apart"
+  )
+  has(both, c(
+    "real rmu, real rsigma, real dloss, real rloss, data real outcome,",
+    "return log1m(dloss) + log(prob) + primarycensored_lpmf(",
+    "return log1m(rloss) + log1m(prob) + primarycensored_lpmf(",
+    "return log_sum_exp({log(prob) + log(dloss),",
+    "prob[n], rmu[n], rsigma[n], dloss[n], rloss[n], vreal1[n]"
+  ))
+})
