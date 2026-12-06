@@ -40,8 +40,10 @@ cat(gsub("<doi:([^>]+)>", "[doi:\\1](https://doi.org/\\1)", description))
 To learn more about `cfrnow` we recommend reading the vignettes in this order:
 
 * To get started, [estimating a real-time CFR from a line list](https://epiforecasts.io/cfrnow/articles/cfrnow.html).
+* For the model behind it, [the cfrnow model](https://epiforecasts.io/cfrnow/articles/model.html).
 * For CFRs by group, [stratified and partially pooled CFRs](https://epiforecasts.io/cfrnow/articles/stratified-cfr.html).
 * For a CFR that changes during an outbreak, [real-time CFR over time](https://epiforecasts.io/cfrnow/articles/real-time-cfr.html).
+* For common questions, [the FAQ](https://epiforecasts.io/cfrnow/articles/faq.html).
 
 ## Installation
 
