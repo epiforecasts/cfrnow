@@ -192,6 +192,7 @@ naive_cfr <- function(n_deaths, n_cases) {
 #' @export
 summarise_cfr <- function(object, probs = c(0.025, 0.5, 0.975),
                           info_tol = 0.9, ascertainment_ratio = 1) {
+  .cfr_info(object)
   if (!is.numeric(ascertainment_ratio) || length(ascertainment_ratio) != 1 ||
         !is.finite(ascertainment_ratio) || ascertainment_ratio <= 0) {
     stop("`ascertainment_ratio` must be a single positive number.",
