@@ -95,6 +95,6 @@ list: a case's deaths, recoveries, follow-up and exclusion are all judged
 against its own cut-off, not the latest one in the data.
 }
 \examples{
-ll <- simulate_linelist(n = 50, delay = LogNormal(2.4, 0.5))
+ll <- simulate_linelist(n = 50, delay = distspec::LogNormal(2.4, 0.5))
 prepare_cfr_data(ll, obs_time = as.Date("2026-02-01"))
 }

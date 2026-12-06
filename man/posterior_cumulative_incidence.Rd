@@ -65,7 +65,9 @@ plays no part here.
 }
 \examples{
 \dontrun{
-ll <- simulate_linelist(n = 500, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+ll <- simulate_linelist(
+  n = 500, cfr = 0.4, delay = distspec::LogNormal(2.4, 0.5)
+)
 ll$group <- sample(c("a", "b"), nrow(ll), replace = TRUE)
 d <- prepare_cfr_data(ll,
   obs_time = max(ll$onset_date) - 5,

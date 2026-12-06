@@ -72,7 +72,7 @@
 #'   `Inf` in a retrospective fit) and any requested `covariates`), which
 #'   [as_epidist_cure_model()] turns into the model frame.
 #' @examples
-#' ll <- simulate_linelist(n = 50, delay = LogNormal(2.4, 0.5))
+#' ll <- simulate_linelist(n = 50, delay = distspec::LogNormal(2.4, 0.5))
 #' prepare_cfr_data(ll, obs_time = as.Date("2026-02-01"))
 #' @export
 prepare_cfr_data <- function(linelist, obs_time = NULL,

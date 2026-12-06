@@ -75,7 +75,9 @@ NULL
 #' @return A data frame of class `epidist_cure_model`.
 #' @family cure_model
 #' @examples
-#' ll <- simulate_linelist(n = 100, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+#' ll <- simulate_linelist(
+#'   n = 100, cfr = 0.4, delay = distspec::LogNormal(2.4, 0.5)
+#' )
 #' d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
 #' cure <- as_epidist_cure_model(d)
 #' head(cure)
@@ -109,7 +111,6 @@ as_epidist_cure_model <- function(data, recovery_family = NULL,
   data
 }
 
-`%||%` <- function(a, b) if (is.null(a)) b else a # nolint: coalesce_linter.
 
 # A delay family as a brms family object, from a family object, a family
 # function such as `lognormal` or a name such as "lognormal".
@@ -252,7 +253,12 @@ assert_epidist.epidist_cure_model <- function(data, ...) {
   checkmate::assert_names(names(data), must.include = cols)
   checkmate::assert_integerish(data$y)
   checkmate::assert_subset(data$outcome, codes)
-  invisible(TRUE)
+  checkmate::assert_numeric(data$pwindow, lower = 0, any.missing = FALSE)
+  checkmate::assert_numeric(data$swindow, lower = 0, any.missing = FALSE)
+  if ("n" %in% names(data)) {
+    checkmate::assert_integerish(data$n, lower = 1, any.missing = FALSE)
+  }
+  invisible(NULL)
 }
 
 # Per-dpar links for a delay family: mu from the family, other (positive) params
@@ -423,22 +429,6 @@ epidist_model_prior.epidist_cure_model <- function(data, formula, ...) {
   isTRUE(as.logical(attr(stats::terms(prob_form), "intercept")))
 }
 
-# The native Stan parameterisation brms uses for a family's mu-form, read out of
-# a dummy model (as epidist does), so primarycensored gets the right arguments.
-# The mu-form arguments may themselves contain parentheses (e.g. weibull's
-# `mu ./ tgamma(1 + 1 ./ shape)`), so the args run to the statement's closing
-# `);` rather than the first `)`.
-.family_stan_param <- function(family_name) {
-  code <- brms::make_stancode(y ~ 1,
-    data = data.frame(y = c(1, 2)),
-    family = family_name
-  )
-  pat <- sprintf("%s_l[a-z]+\\(Y \\| (.+?)\\);", family_name)
-  stmts <- regmatches(code, gregexpr(pat, code, perl = TRUE))[[1]]
-  stmt <- grep("mu", stmts, fixed = TRUE, value = TRUE)[1]
-  sub(pat, "\\1", stmt, perl = TRUE)
-}
-
 # Fill a `<<hole>>` template from inst/stan with a named list of replacements.
 # The template's header comment documents the holes for whoever edits the file,
 # and filling it in would garble it, so it is dropped from the generated code.
@@ -508,7 +498,7 @@ epidist_model_prior.epidist_cure_model <- function(data, formula, ...) {
   # delay's
   rfam <- recovery_family %||%
     brms::brmsfamily(sub("^cfrnow_", "", family$name))
-  reparam <- .family_stan_param(rfam$family)
+  reparam <- epidist::epidist_family(family = rfam)$param
   for (dp in rfam$dpars) {
     reparam <- gsub(paste0("\\b", dp, "\\b"), paste0("r", dp), reparam)
   }

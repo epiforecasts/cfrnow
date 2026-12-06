@@ -1,7 +1,7 @@
 /* Death-only mixture-cure log-likelihood for one case.
 
    Holes (<<name>>) are filled in by epidist_stancode():
-     <<family>>         delay family name (lognormal / gamma)
+     <<family>>         delay family name (lognormal / gamma / weibull)
      <<death_pars>>     delay parameter declarations, e.g. "real mu, real sigma"
      <<death_id>>       primarycensored delay distribution id
      <<death_reparam>>  delay parameters in primarycensored's native order

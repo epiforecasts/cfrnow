@@ -13,7 +13,11 @@ export(pp_check_cfr)
 export(prepare_cfr_data)
 export(simulate_linelist)
 export(summarise_cfr)
-import(distspec)
+importFrom(distspec,
+  get_distribution,
+  get_parameters,
+  natural_params
+)
 importFrom(epidist,
   assert_epidist,
   epidist_family_model,
@@ -22,4 +26,7 @@ importFrom(epidist,
   epidist_stancode,
   epidist_transform_data_model
 )
-importFrom(rlang,.data)
+importFrom(rlang,
+  "%||%",
+  .data
+)

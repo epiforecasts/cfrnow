@@ -1,6 +1,6 @@
 # Native distribution parameters for a delay family, from posterior_linpred's
 # natural-scale `mu` and second parameter (the same reparameterisation
-# .family_stan_param() reads out of brms for cure_model.R's Stan template):
+# epidist_family()$param gives for cure_model.R's Stan template):
 # lognormal is already (meanlog, sdlog); gamma and weibull are mean-
 # parameterised in brms, so are converted to (shape, rate) and (shape, scale).
 .delay_native_params <- function(family, loc, scale) {
@@ -113,7 +113,9 @@
 #'   of `object$data`, holding posterior draws of the probability of death.
 #' @examples
 #' \dontrun{
-#' ll <- simulate_linelist(n = 500, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+#' ll <- simulate_linelist(
+#'   n = 500, cfr = 0.4, delay = distspec::LogNormal(2.4, 0.5)
+#' )
 #' d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
 #' fit <- epidist::epidist(as_epidist_cure_model(d), chains = 1)
 #' pi <- posterior_prob_death(fit)

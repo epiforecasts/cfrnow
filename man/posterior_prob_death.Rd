@@ -45,7 +45,9 @@ Works for any of the supported delay families and any \code{prob} or delay
 }
 \examples{
 \dontrun{
-ll <- simulate_linelist(n = 500, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+ll <- simulate_linelist(
+  n = 500, cfr = 0.4, delay = distspec::LogNormal(2.4, 0.5)
+)
 d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
 fit <- epidist::epidist(as_epidist_cure_model(d), chains = 1)
 pi <- posterior_prob_death(fit)
