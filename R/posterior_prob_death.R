@@ -140,34 +140,40 @@ posterior_prob_death <- function(object) {
   d <- info$cases
   fam <- info$family
   scale_dpar <- if (fam == "lognormal") "sigma" else "shape"
-  # one column per case, expanded from the pattern each was aggregated into
+  # Work on the fitted patterns of cases, then expand to cases at the end.
+  pat <- object$data
   lp <- function(dpar) {
-    brms::posterior_linpred(
-      object,
-      dpar = dpar, transform = TRUE
-    )[, info$row, drop = FALSE]
+    brms::posterior_linpred(object, dpar = dpar, transform = TRUE)
   }
-
   prob <- lp("prob")
-  s_d <- .delay_survivor(fam, d$y, d$pwindow, lp("mu"), lp(scale_dpar),
-    delay_max = info$delay_max %||% Inf
-  )
+  # Only a censored pattern needs its survivor functions; .pi_death() sets
+  # the resolved ones to 0 or 1.
+  cens <- pat$outcome == .CURE_CENSORED
+  survivor <- function(family, mu, shape, delay_max) {
+    s <- matrix(1, nrow(prob), nrow(pat))
+    if (any(cens)) {
+      s[, cens] <- .delay_survivor(family, pat$y[cens], pat$pwindow[cens],
+        lp(mu)[, cens, drop = FALSE], lp(shape)[, cens, drop = FALSE],
+        delay_max = delay_max
+      )
+    }
+    s
+  }
+  s_d <- survivor(fam, "mu", scale_dpar, info$delay_max %||% Inf)
 
   s_r <- 1
   loss_r <- NULL
   if (isTRUE(info$use_recovery)) {
     rfam <- info$recovery_family
     rscale_dpar <- if (rfam == "lognormal") "rsigma" else "rshape"
-    s_r <- .delay_survivor(rfam, d$y, d$pwindow, lp("rmu"), lp(rscale_dpar),
-      delay_max = info$recovery_max %||% Inf
-    )
+    s_r <- survivor(rfam, "rmu", rscale_dpar, info$recovery_max %||% Inf)
     loss_r <- .ppc_loss(info, "recovery", lp)
   }
 
-  pi_death <- .pi_death(prob, s_d, s_r, d$outcome,
+  pi_death <- .pi_death(prob, s_d, s_r, pat$outcome,
     loss_d = .ppc_loss(info, "death", lp),
     loss_r = loss_r
-  )
+  )[, info$row, drop = FALSE]
   colnames(pi_death) <- paste0("pi[", rownames(d), "]")
 
   # Draws come out in as_draws_df() row order (see .cfr_quantities()), so the
