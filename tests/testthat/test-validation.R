@@ -187,3 +187,8 @@ test_that("assert_epidist() rejects bad windows and counts", {
   bad$n <- NA
   expect_error(assert_epidist(bad))
 })
+
+test_that("as_epidist_cure_model() validates its result", {
+  d <- data.frame(y = c(5L, -1L), outcome = 1, pwindow = 1, swindow = 1)
+  expect_error(as_epidist_cure_model(d))
+})
