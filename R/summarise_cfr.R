@@ -157,9 +157,9 @@ naive_cfr <- function(n_deaths, n_cases) {
 #'
 #' The delay summaries come from [epidist::add_summaries()] at the delay's
 #' population-level intercepts.
-#' For delay draws by stratum, use [epidist::delay_parameter_draws()] and
-#' [epidist::add_summaries()] directly, giving the delay family as `family`
-#' (for example `family = "lognormal"`).
+#' For delay draws by stratum, pass [epidist::epidist_strata()] to
+#' [epidist::delay_parameter_draws()], then use [epidist::add_summaries()],
+#' giving the delay family as `family` (for example `family = "lognormal"`).
 #' The recovery delay's parameters are the `r`-prefixed columns of the same
 #' draws.
 #'
@@ -184,7 +184,7 @@ naive_cfr <- function(n_deaths, n_cases) {
 #'   n = 500, cfr = 0.4, delay = distspec::LogNormal(2.4, 0.5)
 #' )
 #' d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
-#' fit <- epidist::epidist(as_epidist_cure_model(d), chains = 1)
+#' fit <- epidist::epidist(as_epidist_cure_model(d), chains = 2, cores = 2)
 #' summarise_cfr(fit)
 #' # fatal cases twice as likely to be ascertained as non-fatal ones
 #' summarise_cfr(fit, ascertainment_ratio = 2)
