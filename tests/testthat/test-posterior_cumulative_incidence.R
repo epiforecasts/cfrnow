@@ -92,7 +92,11 @@ test_that("posterior_cumulative_incidence is consistent with prob and the hazard
   times <- 0:60
 
   ci <- posterior_cumulative_incidence(fit, groups, times = times)
-  expect_setequal(names(ci), c(".draw", "row", "time", "outcome", "value"))
+  # newdata's columns first, then epidist's draw columns
+  expect_identical(names(ci), c(
+    "group", ".row", ".chain", ".iteration", ".draw", "time", "outcome",
+    "value"
+  ))
   ndraws <- posterior::ndraws(fit)
   expect_equal(nrow(ci), ndraws * 2 * length(times) * 2)
 
@@ -100,7 +104,7 @@ test_that("posterior_cumulative_incidence is consistent with prob and the hazard
   recovery <- ci[ci$outcome == "recovery", ]
   # starts at 0, never decreases, and tends to prob (and 1 - prob) far out
   expect_true(all(death$value[death$time == 0] < 1e-6))
-  ordered <- death[order(death$.draw, death$row, death$time), ]
+  ordered <- death[order(death$.draw, death$.row, death$time), ]
   steps <- diff(ordered$value)[diff(ordered$time) == 1]
   expect_true(all(steps >= -1e-12))
   prob <- brms::posterior_linpred(fit,
@@ -129,7 +133,7 @@ test_that("posterior_cumulative_incidence is consistent with prob and the hazard
 
   # by default, one curve per distinct covariate pattern in the fitted data
   expect_equal(
-    sort(unique(posterior_cumulative_incidence(fit, times = 5)$row)), 1:2
+    sort(unique(posterior_cumulative_incidence(fit, times = 5)$.row)), 1:2
   )
 
   # covariates only, no response columns, is enough for newdata
