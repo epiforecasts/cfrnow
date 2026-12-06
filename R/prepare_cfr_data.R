@@ -5,7 +5,7 @@
 #' right-censored survivor still unresolved at the cut-off, and returns the
 #' pieces [as_epidist_cure_model()] turns into the model data. A case counts
 #' as resolved non-death if it has a `recovery_date` on or before the cut-off
-#' (or, in a retrospective fit, if it simply never died); such a case
+#' (or, in a retrospective fit, if it never died); such a case
 #' contributes the cure term rather than being censored, so recording
 #' recoveries tightens the estimate.
 #'
@@ -42,8 +42,8 @@
 #'   `recovery_date` column (`NA` unless the case is a recorded non-fatal
 #'   recovery). Dates may be `Date` or coercible.
 #' @param obs_time Real-time cut-off, or `NULL` for a retrospective fit in
-#'   which every recorded death counts and survivors are treated as fully
-#'   resolved. A single `Date` (or coercible) is shared by every case; a vector
+#'   which every case is treated as not truncated: every recorded death counts
+#'   and every survivor is resolved. A single `Date` (or coercible) is shared by every case; a vector
 #'   with one entry per row of `linelist` gives each case its own cut-off; or a
 #'   string naming a `linelist` column holding those per-case cut-offs. In real
 #'   time, a case with a recovery on or before its own `obs_time` is resolved;
