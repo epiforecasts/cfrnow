@@ -153,7 +153,8 @@
     "onset_date", "onset_lower", "onset_upper", "death_date",
     "recovery_date", last_contact_date, obs_time_col
   )
-  clash <- intersect(setdiff(names(linelist), used), names(cases))
+  # `n` is the number of cases a row stands for
+  clash <- intersect(setdiff(names(linelist), used), c(names(cases), "n"))
   if (length(clash) > 0) {
     stop("The line list has columns the model uses: ", toString(clash), ".",
       call. = FALSE
