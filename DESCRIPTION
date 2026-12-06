@@ -36,6 +36,7 @@ Imports:
 Suggests:
     cmdstanr,
     data.table,
+    dplyr,
     ggplot2,
     knitr,
     rmarkdown,
