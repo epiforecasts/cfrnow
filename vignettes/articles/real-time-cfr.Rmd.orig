@@ -40,13 +40,36 @@ interval <- function(cut, model, qty, wk) {
 The CFR often changes during an outbreak, as the population affected, the pathogen or the care available changes.
 Here we look at two estimates of the CFR for each week of onset:
 
-- `prob`, the model's probability of death for a case from that week;
-- the predicted fatal fraction, the fraction of that week's cases expected to die given what has been seen so far, from `posterior_prob_death()`.
+- `prob`, the cure model's probability of death for a case from that week;
+- the *predicted fatal fraction*, the fraction of that week's cases expected to die given what has been seen by the cut-off, from `posterior_prob_death()`.
+
+We compare two models for `prob` (Table \@ref(tab:models)).
+
+```{r models, echo = FALSE}
+knitr::kable(
+  data.frame(
+    Model = c("Constant", "Random walk"),
+    `prob formula` = c(
+      "`prob ~ 1`", "`prob ~ s(week_factor, bs = \"mrf\")`"
+    ),
+    `prob by week` = c(
+      "One CFR for every week",
+      "Each week's CFR stays close to its neighbours"
+    ),
+    `Latest weeks` = c(
+      "Get the average over the outbreak",
+      "Borrow from the weeks before them"
+    ),
+    check.names = FALSE
+  ),
+  caption = "The two models for prob compared in this article."
+)
+```
 
 ## What are we going to do in this article
 
 1. Simulate an outbreak whose CFR rises from 0.25 to 0.5 in week 8.
-2. Fit a constant and a random-walk model for `prob` one week after the last onset.
+2. Fit the constant and random-walk models one week after the last onset.
 3. Turn the fits into weekly estimates of `prob` and the predicted fatal fraction.
 4. Refit the random walk six weeks after the last onset.
 
@@ -60,7 +83,7 @@ Here we look at two estimates of the CFR for each week of onset:
 ## What might I need to know before starting
 
 Read `vignette("cfrnow")` first.
-`vignette("model")` explains why unresolved cases inform the CFR.
+The [model schematic](https://epiforecasts.io/cfrnow/articles/model.html#overview) shows why unresolved cases inform the CFR.
 
 ## Packages used in this article
 
@@ -77,6 +100,7 @@ library(tidybayes)
 
 # Simulating an outbreak with a rising CFR
 
+We simulate an outbreak whose true CFR steps up part-way through.
 Onsets are spread over twelve weeks.
 The true CFR is 0.25 up to week 7 and 0.5 from week 8.
 The onset-to-death delay is lognormal with a mean of about 13 days.
@@ -112,7 +136,8 @@ truth <- cases |>
 
 # Fitting a constant and a random-walk model
 
-`prepare_cfr_data()` classifies each case at a cut-off, here one week after the last onset.
+This section fits the two models in Table \@ref(tab:models) one week after the last onset.
+`prepare_cfr_data()` classifies each case at the cut-off.
 `as_epidist_cure_model()` turns the result into one row per case, to which we add the onset week.
 In the random-walk model, each week's `prob` (on the logit scale) stays close to the weeks either side of it.
 The data decide how close.
@@ -151,6 +176,7 @@ fit_random_walk <- fit(early, random_walk)
 
 # Weekly estimates from per-case draws
 
+This section turns each fit into weekly estimates of `prob` and the predicted fatal fraction.
 A cfrnow fit is a brms model, so `tidybayes` works on it.
 `add_linpred_draws(fit, dpar = "prob", transform = TRUE)` adds draws of `prob` for every case.
 `posterior_prob_death()` gives draws of each case's probability of death, with the case's columns first.
@@ -225,13 +251,14 @@ estimates <- bind_rows(
 
 # Estimates one week after the last onset
 
+This section compares the two models with deaths divided by cases and the truth, one week after the last onset.
+
 (ref:early) Weekly CFR estimates one week after the last onset, median and 90% credible interval. Dashed: true CFR. Crosses: fraction of each week's cases that die. Grey points: deaths divided by cases at the cut-off.
 
 ```{r early, fig.width = 7, fig.height = 4.5, fig.cap = "(ref:early)", fig.alt = "Weekly CFR estimates one week after the last onset from a constant and a random-walk model. The constant model's prob is flat. The random walk's prob rises after the step, with intervals widening towards the last week. The predicted fatal fraction matches the realised fractions up to week 7 under both models and, for the last two weeks, is pulled towards each model's prob."}
 plot_weekly("early", early)
 ```
 
-Deaths divided by cases (grey) falls away in the last weeks, because most of their deaths have yet to happen (Figure \@ref(fig:early)).
 ```{r last-week, include = FALSE}
 last_week <- early |>
   filter(week == 11) |>
@@ -239,13 +266,14 @@ last_week <- early |>
   bind_cols(filter(truth, week == 11))
 ```
 
+Deaths divided by cases (grey) falls away in the last weeks, because most of their deaths have yet to happen (Figure \@ref(fig:early)).
 In week 11 it is `r sprintf("%.2f", last_week$naive)`, against the `r sprintf("%.2f", last_week$realised)` of that week's cases that die.
 
-Up to week 7, the predicted fatal fraction is the same under both models and has almost no uncertainty.
+Up to week 7, the predicted fatal fraction is the same under the constant and random-walk models and has almost no uncertainty.
 Nearly every case from those weeks has died or has been followed long enough to be a near-certain survivor.
 The prediction is then the realised fraction.
 
-The models differ most in weeks 10 and 11.
+The two models differ most in weeks 10 and 11.
 Their cases are largely unresolved, which keeps their probabilities close to `prob`.
 
 - The constant model's `prob` of `r interval("early", "constant", "prob", 11)` averages over the whole outbreak.
@@ -255,6 +283,8 @@ Their cases are largely unresolved, which keeps their probabilities close to `pr
   The prediction for week 11 is `r interval("early", "random walk", "nowcast", 11)`.
 
 # Estimates six weeks after the last onset
+
+This section refits the random-walk model six weeks after the last onset.
 
 ```{r fit-late, results = "hide"}
 late <- prepare(42)
@@ -275,20 +305,21 @@ estimates <- bind_rows(
 plot_weekly("late", late)
 ```
 
-Five more weeks of follow-up give nearly every fatal case time to die (Figure \@ref(fig:late)).
-The predicted fatal fraction is now close to the realised fraction in every week, with almost no uncertainty.
+Five more weeks of follow-up give nearly every fatal case time to die.
+The random-walk model's predicted fatal fraction for week 11 is `r interval("late", "random walk", "nowcast", 11)`, against a realised `r sprintf("%.2f", last_week$realised)` (Figure \@ref(fig:late)).
+It is close to the realised fraction in every week, with almost no uncertainty.
 Deaths divided by cases has caught up with it.
 `prob` keeps an interval, because it estimates the underlying CFR.
 More follow-up has narrowed it, to `r interval("late", "random walk", "prob", 11)` for week 11.
 
 # Interpreting the two estimates
 
-`prob` is the model's CFR for a case from that week.
-With a random walk, each week's value rests on that week's resolved cases and on its neighbours.
+This section sets out what each estimate answers.
+`prob` is the cure model's CFR for a case from that week.
+In the random-walk model, each week's value rests on that week's resolved cases and on its neighbours.
 
 The predicted fatal fraction estimates the fraction of that week's cases that die.
-It assumes the model is right.
-For the latest weeks it is only as good as the model's `prob` for those weeks.
+For the latest weeks it rests on the model's `prob` for those weeks.
 
 ::: {.alert .alert-primary}
 With recorded recoveries, loss to follow-up or per-case cut-offs, only the data preparation and the `epidist()` call change.
