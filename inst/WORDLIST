@@ -16,7 +16,6 @@ delay's
 distspec
 distspec's
 doi
-dpar
 epidist
 epidist’
 epiforecasts
@@ -34,6 +33,7 @@ sd
 sdlog
 seabbs
 subdistribution
+tibble
 untruncated
 walk's
 zenodo
