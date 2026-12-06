@@ -2,6 +2,7 @@
 
 * `cfrnow` uses model hooks that are only in the development version of `epidist`. A release needs an `epidist` CRAN release that has them.
 * `Remotes: epinowcast/epidist` must then be dropped from DESCRIPTION, as CRAN does not allow it.
+* A release must be archived on Zenodo so the README DOI badge resolves.
 * The test environments and check results below must be updated from the final checks.
 
 ## Test environments
