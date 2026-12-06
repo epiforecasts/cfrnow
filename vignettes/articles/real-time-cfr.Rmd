@@ -29,8 +29,8 @@ Here we look at two estimates of the CFR for each week of onset:
 ## What you will learn
 
 - One week after the last onset, deaths divided by cases is 0.19 in the last week, against a realised fraction of 0.52.
-- The constant model's `prob` averages over the rise, so it pulls the prediction for the last week down to 0.34 (90% interval 0.29 to 0.42).
-- The random walk lets `prob` follow the rise, so the prediction for the last week is 0.42 (0.32 to 0.54).
+- The constant model's `prob` averages over the rise, so it pulls the prediction for the last week down to 0.36 (90% credible interval 0.29 to 0.42).
+- The random walk lets `prob` follow the rise, so the prediction for the last week is 0.42 (0.33 to 0.54).
 - Six weeks after the last onset, the predicted fatal fraction matches the realised fraction in every week, while `prob` keeps its uncertainty.
 
 ## What might I need to know before starting
