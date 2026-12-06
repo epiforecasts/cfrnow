@@ -27,9 +27,9 @@ Imports:
     brms (>= 2.23.0),
     checkmate,
     distspec (>= 0.1.0),
-    epidist (>= 1.0.0),
+    epidist (>= 1.0.0.1000),
     posterior,
-    primarycensored (>= 1.5.2),
+    primarycensored (>= 1.6.0),
     rlang,
     stats
 Suggests:
@@ -42,7 +42,8 @@ Suggests:
 VignetteBuilder:
     knitr
 Remotes:
-    epinowcast/epidist
+    epinowcast/epidist,
+    epinowcast/primarycensored
 Additional_repositories:
     https://stan-dev.r-universe.dev
 Config/testthat/edition: 3
