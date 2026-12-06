@@ -104,12 +104,12 @@ posterior_cumulative_incidence <- function(object, newdata = NULL,
   }
   prob <- lp("prob")
   incidence <- list(death = .cumulative_incidence(
-    prob, info$family, c("mu", "sigma", "shape"),
+    prob, info$family, "",
     lp, eval_times, pwindow, info$delay_max %||% Inf
   ))
   if (isTRUE(info$use_recovery)) {
     incidence$recovery <- .cumulative_incidence(
-      1 - prob, info$recovery_family, c("rmu", "rsigma", "rshape"),
+      1 - prob, info$recovery_family, "r",
       lp, eval_times, pwindow, info$recovery_max %||% Inf
     )
   }
@@ -164,12 +164,12 @@ posterior_cumulative_incidence <- function(object, newdata = NULL,
 
 # Cumulative incidence of one outcome: its probability (an ndraws x nrows
 # matrix) times its delay's distribution function at each time in `eval_times`.
-# `dpars` names the delay's location and its lognormal / other scale
-# parameter. Returns an ndraws x nrows x length(eval_times) array.
-.cumulative_incidence <- function(prob, family, dpars, lp, eval_times, pwindow,
+# `prefix` is "r" for the recovery delay. Returns an ndraws x nrows x
+# length(eval_times) array.
+.cumulative_incidence <- function(prob, family, prefix, lp, eval_times, pwindow,
                                   delay_max) {
-  loc <- lp(dpars[1])
-  shape_or_sd <- lp(if (family == "lognormal") dpars[2] else dpars[3])
+  loc <- lp(paste0(prefix, "mu"))
+  shape_or_sd <- lp(.scale_dpar(family, prefix))
   inc <- array(NA_real_, c(nrow(prob), ncol(prob), length(eval_times)))
   for (j in seq_len(ncol(prob))) {
     inc[, j, ] <- prob[, j] * .delay_cdf(

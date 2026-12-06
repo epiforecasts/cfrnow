@@ -40,10 +40,9 @@ NULL
     if (.loss_is_off(part)) NULL else dp(part)
   })
   delay <- function(prefix, family, delay_max) {
-    scale_dpar <- if (family == "lognormal") "sigma" else "shape"
     list(
       family = family, loc = dp(paste0(prefix, "mu")),
-      scale = dp(paste0(prefix, scale_dpar)), max = delay_max %||% Inf
+      scale = dp(.scale_dpar(family, prefix)), max = delay_max %||% Inf
     )
   }
   death <- delay("", meta$family, meta$delay_max)

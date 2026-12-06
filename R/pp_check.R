@@ -93,14 +93,14 @@
 .cfr_replicate <- function(object, ndraws) {
   info <- .cfr_info(object)
   if (is.null(info$cases$onset) || is.null(info$cases$follow_up)) {
-    stop("pp_check_cfr() needs each case's onset and follow-up; refit from a line ",
-      "list passed to as_epidist_cure_model().",
+    stop("pp_check_cfr() needs each case's onset and follow-up; refit ",
+      "from a line list passed to as_epidist_cure_model().",
       call. = FALSE
     )
   }
   d <- info$cases
   fam <- info$family
-  scale_dpar <- if (fam == "lognormal") "sigma" else "shape"
+  scale_dpar <- .scale_dpar(fam)
 
   total <- posterior::ndraws(object)
   ids <- if (ndraws >= total) {
@@ -123,7 +123,7 @@
   rloc <- rsc <- rfam <- NULL
   if (use_rec) {
     rfam <- info$recovery_family
-    rscale_dpar <- if (rfam == "lognormal") "rsigma" else "rshape"
+    rscale_dpar <- .scale_dpar(rfam, prefix = "r")
     rloc <- lp("rmu")
     rsc <- lp(rscale_dpar)
   }
