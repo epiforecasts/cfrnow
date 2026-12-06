@@ -40,6 +40,7 @@ Suggests:
     knitr,
     purrr,
     rmarkdown,
+    rstan,
     testthat (>= 3.0.0),
     tidybayes,
     tidyr

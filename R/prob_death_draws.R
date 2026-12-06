@@ -70,8 +70,8 @@
 #' ll <- simulate_linelist(
 #'   n = 500, cfr = 0.4, mean = 12.49, sd = 6.64
 #' )
-#' d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
-#' fit <- epidist::epidist(as_epidist_cure_model(d), chains = 2, cores = 2)
+#' cure <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
+#' fit <- epidist::epidist(cure, chains = 2, cores = 2)
 #' pi <- posterior_prob_death(fit)
 #'
 #' # real-time CFR by onset week: draw each case's outcome from its pi, then
