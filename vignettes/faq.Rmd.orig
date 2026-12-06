@@ -196,7 +196,6 @@ tv_plot
 ```
 
 The spline tracks the rise and widens in the latest weeks, where most cases are unresolved.
-A fixed-degree spline samples more easily than a penalised smooth such as `s(week)`.
 `vignette("real-time-cfr")` uses a random walk over weeks instead.
 
 # Which death date should I use?
@@ -260,7 +259,7 @@ Or set `loss` in `as_epidist_cure_model()` to allow for outcomes that are never 
 # How do I get the delay for each stratum?
 
 `summarise_cfr()` gives the delay at the population level.
-For the delay in each stratum, use `epidist::delay_parameter_draws()` and then `epidist::add_summaries()` with the delay family, such as `family = "lognormal"`.
+For the delay in each stratum, pass `epidist::epidist_strata()` to `epidist::delay_parameter_draws()`, then use `epidist::add_summaries()` with the delay family, such as `family = "lognormal"`.
 `vignette("stratified-cfr")` does this for treatment centres.
 The recovery delay parameters are the `r`-prefixed columns of the same draws.
 
