@@ -198,6 +198,8 @@ test_that("pp_check_cfr returns ggplots and reproduces the death count", {
   expect_length(info$cases$obs_time, sum(fit$data$n))
   expect_s3_class(pp_check_cfr(fit, "counts", ndraws = 50), "ggplot")
   expect_s3_class(pp_check_cfr(fit, "delay", ndraws = 50), "ggplot")
+  # epidist_fit is the first class, so brms's generic reaches the cfrnow check
+  expect_s3_class(brms::pp_check(fit, type = "delay", ndraws = 50), "ggplot")
 
   # the observed death count should sit inside the posterior-predictive spread
   reps <- .cfr_replicate(fit, 200)

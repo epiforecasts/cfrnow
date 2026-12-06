@@ -22,6 +22,7 @@
 * Threading with `brms::threading()` now works (#72 @seabbs-bot).
 * `brms::log_lik()`, `brms::loo()` and `brms::waic()` work on cfrnow fits.
   `brms::posterior_predict()` stops and points to `pp_check_cfr()` (#72 @seabbs-bot).
+* `pp_check()` on a cfrnow fit gives the checks of `pp_check_cfr()` (#72 @seabbs-bot).
 
 ## Model and performance
 

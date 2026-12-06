@@ -2,9 +2,12 @@
 % Please edit documentation in R/pp_check.R
 \name{pp_check_cfr}
 \alias{pp_check_cfr}
+\alias{pp_check.epidist_fit}
 \title{Posterior-predictive check for a cfrnow fit}
 \usage{
 pp_check_cfr(object, type = c("counts", "delay"), ndraws = 100)
+
+\method{pp_check}{epidist_fit}(object, ...)
 }
 \arguments{
 \item{object}{A cfrnow model fitted with \code{\link[epidist:epidist]{epidist::epidist()}}.}
@@ -13,6 +16,9 @@ pp_check_cfr(object, type = c("counts", "delay"), ndraws = 100)
 
 \item{ndraws}{Number of posterior draws to replicate over. Defaults to 100,
 or fewer if the fit has fewer draws.}
+
+\item{...}{For a cfrnow fit, \code{type} and \code{ndraws}. For other \code{epidist}
+fits, passed on to \code{\link[brms:pp_check]{brms::pp_check()}}.}
 }
 \value{
 A \code{ggplot} object.
@@ -42,6 +48,8 @@ generative model, so it is left out.
 
 The check is stochastic: it subsamples posterior draws and simulates
 outcomes, so call \code{\link[=set.seed]{set.seed()}} beforehand for reproducible plots.
+
+\code{brms::pp_check()} on a cfrnow fit calls \code{pp_check_cfr()}.
 }
 \examples{
 \dontrun{

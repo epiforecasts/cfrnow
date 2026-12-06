@@ -239,6 +239,18 @@ pp_check_cfr <- function(object, type = c("counts", "delay"), ndraws = 100) {
   }
 }
 
+#' @rdname pp_check_cfr
+#' @param ... For a cfrnow fit, `type` and `ndraws`. For other `epidist`
+#'   fits, passed on to [brms::pp_check()].
+#' @details `brms::pp_check()` on a cfrnow fit calls `pp_check_cfr()`.
+#' @exportS3Method brms::pp_check
+pp_check.epidist_fit <- function(object, ...) {
+  if (!inherits(object$family, "cfrnow_family")) {
+    return(NextMethod())
+  }
+  pp_check_cfr(object, ...)
+}
+
 #' Draw recorded whole-day delays under a bound
 #'
 #' A recorded delay is `floor(onset_frac + delay)`, and a bound applies to that
