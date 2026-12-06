@@ -69,10 +69,11 @@ and a \code{cases} data frame with one row per kept case (\code{y}, \code{outcom
 Classifies each case at an observation cut-off into an observed death (with
 an interval-censored onset-to-death delay), a resolved non-death, or a
 right-censored survivor still unresolved at the cut-off, and returns the
-pieces \code{\link[=fit_cfr]{fit_cfr()}} passes to Stan. A case counts as resolved non-death if it
-has a \code{recovery_date} on or before the cut-off (or, in a retrospective fit,
-if it simply never died); such a case contributes the cure term rather than
-being censored, so recording recoveries tightens the estimate.
+pieces \code{\link[=as_epidist_cure_model]{as_epidist_cure_model()}} turns into the model data. A case counts
+as resolved non-death if it has a \code{recovery_date} on or before the cut-off
+(or, in a retrospective fit, if it simply never died); such a case
+contributes the cure term rather than being censored, so recording
+recoveries tightens the estimate.
 }
 \details{
 Onset is taken over the day-window \verb{[onset_lower, onset_upper]} when those
@@ -94,6 +95,6 @@ list: a case's deaths, recoveries, follow-up and exclusion are all judged
 against its own cut-off, not the latest one in the data.
 }
 \examples{
-ll <- simulate_linelist(n = 50, delay = LogNormal(2.4, 0.5))
+ll <- simulate_linelist(n = 50, delay = distspec::LogNormal(2.4, 0.5))
 prepare_cfr_data(ll, obs_time = as.Date("2026-02-01"))
 }

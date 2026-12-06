@@ -1,0 +1,282 @@
+---
+title: "Frequently asked questions"
+description: "Tips for using cfrnow and answers to common questions"
+output:
+  bookdown::html_vignette2:
+    fig_caption: yes
+    code_folding: show
+    toc: true
+pkgdown:
+  as_is: true
+vignette: >
+  %\VignetteIndexEntry{FAQ}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  fig.path = file.path("figures", "faq-"),
+  collapse = TRUE,
+  comment = "#>",
+  message = FALSE,
+  warning = FALSE,
+  error = FALSE
+)
+```
+
+Here we answer common questions about `cfrnow`.
+`cfrnow` models are `epidist` models, so the [epidist FAQ](https://epidist.epinowcast.org/articles/faq.html) applies too.
+If your question is not here, please open an [issue](https://github.com/epiforecasts/cfrnow/issues).
+
+<details><summary>Click to expand for code to set up the examples in this vignette</summary>
+
+```{r examples-setup, results = "hide"}
+library(cfrnow)
+library(epidist)
+library(brms)
+library(distspec)
+library(dplyr)
+library(purrr)
+library(ggplot2)
+library(tidybayes)
+
+set.seed(1)
+ll <- simulate_linelist(
+  n = 500, cfr = 0.55, onset_days = 45,
+  delay = LogNormal(mean = 12.75, sd = 7)
+)
+cure <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 3) |>
+  as_epidist_cure_model()
+
+fit <- epidist(
+  cure,
+  backend = "cmdstanr", chains = 2, cores = 2, refresh = 0, seed = 1
+)
+```
+
+</details>
+
+# How do I set a prior on the CFR?
+
+The CFR is the `prob` parameter, on the logit scale.
+Set its prior with a `brms` prior on the `prob` intercept.
+Here `normal(-0.75, 0.48)` puts most of its mass between 0.15 and 0.55, with a mean of about 0.33.
+
+```{r prob-prior}
+prob_prior <- prior(
+  normal(-0.75, 0.48), class = "Intercept", dpar = "prob"
+)
+```
+
+Pass it as `prior` to `epidist()`.
+Priors you leave out keep their defaults (see `?epidist_model_prior.epidist_cure_model`).
+The [epidist FAQ](https://epidist.epinowcast.org/articles/faq.html#how-are-the-default-priors-for-epidist-chosen) explains the delay priors.
+
+Early in an outbreak few cases have resolved, so the prior on `prob` matters.
+`summarise_cfr()` flags when the CFR posterior is barely narrower than its prior.
+
+```{r low-information}
+attr(summarise_cfr(fit), "cfr_low_information")
+```
+
+# Which delay family should I use?
+
+The onset-to-death delay can be `lognormal()`, `Gamma(link = "log")` or `weibull()`.
+They differ in the weight of their tails.
+The tail sets how quickly a recent case starts to look like a survivor.
+Sparse data cannot tell the families apart, so refit with another family and compare (Figure \@ref(fig:family-plot)).
+
+```{r fit-gamma, results = "hide"}
+fit_gamma <- epidist(
+  cure,
+  family = stats::Gamma(link = "log"),
+  backend = "cmdstanr", chains = 2, cores = 2, refresh = 0, seed = 1
+)
+```
+
+<details><summary>Click to expand for code to compare the CFR between families</summary>
+
+```{r family-plot-code}
+family_draws <- list(lognormal = fit, gamma = fit_gamma) |>
+  map(\(f) spread_draws(f, b_prob_Intercept)) |>
+  list_rbind(names_to = "family") |>
+  mutate(prob = plogis(b_prob_Intercept))
+family_plot <- ggplot(family_draws, aes(x = prob, colour = family)) +
+  geom_density(linewidth = 1) +
+  geom_vline(xintercept = 0.55, linetype = "dashed") +
+  scale_colour_epidist() +
+  guides(fill = "none") +
+  labs(x = "CFR", y = "Posterior density", colour = "Delay family") +
+  theme_epidist()
+```
+
+</details>
+
+(ref:family-plot) CFR posterior with a lognormal and a gamma delay. The dashed line is the true CFR.
+
+```{r family-plot, fig.width = 6, fig.height = 3.5, fig.cap = "(ref:family-plot)", fig.alt = "Posterior densities of the CFR under a lognormal and a gamma delay, which largely overlap."}
+family_plot
+```
+
+The [epidist getting started vignette](https://epidist.epinowcast.org/articles/epidist.html) describes the delay parameters.
+For a lognormal delay the `Intercept` is the meanlog and the `sigma` intercept is log(sdlog).
+For gamma and Weibull delays the `Intercept` is the log mean and the `shape` intercept is the log shape.
+
+# Can I fix the delay?
+
+Yes.
+A `constant()` prior holds a parameter fixed.
+Fixing the whole delay gives the Ghani and Nishiura estimator (see `vignette("model")`).
+
+```{r fixed-delay}
+fixed_delay <- prior(constant(2.41), class = "Intercept") +
+  prior(constant(-0.67), class = "Intercept", dpar = "sigma")
+```
+
+The next answer uses this prior.
+
+# How can the CFR change over time?
+
+Derive a time index from the `onset` column and put a curve on it in the `prob` formula.
+Here the true CFR rises from about 0.15 to 0.6 over twelve weeks.
+We fit a natural spline in the onset week with the delay fixed.
+
+<details><summary>Click to expand for code to simulate a rising CFR</summary>
+
+```{r time-varying-data}
+set.seed(20260709)
+true_cfr <- function(week) plogis(-1.7 + 0.19 * week)
+ll_tv <- tibble(onset_day = sample.int(12 * 7, 4000, replace = TRUE) - 1) |>
+  mutate(
+    onset_date = as.Date("2026-01-01") + onset_day,
+    fatal = runif(n()) < true_cfr(onset_day %/% 7),
+    delay = floor(runif(n()) + rlnorm(n(), 2.41, 0.51)),
+    death_date = if_else(fatal, onset_date + delay, as.Date(NA))
+  ) |>
+  select(onset_date, death_date)
+```
+
+</details>
+
+```{r fit-time-varying, results = "hide"}
+cure_tv <- prepare_cfr_data(ll_tv, obs_time = max(ll_tv$onset_date) + 21) |>
+  as_epidist_cure_model() |>
+  mutate(week = as.numeric(onset - min(onset)) %/% 7)
+fit_tv <- epidist(
+  cure_tv,
+  formula = bf(mu ~ 1, prob ~ splines::ns(week, df = 3)),
+  prior = fixed_delay,
+  backend = "cmdstanr", chains = 2, cores = 2, refresh = 0, seed = 1
+)
+```
+
+<details><summary>Click to expand for code to plot the CFR by week</summary>
+
+```{r time-varying-plot-code}
+# predict on the fitted rows so the spline basis is the one fitted
+tv_estimates <- fit_tv$data |>
+  add_linpred_draws(fit_tv, dpar = "prob", transform = TRUE) |>
+  group_by(week) |>
+  median_qi(prob, .width = 0.9) |>
+  mutate(truth = true_cfr(week))
+tv_plot <- ggplot(tv_estimates, aes(x = week)) +
+  geom_ribbon(aes(ymin = .lower, ymax = .upper), alpha = 0.3) +
+  geom_line(aes(y = prob)) +
+  geom_line(aes(y = truth), linetype = "dashed") +
+  labs(x = "Onset week", y = "CFR") +
+  theme_epidist()
+```
+
+</details>
+
+(ref:time-varying-plot) CFR by onset week, median and 90% credible interval. The dashed line is the true CFR.
+
+```{r time-varying-plot, fig.width = 6, fig.height = 3.5, fig.cap = "(ref:time-varying-plot)", fig.alt = "Estimated CFR by onset week following the true rising curve, with the interval widening in the most recent weeks."}
+tv_plot
+```
+
+The spline tracks the rise and widens in the latest weeks, where most cases are unresolved (Figure \@ref(fig:time-varying-plot)).
+The [real-time CFR article](https://epiforecasts.io/cfrnow/articles/real-time-cfr.html) uses a random walk over weeks instead.
+
+# Which death date should I use?
+
+Use the date the death was notified, not the date it happened.
+A case counts as a death once its `death_date` is on or before the cut-off.
+With notification dates, the censoring absorbs any reporting lag.
+The delay the model estimates is then onset to notification.
+With no reporting lag, dates of death are fine.
+
+# What if some deaths are never recorded?
+
+The model corrects a timing bias, not missing data.
+A death that never reaches the line list looks like a survivor and pulls the CFR down.
+This is a concern wherever case finding centres on treatment centres.
+
+If you can say how much more likely a fatal case is to be ascertained than a non-fatal one, pass that ratio as `ascertainment_ratio` to `summarise_cfr()`.
+A ratio above 1 lowers the CFR and a ratio below 1 raises it.
+The ratio is assumed, not estimated, so show a range of values (Figure \@ref(fig:ascertainment-plot)).
+
+```{r ascertainment}
+ascertainment <- c(0.5, 0.75, 1, 1.5, 2) |>
+  map(\(r) {
+    summarise_cfr(fit, ascertainment_ratio = r) |>
+      filter(quantity == "prob") |>
+      mutate(ratio = r)
+  }) |>
+  list_rbind()
+```
+
+<details><summary>Click to expand for code to plot the CFR by ascertainment ratio</summary>
+
+```{r ascertainment-plot-code}
+ascertainment_plot <- ggplot(
+  ascertainment, aes(x = ratio, y = q50, ymin = q2.5, ymax = q97.5)
+) +
+  geom_pointrange() +
+  scale_x_log10(breaks = ascertainment$ratio) +
+  labs(x = "Ascertainment ratio (fatal to non-fatal)", y = "CFR") +
+  theme_epidist()
+```
+
+</details>
+
+(ref:ascertainment-plot) CFR, median and 95% credible interval, by assumed ascertainment ratio.
+
+```{r ascertainment-plot, fig.width = 6, fig.height = 3.5, fig.cap = "(ref:ascertainment-plot)", fig.alt = "The CFR estimate falls as the assumed ascertainment ratio rises from 0.5 to 2."}
+ascertainment_plot
+```
+
+# What if recoveries are only partly recorded?
+
+With a `recovery_date` column, the model times recoveries as well as deaths (see `vignette("model")`).
+This sharpens the CFR when recoveries are recorded reliably.
+A recovered case whose recovery is not recorded stays unresolved.
+Over time it looks more and more like a fatal case, and this biases the CFR up.
+
+::: {.alert .alert-warning}
+Where recovery data are patchy, leave `recovery_date` out of the line list to fit the death-only model.
+Or set `loss` in `as_epidist_cure_model()` to allow for outcomes that are never recorded.
+:::
+
+# How do I get the delay for each stratum?
+
+`summarise_cfr()` gives the delay at the population level.
+For the delay in each stratum, pass `epidist_strata()` to `add_delay_parameter_draws()`, then use `add_summaries()` with the delay family, such as `family = "lognormal"`.
+The [stratified CFR article](https://epiforecasts.io/cfrnow/articles/stratified-cfr.html) does this for treatment centres.
+The recovery delay parameters are the `r`-prefixed columns of the same draws.
+
+# How can I make fitting faster?
+
+Use the `cmdstanr` backend with `backend = "cmdstanr"` (see the README for installing CmdStan).
+Run chains in parallel with `cores`.
+For large line lists, within-chain threading also helps.
+Pass `threads = threading(2)` to `epidist()`.
+The [brms threading vignette](https://paulbuerkner.com/brms/articles/brms_threading.html) explains when it pays off.
+
+# How do I work with the posterior draws?
+
+A `cfrnow` fit is a `brms` model.
+The [epidist FAQ](https://epidist.epinowcast.org/articles/faq.html) shows how to get draws, check convergence and run posterior predictive checks.
+`pp_check_cfr()` gives posterior predictive checks of the outcome counts and delays.
+`posterior_prob_death()` gives each case's probability of death, and `posterior_cumulative_incidence()` the cumulative incidence of death and recovery.

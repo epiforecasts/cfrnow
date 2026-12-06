@@ -1,0 +1,314 @@
+test_that("a retrospective fit matches the naive proportion", {
+  skip_if_no_cmdstan()
+  set.seed(11)
+  ll <- simulate_linelist(n = 1500, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+  d <- prepare_cfr_data(ll, obs_time = NULL) # every case resolved
+  s <- summarise_cfr(fit_quick(d, prior = otd))
+  # with every case resolved the cure model reduces to deaths / cases
+  expect_equal(
+    s$q50[s$quantity == "prob"], attr(s, "naive_cfr"),
+    tolerance = 0.03
+  )
+})
+
+test_that("real-time correction lifts above naive and covers truth", {
+  skip_if_no_cmdstan()
+  set.seed(12)
+  ll <- simulate_linelist(
+    n = 2000, cfr = 0.6, onset_days = 40,
+    delay = LogNormal(2.4, 0.5)
+  )
+  d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 2)
+  s <- summarise_cfr(fit_quick(d, prior = otd))
+  cfr <- s[s$quantity == "prob", ]
+  expect_gt(cfr[["q50"]], attr(s, "naive_cfr")) # corrected > naive
+  expect_lt(cfr[["q2.5"]], 0.6) # 95% CrI covers the truth
+  expect_gt(cfr[["q97.5"]], 0.6)
+  expect_true(all(s$rhat < 1.05))
+})
+
+test_that("the default priors fit without a user prior", {
+  skip_if_no_cmdstan()
+  set.seed(13)
+  ll <- simulate_linelist(n = 500, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+  d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
+  fit <- fit_quick(d)
+  s <- summarise_cfr(fit)
+  expect_lt(s[s$quantity == "prob", "q2.5"], 0.4)
+  expect_gt(s[s$quantity == "prob", "q97.5"], 0.4)
+  expect_equal(attr(s, "cfr_prior_sd"), 1 / sqrt(12), tolerance = 0.03)
+})
+
+test_that("a gamma delay recovers the CFR and delay moments", {
+  skip_if_no_cmdstan()
+  set.seed(2)
+  ll <- simulate_linelist(
+    n = 2000, cfr = 0.4, onset_days = 40,
+    delay = Gamma(mean = 8, sd = 4)
+  )
+  d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 2)
+  s <- summarise_cfr(fit_quick(d,
+    family = stats::Gamma(link = "log"),
+    prior = mean_shape_prior(2.08, 0.46, 1.39, 0.25)
+  ))
+  expect_lt(s[s$quantity == "prob", "q2.5"], 0.4)
+  expect_gt(s[s$quantity == "prob", "q97.5"], 0.4)
+  expect_equal(s[s$quantity == "delay_mean", "q50"], 8, tolerance = 0.8)
+})
+
+test_that("a weibull delay recovers the CFR and delay moments", {
+  skip_if_no_cmdstan()
+  set.seed(3)
+  ll <- simulate_linelist(
+    n = 2000, cfr = 0.4, onset_days = 40,
+    delay = Weibull(shape = 1.5, scale = 13)
+  )
+  d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 2)
+  s <- summarise_cfr(fit_quick(d,
+    family = brms::weibull(),
+    prior = mean_shape_prior(2.46, 0.35, 0.4, 0.27)
+  ))
+  # Weibull mean = scale * Gamma(1 + 1/shape)
+  true_mean <- 13 * gamma(1 + 1 / 1.5)
+  expect_lt(s[s$quantity == "prob", "q2.5"], 0.4)
+  expect_gt(s[s$quantity == "prob", "q97.5"], 0.4)
+  expect_equal(
+    s[s$quantity == "delay_mean", "q50"], true_mean,
+    tolerance = 1.5
+  )
+})
+
+test_that("a Weibull recovery delay compiles and gives sensible moments", {
+  skip_if_no_cmdstan()
+  set.seed(5)
+  ll <- simulate_linelist(
+    n = 2000, cfr = 0.4, onset_days = 40,
+    delay = Gamma(mean = 12.75, sd = 7),
+    recovery = Weibull(mean = 21, sd = 9)
+  )
+  d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 2)
+  fit <- fit_quick(
+    as_epidist_cure_model(d, recovery_family = brms::weibull()),
+    family = stats::Gamma(link = "log"),
+    prior = mean_shape_prior(2.54, 0.43, 1.19, 0.3) +
+      mean_shape_prior(3.04, 0.2, 0.88, 0.25, prefix = "r")
+  )
+  # differs from the gamma death delay
+  expect_equal(fit$family$cfrnow$recovery_family, "weibull")
+  s <- summarise_cfr(fit)
+  # onset-to-recovery ~21 (heavy censoring)
+  rm <- s[s$quantity == "recovery_mean", ]
+  expect_gt(rm[["q50"]], 17)
+  expect_lt(rm[["q50"]], 26)
+})
+
+test_that("a fixed delay runs the Ghani/Nishiura estimator", {
+  skip_if_no_cmdstan()
+  set.seed(4)
+  ll <- simulate_linelist(n = 1500, cfr = 0.5, delay = LogNormal(2.4, 0.5))
+  d <- prepare_cfr_data(ll, obs_time = NULL)
+  s <- summarise_cfr(fit_quick(d,
+    prior = intercept_prior("constant(2.41)") +
+      intercept_prior("constant(-0.67)", "sigma")
+  ))
+  # the delay is held constant
+  expect_true(is.na(s[s$quantity == "delay_mean", "rhat"]))
+  expect_lt(s[s$quantity == "prob", "q2.5"], 0.5)
+  expect_gt(s[s$quantity == "prob", "q97.5"], 0.5)
+})
+
+test_that("the formula interface puts covariates on the CFR", {
+  skip_if_no_cmdstan()
+  set.seed(20)
+  a <- simulate_linelist(n = 1200, cfr = 0.2, delay = LogNormal(2.4, 0.5))
+  b <- simulate_linelist(n = 1200, cfr = 0.6, delay = LogNormal(2.4, 0.5))
+  da <- prepare_cfr_data(a, obs_time = NULL)$cases
+  db <- prepare_cfr_data(b, obs_time = NULL)$cases
+  da$grp <- "low"
+  db$grp <- "high"
+  fit <- fit_quick(rbind(da, db),
+    prior = otd, formula = brms::bf(mu ~ 1, prob ~ grp)
+  )
+  fe <- brms::fixef(fit)
+  expect_true("prob_grplow" %in% rownames(fe))
+  expect_lt(fe["prob_grplow", "Estimate"], 0) # low group < high group
+})
+
+test_that("a two-outcome fit times recoveries with their own family", {
+  skip_if_no_cmdstan()
+  set.seed(5)
+  ll <- simulate_linelist(
+    n = 2000, cfr = 0.4, onset_days = 40,
+    delay = Gamma(mean = 12.75, sd = 7),
+    recovery = LogNormal(mean = 21, sd = 9)
+  )
+  d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 2)
+  fit <- fit_quick(
+    as_epidist_cure_model(d, recovery_family = brms::lognormal()),
+    family = stats::Gamma(link = "log"),
+    prior = mean_shape_prior(2.54, 0.43, 1.19, 0.3) +
+      lognormal_prior(2.9, 0.3, -0.69, 0.4, prefix = "r")
+  )
+  expect_equal(fit$family$cfrnow$recovery_family, "lognormal")
+  s <- summarise_cfr(fit)
+  rm <- s[s$quantity == "recovery_mean", ] # true 21
+  expect_lt(rm[["q2.5"]], 21)
+  expect_gt(rm[["q97.5"]], 21)
+})
+
+test_that("a young outbreak is flagged low-information", {
+  skip_if_no_cmdstan()
+  set.seed(10)
+  ll <- simulate_linelist(
+    n = 25, cfr = 0.5, onset_days = 10,
+    delay = LogNormal(2.4, 0.5)
+  )
+  d <- prepare_cfr_data(ll, obs_time = min(ll$onset_date) + 3)
+  fit <- fit_quick(d,
+    prior = intercept_prior("constant(2.41)") +
+      intercept_prior("constant(-0.67)", "sigma")
+  )
+  expect_true(attr(summarise_cfr(fit), "cfr_low_information"))
+})
+
+test_that("summarise_cfr() reports a CFR per group for a grouped fit", {
+  skip_if_no_cmdstan()
+  set.seed(22)
+  a <- simulate_linelist(n = 800, cfr = 0.25, delay = LogNormal(2.4, 0.5))
+  b <- simulate_linelist(n = 800, cfr = 0.6, delay = LogNormal(2.4, 0.5))
+  da <- prepare_cfr_data(a, obs_time = NULL)$cases
+  db <- prepare_cfr_data(b, obs_time = NULL)$cases
+  da$site <- "A"
+  db$site <- "B"
+  s <- summarise_cfr(fit_quick(rbind(da, db),
+    prior = otd, formula = brms::bf(mu ~ 1, prob ~ 0 + site)
+  ))
+  expect_true(all(c("prob[A]", "prob[B]") %in% s$quantity))
+  expect_lt(abs(s[s$quantity == "prob[A]", "q50"] - 0.25), 0.07)
+  expect_lt(abs(s[s$quantity == "prob[B]", "q50"] - 0.60), 0.07)
+  # the weak-identification flag is not defined for a grouped fit
+  expect_true(is.na(attr(s, "cfr_low_information")))
+})
+
+test_that("stored case data line up with the rows brms keeps", {
+  set.seed(24)
+  ll <- simulate_linelist(n = 30, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+  ll$age_group <- rep(c("young", "old"), length.out = nrow(ll))
+  d <- prepare_cfr_data(ll,
+    obs_time = max(ll$onset_date),
+    covariates = "age_group"
+  )
+  d$cases <- d$cases[-1, ]
+
+  for (custom_names in c(FALSE, TRUE)) {
+    for (missing_covariate in c(FALSE, TRUE)) {
+      input <- d
+      if (custom_names) {
+        rownames(input$cases) <- paste0("case", seq_len(nrow(input$cases)))
+      }
+      if (missing_covariate) input$cases$age_group[c(3, 10)] <- NA
+      expected <- input$cases$onset[!is.na(input$cases$age_group)]
+
+      # Exercise brms preprocessing without compiling or sampling a model.
+      fit <- suppressWarnings(epidist::epidist(as_epidist_cure_model(input),
+        formula = brms::bf(mu ~ 1, prob ~ age_group), empty = TRUE
+      ))
+      info <- .cfr_info(fit)
+      expect_identical(info$cases$onset, expected)
+      expect_length(info$row, length(expected))
+      expect_identical(sum(fit$data$n), length(expected))
+    }
+  }
+})
+
+test_that("loss recovers the loss probability and the delays", {
+  skip_if_no_cmdstan()
+  set.seed(11)
+  ll <- simulate_linelist(
+    n = 1500, cfr = 0.4, delay = LogNormal(2.0, 0.5),
+    recovery = LogNormal(2.6, 0.4)
+  )
+  # a case lost to follow-up never has its outcome recorded
+  lost <- stats::runif(nrow(ll)) < 0.2
+  ll$death_date[lost] <- NA
+  ll$recovery_date[lost] <- NA
+  d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
+
+  fit <- fit_quick(as_epidist_cure_model(d, loss = "shared"),
+    prior = lognormal_prior(2.0, 0.2, -0.69, 0.3) +
+      lognormal_prior(2.6, 0.2, -0.92, 0.375, prefix = "r"),
+    iter = 1000
+  )
+  s <- summarise_cfr(fit)
+  q <- function(x) s[s$quantity == x, c("q2.5", "q97.5")]
+
+  expect_true("loss" %in% s$quantity)
+  expect_gt(q("loss")$q2.5, 0.1)
+  expect_lt(q("loss")$q97.5, 0.3)
+  # the CFR and the delay mean are recovered, which they are not if the lost
+  # cases are read as still unresolved
+  expect_lt(q("prob")$q2.5, 0.4)
+  expect_gt(q("prob")$q97.5, 0.4)
+  expect_lt(q("delay_mean")$q2.5, exp(2.0 + 0.5^2 / 2))
+  expect_gt(q("delay_mean")$q97.5, exp(2.0 + 0.5^2 / 2))
+  expect_true(all(s$rhat < 1.05))
+})
+
+test_that("cases unresolved far beyond the delays still sample", {
+  skip_if_no_cmdstan()
+  set.seed(21)
+  ll <- simulate_linelist(
+    n = 400, cfr = 0.4, delay = Gamma(mean = 5, sd = 4),
+    recovery = Gamma(mean = 12, sd = 4)
+  )
+  # 30 cases whose outcome was never recorded, long after both delays run out
+  never <- sample(nrow(ll), 30)
+  ll$onset_date[never] <- min(ll$onset_date) - 90
+  ll$death_date[never] <- NA
+  ll$recovery_date[never] <- NA
+  d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date), max_delay = 90)
+
+  fit <- fit_quick(as_epidist_cure_model(d, loss = "shared"),
+    family = stats::Gamma(link = "log"),
+    prior = mean_shape_prior(1.67, 0.45, 0.47, 0.31) +
+      mean_shape_prior(2.48, 0.5, 2.2, 0.33, prefix = "r"),
+    iter = 1000
+  )
+  s <- summarise_cfr(fit)
+  # without the log-scale survival these cases stall the chain at its start
+  expect_true(all(s$rhat < 1.05))
+  expect_true(all(s$ess_bulk > 100))
+  expect_gt(s[s$quantity == "loss", "q50"], 0.02)
+})
+
+test_that("an outcome-specific loss recovers a recovery-only loss", {
+  skip_if_no_cmdstan()
+  set.seed(31)
+  ll <- simulate_linelist(
+    n = 1500, cfr = 0.4, delay = LogNormal(2.0, 0.5),
+    recovery = LogNormal(2.6, 0.4)
+  )
+  # every death is recorded; a quarter of recoveries never are
+  drop <- !is.na(ll$recovery_date) & stats::runif(nrow(ll)) < 0.25
+  ll$recovery_date[drop] <- NA
+  d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
+  prior <- lognormal_prior(2.0, 0.2, -0.69, 0.3) +
+    lognormal_prior(2.6, 0.2, -0.92, 0.375, prefix = "r")
+
+  one_sided <- fit_quick(as_epidist_cure_model(d, loss = "recovery"),
+    prior = prior, iter = 1000
+  )
+  s <- summarise_cfr(one_sided)
+  expect_true("loss_recovery" %in% s$quantity)
+  expect_false("loss_death" %in% s$quantity)
+  expect_lt(s[s$quantity == "prob", "q2.5"], 0.4)
+  expect_gt(s[s$quantity == "prob", "q97.5"], 0.4)
+  expect_gt(s[s$quantity == "loss_recovery", "q50"], 0.15)
+
+  # assuming the same loss for both outcomes instead reads the missing
+  # recoveries as deaths that have not happened yet
+  shared <- fit_quick(as_epidist_cure_model(d, loss = "shared"),
+    prior = prior, iter = 1000
+  )
+  expect_gt(summarise_cfr(shared)[1, "q2.5"], 0.4)
+})

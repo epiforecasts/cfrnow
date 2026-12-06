@@ -1,184 +1,256 @@
 
 <!-- README.md is generated from README.Rmd. Please edit that file -->
 
-# cfrnow <img src="man/figures/logo.png" align="right" height="139" alt="cfrnow logo" />
+# Real-Time Case Fatality Ratio via a Mixture-Cure Survival Model <a href="https://epiforecasts.io/cfrnow/"><img src="man/figures/logo.png" align="right" height="139" alt="cfrnow website" /></a>
 
 <!-- badges: start -->
 
-[![R-CMD-check](https://github.com/epiforecasts/cfrnow/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/epiforecasts/cfrnow/actions/workflows/R-CMD-check.yaml)
-[![codecov](https://codecov.io/gh/epiforecasts/cfrnow/branch/main/graph/badge.svg)](https://app.codecov.io/gh/epiforecasts/cfrnow)
 [![Lifecycle:
 experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
+[![R-CMD-check](https://github.com/epiforecasts/cfrnow/actions/workflows/R-CMD-check.yaml/badge.svg?branch=main)](https://github.com/epiforecasts/cfrnow/actions/workflows/R-CMD-check.yaml)
+[![Codecov test
+coverage](https://codecov.io/gh/epiforecasts/cfrnow/branch/main/graph/badge.svg)](https://app.codecov.io/gh/epiforecasts/cfrnow)
+
+[![Universe](https://epiforecasts.r-universe.dev/badges/cfrnow)](https://epiforecasts.r-universe.dev/cfrnow)
+[![CRAN
+status](https://www.r-pkg.org/badges/version/cfrnow)](https://cran.r-project.org/package=cfrnow)
+[![CRAN
+downloads](https://cranlogs.r-pkg.org/badges/grand-total/cfrnow)](https://cran.r-project.org/package=cfrnow)
+[![MIT
+license](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/epiforecasts/cfrnow/blob/main/LICENSE)
+[![GitHub
+contributors](https://img.shields.io/github/contributors/epiforecasts/cfrnow)](https://github.com/epiforecasts/cfrnow/graphs/contributors)
+[![DOI](https://zenodo.org/badge/1286402760.svg)](https://zenodo.org/badge/latestdoi/1286402760)
 <!-- badges: end -->
 
-Real-time case fatality ratio (CFR) estimation from line-list data,
-using a Bayesian mixture-cure survival model. `cfrnow` is registered as
-an [epidist](https://epidist.epinowcast.org/) model type, so `prob` (the
-fitted event probability – a CFR when the line list runs from onset to
-death) and the onset-to-death delay both take `brms` formulas. You can
-put covariates (or a time-varying effect) on either.
+## Summary
+
+Estimates a real-time case fatality ratio (CFR) from line-list data
+using a Bayesian mixture-cure survival model, registered as an ‘epidist’
+model type so the CFR and the onset-to-death delay both take ‘brms’
+formulas. Each case is fatal with probability equal to the CFR and, when
+fatal, dies at an interval-censored onset-to-death delay; cases still
+alive at the observation cut-off are right-censored, which corrects the
+downward bias of the naive deaths / cases ratio in real time. The delay
+is co-estimated with the censored delay distributions of
+‘primarycensored’ (Abbott et al. 2026)
+[doi:10.5281/zenodo.13632839](https://doi.org/10.5281/zenodo.13632839),
+which adjust for interval censoring of both onset and death, building on
+Park et al. (2024)
+[doi:10.1101/2024.01.12.24301247](https://doi.org/10.1101/2024.01.12.24301247)
+and Charniga et al. (2024)
+[doi:10.1371/journal.pcbi.1012520](https://doi.org/10.1371/journal.pcbi.1012520).
+
+## Quickstart
+
+To learn more about `cfrnow` we recommend reading the vignettes in this
+order:
+
+- To get started, [estimating a real-time CFR from a line
+  list](https://epiforecasts.io/cfrnow/articles/cfrnow.html).
+- For the model behind it, [the cfrnow
+  model](https://epiforecasts.io/cfrnow/articles/model.html).
+- For CFRs by group, [stratified and partially pooled
+  CFRs](https://epiforecasts.io/cfrnow/articles/stratified-cfr.html).
+- For a CFR that changes during an outbreak, [real-time CFR over
+  time](https://epiforecasts.io/cfrnow/articles/real-time-cfr.html).
+- For common questions, [the
+  FAQ](https://epiforecasts.io/cfrnow/articles/faq.html).
 
 ## Installation
 
-Install the released version of `cfrnow` from CRAN:
+<details>
 
-``` r
-install.packages("cfrnow")
-```
+<summary>
 
-or the development version from the epiforecasts r-universe:
+Installing the package
+</summary>
+
+You can install the latest version from our r-universe repository:
 
 ``` r
 install.packages(
   "cfrnow",
-  repos = c(
-    "https://epiforecasts.r-universe.dev",
-    getOption("repos")
-  )
+  repos = c("https://epiforecasts.r-universe.dev", getOption("repos"))
 )
 ```
 
-This pulls in the packages `cfrnow` builds on
-([epidist](https://epidist.epinowcast.org/),
-[brms](https://paulbuerkner.com/brms/),
-[primarycensored](https://primarycensored.epinowcast.org/) and
-[distspec](https://epiforecasts.io/distspec/)) from CRAN.
-
-Fitting runs through CmdStan, so you also need
-[cmdstanr](https://mc-stan.org/cmdstanr/) and a CmdStan install:
+To install the development version from GitHub (warning! this version
+may contain breaking changes and/or bugs), use the [`pak`
+package](https://pak.r-lib.org/):
 
 ``` r
-# install.packages("cmdstanr", repos = c("https://stan-dev.r-universe.dev", getOption("repos")))
-cmdstanr::check_cmdstan_toolchain()
+pak::pak("epiforecasts/cfrnow")
+```
+
+Similarly, you can install historical versions by specifying the release
+tag (e.g.,
+[`v0.4.0`](https://github.com/epiforecasts/cfrnow/releases/tag/v0.4.0)):
+
+``` r
+pak::pak("epiforecasts/cfrnow@v0.4.0")
+```
+
+</details>
+
+<details>
+
+<summary>
+
+Installing CmdStan (optional)
+</summary>
+
+By default `cfrnow` fits models with `rstan` through `brms`. To use the
+`cmdstanr` backend instead, you need
+[CmdStan](https://mc-stan.org/users/interfaces/cmdstan) and a working
+C++ toolchain. See the [*Getting started with
+`cmdstanr`*](https://mc-stan.org/cmdstanr/articles/cmdstanr.html)
+vignette for details. The brief version is:
+
+``` r
+# `cmdstanr` is not a dependency of `cfrnow`, so install it yourself
+install.packages(
+  "cmdstanr",
+  repos = c("https://stan-dev.r-universe.dev", getOption("repos"))
+)
+
+# once `cmdstanr` is installed
 cmdstanr::install_cmdstan()
 ```
 
-## Why
+Then pass `backend = "cmdstanr"` to `epidist::epidist()`.
 
-The naive `deaths / cases` ratio runs low in real time, because recent
-cases have not had time to die yet. Switching to *resolved* cases,
-`deaths / (deaths + recoveries)`, overshoots the other way: deaths
-resolve faster than recoveries, so the resolved set is top-heavy with
-deaths.
+</details>
 
-`cfrnow` conditions on neither. Each case is fatal with probability
-`prob`; a fatal case dies after an interval-censored onset-to-death
-delay `F`; and a case still unresolved at the cut-off is right-censored,
-contributing `1 - prob * F(t)` (it is either non-fatal or fatal but not
-yet resolved). Hold `F` fixed and you recover the Ghani/Nishiura
-estimator ([Ghani et al. 2005](https://doi.org/10.1093/aje/kwi230);
-[Nishiura et al. 2009](https://doi.org/10.1371/journal.pone.0006852));
-here the model co-estimates `F` and carries its uncertainty through.
-Give it recovery dates and the two-outcome fit uses onset-to-recovery
-timing as well.
-[primarycensored](https://primarycensored.epinowcast.org/) handles the
-onset interval-censoring and the real-time right-truncation of `F`.
+## Resources
 
-## Usage
+<details>
+
+<summary>
+
+Organisation website
+</summary>
+
+The [epiforecasts website](https://epiforecasts.io/) links to our other
+packages and projects.
+
+</details>
+
+<details>
+
+<summary>
+
+Community forum
+</summary>
+
+The [epinowcast community forum](https://community.epinowcast.org/) has
+areas for [questions and
+answers](https://community.epinowcast.org/c/interface/15) and [new
+methods and tools](https://community.epinowcast.org/c/projects/11).
+
+</details>
+
+## Contributing
+
+We welcome contributions and new contributors. Please check and add to
+the [issues](https://github.com/epiforecasts/cfrnow/issues), or open a
+[pull request](https://github.com/epiforecasts/cfrnow/pulls). See our
+[contributing
+guide](https://github.com/epiforecasts/cfrnow/blob/main/.github/CONTRIBUTING.md)
+for more information.
+
+### How to make a bug report or feature request
+
+Please briefly describe your problem and the output you expect in an
+[issue](https://github.com/epiforecasts/cfrnow/issues). If you have a
+question, please ask on the [forum](https://community.epinowcast.org/)
+instead.
+
+### Code of Conduct
+
+Please note that `cfrnow` is released with a [Contributor Code of
+Conduct](https://github.com/epiforecasts/.github/blob/main/CODE_OF_CONDUCT.md).
+By contributing to this project, you agree to abide by its terms.
+
+## Citation
+
+If you use `cfrnow` in your work, please consider citing it using
+`citation("cfrnow")`.
+
+<details>
+
+<summary>
+
+Package citation information
+</summary>
 
 ``` r
-library(cfrnow)
-#> Loading required package: distspec
-#> 
-#> Attaching package: 'distspec'
-#> The following objects are masked from 'package:stats':
-#> 
-#>     Gamma, sd
+citation("cfrnow")
+To cite package 'cfrnow' in publications use:
 
-# your own onset_date / death_date line list, or a simulated one
-set.seed(1)
-ll <- simulate_linelist(
-  n = 400, cfr = 0.55, onset_days = 45,
-  delay = Gamma(mean = 12.75, sd = 7)
-)
-d <- prepare_cfr_data(ll, obs_time = as.Date("2026-02-20"))
-c(cases = d$n_cases, deaths = d$n_deaths, censored = d$n_cens)
-#>    cases   deaths censored 
-#>      400      179      221
+  Funk S (????). _cfrnow: Real-Time Case Fatality Ratio via a
+  Mixture-Cure Survival Model_. R package version 0.4.1.9000,
+  <https://epiforecasts.io/cfrnow/>.
+
+A BibTeX entry for LaTeX users is
+
+  @Manual{,
+    title = {cfrnow: Real-Time Case Fatality Ratio via a Mixture-Cure Survival Model},
+    author = {Sebastian Funk},
+    note = {R package version 0.4.1.9000},
+    url = {https://epiforecasts.io/cfrnow/},
+  }
 ```
 
-Supply the onset-to-death `delay` and a `prob_prior` as
-[distspec](https://epiforecasts.io/distspec/) distributions. A native
-delay parameter can be a `Normal()` prior (co-estimated) or a fixed
-number (held fixed; fixing the whole delay gives the Ghani/Nishiura
-estimator). The `prob_prior` is a `Beta()` and matters because `prob` is
-weakly identified early on: `Beta(1, 1)` is uniform, `Beta(1, 9)`
-favours a low probability, and `Beta(6.6, 13.4)` (mean 0.33) suits a
-high-fatality pathogen.
+</details>
 
-``` r
-onset_to_death <- LogNormal(meanlog = Normal(2.41, 0.2), sdlog = Normal(0.51, 0.15))
-fit <- fit_cfr(d, delay = onset_to_death, prob_prior = Beta(1, 1))
-summary(fit)
-#>     quantity   mean   q2.5    q50  q97.5  rhat ess_bulk
-#> 1       prob  0.560  0.505  0.560  0.615 1.001     3100
-#> 2 delay_mean 12.700 11.600 12.700 13.900 1.000     3300
-#> 3   delay_sd  7.100  6.200  7.000  8.200 1.000     3000
-```
+If using our methodology, or the methodology on which ours is based,
+please cite the relevant papers. This may include:
 
-Swap the family, fix the delay, or add recovery timing. And because the
-model is fitted through `epidist`, you can put covariates (or a smooth
-on time) on `prob` via a `formula`:
+- [Methods for estimating the case fatality ratio for a novel, emerging
+  infectious disease](https://doi.org/10.1093/aje/kwi230) by Ghani *et
+  al.* (2005).
+- [Early epidemiological assessment of the virulence of emerging
+  infectious diseases](https://doi.org/10.1371/journal.pone.0006852) by
+  Nishiura *et al.* (2009).
+- [Estimating epidemiological delay distributions for infectious
+  diseases](https://doi.org/10.1101/2024.01.12.24301247) by Park *et
+  al.* (2024).
+- [Best practices for estimating and reporting epidemiological delay
+  distributions of infectious
+  diseases](https://doi.org/10.1371/journal.pcbi.1012520) by Charniga
+  *et al.* (2024).
+- The [`primarycensored`](https://primarycensored.epinowcast.org/)
+  package
+  ([doi:10.5281/zenodo.13632839](https://doi.org/10.5281/zenodo.13632839)),
+  which builds on Park *et al.* (2024) and Charniga *et al.* (2024),
+  using `citation("primarycensored")`.
+- The [`epidist`](https://epidist.epinowcast.org/) package, using
+  `citation("epidist")`.
 
-``` r
-fit_cfr(d, delay = Gamma(shape = Normal(3, 1), rate = Normal(0.25, 0.1))) # gamma
-fit_cfr(d, delay = LogNormal(meanlog = 2.41, sdlog = 0.51)) # fixed-F
-# two-outcome: a line list with recovery dates as well
-llr <- simulate_linelist(
-  n = 400, cfr = 0.55, onset_days = 45,
-  delay = Gamma(mean = 12.75, sd = 7), recovery = LogNormal(2.9, 0.5)
-)
-dr <- prepare_cfr_data(llr, obs_time = as.Date("2026-02-20"))
-fit_cfr(dr,
-  delay = onset_to_death,
-  recovery_delay = LogNormal(Normal(2.9, 0.3), Normal(0.5, 0.2))
-)
+## Contributors
 
-# covariate / time-varying CFR: carry the column through the prep, then
-# reference it in the formula (the onset date rides along as `onset`).
-ll$age_group <- sample(c("<65", "65+"), nrow(ll), replace = TRUE)
-dc <- prepare_cfr_data(ll, obs_time = as.Date("2026-02-20"), covariates = "age_group")
-fit_cfr(dc, delay = onset_to_death, formula = brms::bf(mu ~ 1, prob ~ age_group))
-```
+<!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
 
-Pass `obs_time = NULL` to `prepare_cfr_data()` for a retrospective fit
-(it reduces to the naive ratio with the delay as a nuisance).
+<!-- prettier-ignore-start -->
 
-Your line list needs `onset_date` and `death_date` (`NA` for cases that
-have not died). Optional `onset_lower`/`onset_upper` widen the onset
-censoring, and a `recovery_date` column switches on the two-outcome fit
-that also times recoveries. `summary()` reports `rhat`/`ess_bulk` (and
-`recovery_mean`/`_sd` when recoveries are used) and flags
-`cfr_low_information` when the CFR posterior has barely moved from its
-prior, which is expected early on, when the estimate is prior-driven.
+<!-- markdownlint-disable -->
 
-## Assumptions and caveats
+All contributions to this project are gratefully acknowledged using the
+[`allcontributors` package](https://github.com/ropensci/allcontributors)
+following the [allcontributors](https://allcontributors.org)
+specification. Contributions of any kind are welcome!
 
-The correction fixes a *timing* bias; it cannot repair the data. Worth
-reading before you quote a number:
+### Code
 
-- Deaths need to be ascertained completely. A death that never reaches
-  the line list (a community death outside a treatment centre, say)
-  looks like a survivor and drags the CFR down. This is the main worry
-  wherever ascertainment is centred on treatment centres.
-- Put the death *notification* date in `death_date`, not the true date
-  of death. A case counts as a death once its `death_date` is on or
-  before the cut-off, so the notification date lets the censoring absorb
-  any reporting lag and keeps `prob` correct. The delay the model then
-  works with is onset-to-notification, so read `delay_mean`/`delay_sd`
-  (and any biological delay prior) in that light. With no reporting lag,
-  plain death dates are fine.
-- The delay and CFR are taken as stationary and homogeneous unless you
-  say otherwise: one delay and one CFR for the whole outbreak. Put a
-  formula on `prob` (a smooth on time, say) to let it vary.
-- The delay family is a modelling choice, not something the fit learns.
-  Gamma, lognormal and Weibull differ in tail weight (how fast a recent
-  case counts as “probably cured”), and sparse data can’t tell them
-  apart, so refit with another to check sensitivity.
-- Recovery timing leans on complete discharge data. In the two-outcome
-  fit a case that really recovered but whose recovery went unrecorded
-  stays censored and drifts toward the fatal branch over time, biasing
-  `prob` *up*. The death-only default (no `recovery_date`) sidesteps
-  this, so prefer it where discharge recording is patchy, or give the
-  two-outcome fit a `loss_prior` to allow for outcomes that are never
-  recorded.
+<a href="https://github.com/epiforecasts/cfrnow/commits?author=sbfnk">sbfnk</a>
+
+### Issue Contributors
+
+<a href="https://github.com/epiforecasts/cfrnow/issues?q=is%3Aissue+commenter%3Aseabbs">seabbs</a>
+
+<!-- markdownlint-enable -->
+
+<!-- prettier-ignore-end -->
+
+<!-- ALL-CONTRIBUTORS-LIST:END -->

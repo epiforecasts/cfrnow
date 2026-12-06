@@ -18,3 +18,23 @@
 ^README\.html$
 ^cran-comments\.md$
 ^CRAN-SUBMISSION$
+^\.pre-commit-config\.yaml$
+^\.claude$
+^\.jj$
+^\.git$
+^\.worktrees$
+^worktrees$
+^\.Rprofile$
+^doc$
+^Meta$
+^CITATION\.cff$
+^codemeta\.json$
+# precomputed vignettes: ship the knitted .Rmd and its figures only
+^vignettes/.*\.Rmd\.orig$
+^vignettes/.*\.html$
+^vignettes/.*\.pdf$
+^vignettes/.*\.tex$
+^vignettes/.*_cache(/|$)
+^vignettes/.*_files(/|$)
+^vignettes/chunks$
+^vignettes/articles$

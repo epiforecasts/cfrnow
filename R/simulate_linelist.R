@@ -4,8 +4,8 @@
 #' `cfr`, and gives fatal cases an onset-to-death delay drawn from `delay`. Pass
 #' a `recovery` delay to also simulate onset-to-recovery times for the non-fatal
 #' cases and add a `recovery_date` column. Delays are distspec distributions
-#' with fixed parameters, matching what [fit_cfr()] takes; you can specify them
-#' by mean and sd (e.g. `LogNormal(mean = 12.75, sd = 7)`). Returns a
+#' with fixed parameters, so you can specify them
+#' by mean and sd (e.g. `distspec::LogNormal(mean = 12.75, sd = 7)`). Returns a
 #' line list with `onset_date`, `death_date` (`NA` for non-fatal cases) and,
 #' when `recovery` is given, `recovery_date` (`NA` for fatal cases). The full,
 #' untruncated outcomes are simulated; pass the result to [prepare_cfr_data()]
@@ -32,7 +32,7 @@
 #' @examples
 #' simulate_linelist(
 #'   n = 5, cfr = 0.6,
-#'   delay = LogNormal(mean = 12.75, sd = 7)
+#'   delay = distspec::LogNormal(mean = 12.75, sd = 7)
 #' )
 #' @export
 simulate_linelist <- function(n = 200, cfr = 0.5, delay, recovery = NULL,
@@ -66,7 +66,7 @@ simulate_linelist <- function(n = 200, cfr = 0.5, delay, recovery = NULL,
 #' delays. The true onset is uniform within its recorded day, so a recorded
 #' delay is `floor(onset_frac + delay)` whole days, a doubly-interval-censored
 #' draw. A delay with a `max` bounds that recorded delay, as the likelihood
-#' [fit_cfr()] uses does, so the offset and the delay are drawn together and
+#' of the model does, so the offset and the delay are drawn together and
 #' resampled as a pair until they fall inside the bound. Errors if any parameter
 #' is a prior rather than a fixed number.
 #' @param n Number of delays to draw.
@@ -102,7 +102,10 @@ sample_delay <- function(n, delay) {
       call. = FALSE
     )
   }
-  .draw_recorded(n, d, .delay_max(delay))
+  # read the bound off the object: max() on a delay messages on the way
+  mx <- attr(delay, "max")
+  if (is.null(mx) || is.na(mx)) mx <- Inf
+  .draw_recorded(n, d, .delay_max(mx))
 }
 
 #' Draw recorded whole-day delays under a bound

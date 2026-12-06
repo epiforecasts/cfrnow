@@ -2,24 +2,45 @@ url: https://epiforecasts.io/cfrnow/
 
 template:
   bootstrap: 5
+  math-rendering: mathjax
+
+navbar:
+  structure:
+    left: [intro, faq, articles, reference, news]
+    right: [search, github, lightswitch]
+  components:
+    faq:
+      text: FAQ
+      href: articles/faq.html
+    articles:
+      text: Articles
+      menu:
+      - text: Stratified and partially pooled CFRs
+        href: articles/stratified-cfr.html
+      - text: Real-time CFR over time
+        href: articles/real-time-cfr.html
+      - text: The cfrnow model
+        href: articles/model.html
 
 articles:
 - title: Articles
   navbar: ~
   contents:
   - cfrnow
-  - stratified-cfr
-  - real-time-cfr
+  - model
+  - articles/stratified-cfr
+  - articles/real-time-cfr
+  - faq
 
 reference:
 - title: Prepare and fit
   contents:
   - prepare_cfr_data
   - as_epidist_cure_model
-  - fit_cfr
+  - epidist_model_prior.epidist_cure_model
 - title: Summarise and check
   contents:
-  - summary.cfrnow_fit
+  - summarise_cfr
   - pp_check_cfr
   - posterior_prob_death
   - posterior_cumulative_incidence

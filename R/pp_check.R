@@ -12,8 +12,9 @@
                            loss_r = NULL) {
   nd <- nrow(cfr)
   n <- ncol(cfr)
-  # Each family's draws come from its brms mu-form: mu is the delay's mean and
-  # the second parameter is the family's own shape (sdlog for a lognormal).
+  # Each family's draws come from its brms mu-form: mu is the meanlog for a
+  # lognormal and the mean for gamma and Weibull, and the second parameter is
+  # the family's own shape (sdlog for a lognormal).
   # A recorded delay is the whole number of days from the recorded onset, so a
   # bound applies to the onset offset and the delay together; .draw_recorded()
   # draws them from the joint distribution the likelihood conditions on.
@@ -87,17 +88,13 @@
 }
 
 # The per-draw, per-case probability that a case of this outcome is lost to
-# follow-up: draws when the fit estimates it, the fixed value repeated when it
-# was given as a number, and NULL when this half has no loss.
-.ppc_loss <- function(object, which, lp, dims) {
-  part <- object$cfrnow$loss_parts[[which]]
+# follow-up, or NULL when this half has no loss.
+.ppc_loss <- function(info, which, lp) {
+  part <- info$loss_parts[[which]]
   if (is.null(part) || .loss_is_off(part)) {
     return(NULL)
   }
-  if (part %in% object$cfrnow$loss_dpars) {
-    return(lp(part))
-  }
-  matrix(as.numeric(part), dims[1], dims[2])
+  lp(part)
 }
 
 # Per-case follow-up horizon: days from each case's own recorded onset to its
@@ -114,20 +111,16 @@
 # intercept-only ones), build the follow-up horizon, then hand off to
 # .cfr_ppc_stats.
 .cfr_replicate <- function(object, ndraws) {
-  onset <- object$cfrnow$onset
+  info <- .cfr_info(object)
+  onset <- info$cases$onset
   if (is.null(onset)) {
     stop("pp_check_cfr() needs per-case onset dates; refit from ",
       "prepare_cfr_data() output.",
       call. = FALSE
     )
   }
-  d <- object$data
-  if (length(onset) != nrow(d)) {
-    stop("pp_check_cfr(): stored onset does not line up with the fitted data.",
-      call. = FALSE
-    )
-  }
-  fam <- object$cfrnow$family
+  d <- info$cases
+  fam <- info$family
   scale_dpar <- if (fam == "lognormal") "sigma" else "shape"
 
   total <- posterior::ndraws(object)
@@ -136,20 +129,21 @@
   } else {
     sort(sample.int(total, ndraws))
   }
+  # one column per case, expanded from the pattern each was aggregated into
   lp <- function(dpar) {
     brms::posterior_linpred(
       object,
       dpar = dpar, transform = TRUE, draw_ids = ids
-    )
+    )[, info$row, drop = FALSE]
   }
   cfr <- lp("prob")
   loc <- lp("mu")
   sc <- lp(scale_dpar)
 
-  use_rec <- isTRUE(object$cfrnow$use_recovery)
+  use_rec <- isTRUE(info$use_recovery)
   rloc <- rsc <- rfam <- NULL
   if (use_rec) {
-    rfam <- object$cfrnow$recovery_family
+    rfam <- info$recovery_family
     rscale_dpar <- if (rfam == "lognormal") "rsigma" else "rshape"
     rloc <- lp("rmu")
     rsc <- lp(rscale_dpar)
@@ -158,8 +152,8 @@
   # Per-case follow-up horizon, as prepare_cfr_data() measured it: days from
   # the start of the onset window to the cut-off, or to the case's last contact
   # when that comes first. A retrospective fit watched every case indefinitely.
-  h <- object$cfrnow$follow_up %||%
-    .cfr_horizon(object$cfrnow$obs_time %||% as.Date(NA), onset)
+  h <- info$cases$follow_up %||%
+    .cfr_horizon(info$cases$obs_time %||% as.Date(NA), onset)
 
   observed <- list(
     deaths = sum(d$outcome == .CURE_DEATH),
@@ -167,16 +161,18 @@
     death_delays = d$y[d$outcome == .CURE_DEATH]
   )
   .cfr_ppc_stats(cfr, loc, sc, h, fam, use_rec, rloc, rsc, rfam, observed,
-    mx = object$cfrnow$delay_max %||% Inf,
-    rmx = object$cfrnow$recovery_max %||% Inf,
-    loss_d = .ppc_loss(object, "death", lp, dim(cfr)),
-    loss_r = .ppc_loss(object, "recovery", lp, dim(cfr))
+    mx = info$delay_max %||% Inf,
+    rmx = info$recovery_max %||% Inf,
+    loss_d = .ppc_loss(info, "death", lp),
+    loss_r = .ppc_loss(info, "recovery", lp)
   )
 }
 
 .cfr_ppc_counts_plot <- function(reps) {
   ggplot2::ggplot(reps$counts, ggplot2::aes(x = .data[["n"]])) +
-    ggplot2::geom_histogram(bins = 30, fill = "steelblue", alpha = 0.6) +
+    ggplot2::geom_histogram(
+      bins = 30, fill = epidist::epidist_palette()[1], alpha = 0.6
+    ) +
     ggplot2::geom_vline(
       data = reps$observed_counts,
       ggplot2::aes(xintercept = .data[["n"]]), linewidth = 1
@@ -188,14 +184,14 @@
       title = "Posterior-predictive check: observed counts",
       subtitle = "histogram = replicates, line = observed"
     ) +
-    ggplot2::theme_minimal()
+    epidist::theme_epidist()
 }
 
 .cfr_ppc_delay_plot <- function(reps) {
   ggplot2::ggplot(mapping = ggplot2::aes(x = .data[["delay"]])) +
     ggplot2::stat_ecdf(
       data = reps$delays, ggplot2::aes(group = .data[[".draw"]]),
-      geom = "step", colour = "steelblue", alpha = 0.2
+      geom = "step", colour = epidist::epidist_palette()[1], alpha = 0.2
     ) +
     ggplot2::stat_ecdf(
       data = reps$observed_delays, geom = "step", linewidth = 1
@@ -205,7 +201,7 @@
       title = "Posterior-predictive check: observed delays",
       subtitle = "blue = replicates, black = observed"
     ) +
-    ggplot2::theme_minimal()
+    epidist::theme_epidist()
 }
 
 #' Posterior-predictive check for a cfrnow fit
@@ -218,7 +214,7 @@
 #'
 #' The check reuses the fit's own posterior draws of the CFR and the delay, so
 #' it works for covariate and time-varying `prob ~ ...` fits as well as
-#' intercept-only ones. It needs the observation cut-off, which [fit_cfr()]
+#' intercept-only ones. It needs the observation cut-off, which the model
 #' records when the data come from [prepare_cfr_data()]; each case's follow-up
 #' horizon is built from its own cut-off, so a per-case `obs_time` (e.g. one
 #' cut-off per reporting site) is replayed correctly. A retrospective fit
@@ -233,25 +229,25 @@
 #' The check is stochastic: it subsamples posterior draws and simulates
 #' outcomes, so call [set.seed()] beforehand for reproducible plots.
 #'
-#' @param object A `cfrnow_fit` from [fit_cfr()].
+#' @param object A cfrnow model fitted with [epidist::epidist()].
 #' @param type Which check to plot: `"counts"` (default) or `"delay"`.
 #' @param ndraws Number of posterior draws to replicate over. Defaults to 100,
 #'   or fewer if the fit has fewer draws.
 #' @return A `ggplot` object.
 #' @examples
 #' \dontrun{
-#' ll <- simulate_linelist(n = 500, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+#' ll <- simulate_linelist(
+#'   n = 500, cfr = 0.4, delay = distspec::LogNormal(2.4, 0.5)
+#' )
 #' d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
-#' fit <- fit_cfr(d, delay = LogNormal(Normal(2.4, 0.2), Normal(0.5, 0.15)))
+#' fit <- epidist::epidist(as_epidist_cure_model(d), chains = 2, cores = 2)
 #' pp_check_cfr(fit, type = "counts")
 #' pp_check_cfr(fit, type = "delay")
 #' }
 #' @family fit
 #' @export
 pp_check_cfr <- function(object, type = c("counts", "delay"), ndraws = 100) {
-  if (!inherits(object, "cfrnow_fit")) {
-    stop("`object` must come from fit_cfr().", call. = FALSE)
-  }
+  .cfr_info(object)
   if (!requireNamespace("ggplot2", quietly = TRUE)) {
     stop("pp_check_cfr() needs the ggplot2 package.", call. = FALSE)
   }

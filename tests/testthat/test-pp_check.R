@@ -1,8 +1,8 @@
 test_that("pp_check_cfr rejects objects that are not cfrnow fits", {
-  expect_error(pp_check_cfr(1), "must come from fit_cfr")
+  expect_error(pp_check_cfr(1), "cfrnow model")
   expect_error(
     pp_check_cfr(structure(list(), class = "brmsfit")),
-    "must come from fit_cfr"
+    "cfrnow model"
   )
 })
 
@@ -150,27 +150,45 @@ test_that("the ppc plot helpers return ggplots", {
   expect_s3_class(.cfr_ppc_delay_plot(reps), "ggplot")
 })
 
-test_that("pp_check_cfr returns ggplots and reproduces the death count", {
-  testthat::skip_if_not_installed("cmdstanr")
-  testthat::skip_if_not_installed("ggplot2")
-  testthat::skip_if(
-    is.null(tryCatch(cmdstanr::cmdstan_version(), error = function(e) NULL)),
-    "cmdstan not installed"
+test_that("the ppc plots use epidist's theme and palette", {
+  skip_if_not_installed("ggplot2")
+  set.seed(3)
+  reps <- .cfr_ppc_stats(
+    matrix(0.4, 20, 50), matrix(2.4, 20, 50), matrix(0.5, 20, 50),
+    rep(30, 50), "lognormal", FALSE, NULL, NULL, NULL,
+    list(deaths = 15L, recoveries = NA_integer_, death_delays = c(5, 8, 12, 15))
   )
+  counts <- .cfr_ppc_counts_plot(reps)
+  delay <- .cfr_ppc_delay_plot(reps)
+  theme <- epidist::theme_epidist()
+  expect_identical(counts$theme$legend.position, theme$legend.position)
+  expect_identical(delay$theme$legend.position, theme$legend.position)
+  expect_identical(
+    counts$layers[[1]]$aes_params$fill, epidist::epidist_palette()[1]
+  )
+  expect_identical(
+    delay$layers[[1]]$aes_params$colour, epidist::epidist_palette()[1]
+  )
+})
+
+test_that("pp_check_cfr returns ggplots and reproduces the death count", {
+  skip_if_no_cmdstan()
+  testthat::skip_if_not_installed("ggplot2")
 
   set.seed(1)
   ll <- simulate_linelist(n = 300, cfr = 0.4, delay = LogNormal(2.4, 0.5))
   d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
-  fit <- fit_cfr(d,
-    delay = LogNormal(meanlog = Normal(2.4, 0.2), sdlog = Normal(0.5, 0.15)),
+  fit <- epidist::epidist(as_epidist_cure_model(d),
+    prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
     backend = "cmdstanr", chains = 1, iter = 400, warmup = 200,
     refresh = 0, seed = 1
   )
 
   # the cut-off is recorded, one per case, so the check can replay the
   # real-time truncation
-  expect_false(anyNA(fit$cfrnow$obs_time))
-  expect_length(fit$cfrnow$obs_time, nrow(fit$data))
+  info <- .cfr_info(fit)
+  expect_false(anyNA(info$cases$obs_time))
+  expect_length(info$cases$obs_time, sum(fit$data$n))
   expect_s3_class(pp_check_cfr(fit, "counts", ndraws = 50), "ggplot")
   expect_s3_class(pp_check_cfr(fit, "delay", ndraws = 50), "ggplot")
 
@@ -182,13 +200,9 @@ test_that("pp_check_cfr returns ggplots and reproduces the death count", {
   expect_lte(obs, stats::quantile(pd, 0.99))
 })
 
-test_that("fit_cfr and pp_check_cfr replay a per-site cut-off", {
-  testthat::skip_if_not_installed("cmdstanr")
+test_that("the fit and pp_check_cfr replay a per-site cut-off", {
+  skip_if_no_cmdstan()
   testthat::skip_if_not_installed("ggplot2")
-  testthat::skip_if(
-    is.null(tryCatch(cmdstanr::cmdstan_version(), error = function(e) NULL)),
-    "cmdstan not installed"
-  )
 
   set.seed(40)
   ll <- rbind(
@@ -205,24 +219,20 @@ test_that("fit_cfr and pp_check_cfr replay a per-site cut-off", {
   ll$site_cutoff[ll$site == "B"] <- max(ll$onset_date) - 5
 
   d <- prepare_cfr_data(ll, obs_time = "site_cutoff")
-  fit <- fit_cfr(d,
-    delay = LogNormal(meanlog = Normal(2.4, 0.2), sdlog = Normal(0.5, 0.15)),
+  fit <- epidist::epidist(as_epidist_cure_model(d),
+    prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
     backend = "cmdstanr", chains = 1, iter = 400, warmup = 200,
     refresh = 0, seed = 1
   )
 
   # each fitted case kept its own site's cut-off, not the later of the two
-  expect_equal(length(unique(fit$cfrnow$obs_time)), 2L)
+  expect_equal(length(unique(.cfr_info(fit)$cases$obs_time)), 2L)
   expect_s3_class(pp_check_cfr(fit, "counts", ndraws = 50), "ggplot")
 })
 
 test_that("pp_check_cfr works when a formula covariate has missing values", {
-  testthat::skip_if_not_installed("cmdstanr")
+  skip_if_no_cmdstan()
   testthat::skip_if_not_installed("ggplot2")
-  testthat::skip_if(
-    is.null(tryCatch(cmdstanr::cmdstan_version(), error = function(e) NULL)),
-    "cmdstan not installed"
-  )
 
   set.seed(30)
   ll <- simulate_linelist(n = 200, cfr = 0.4, delay = LogNormal(2.4, 0.5))
@@ -234,9 +244,9 @@ test_that("pp_check_cfr works when a formula covariate has missing values", {
 
   # brms drops the NA-covariate rows during fitting; pp_check_cfr() must still
   # be able to replay the real-time truncation on the rows it kept
-  fit <- suppressWarnings(fit_cfr(d,
-    delay = LogNormal(meanlog = Normal(2.4, 0.2), sdlog = Normal(0.5, 0.15)),
-    formula = brms::bf(mu ~ 1, cfr ~ age_group),
+  fit <- suppressWarnings(epidist::epidist(as_epidist_cure_model(d),
+    prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
+    formula = brms::bf(mu ~ 1, prob ~ age_group),
     backend = "cmdstanr", chains = 1, iter = 400, warmup = 200,
     refresh = 0, seed = 1
   ))
@@ -271,11 +281,7 @@ test_that("replicates work when the delay runs far past a tight bound", {
 })
 
 test_that("replicates follow each case only as long as the data did", {
-  testthat::skip_if_not_installed("cmdstanr")
-  testthat::skip_if(
-    is.null(tryCatch(cmdstanr::cmdstan_version(), error = function(e) NULL)),
-    "cmdstan not installed"
-  )
+  skip_if_no_cmdstan()
 
   set.seed(42)
   ll <- simulate_linelist(
@@ -292,9 +298,9 @@ test_that("replicates follow each case only as long as the data did", {
   d <- prepare_cfr_data(ll,
     obs_time = max(ll$onset_date) - 5, last_contact_date = "seen"
   )
-  fit <- fit_cfr(d,
-    delay = LogNormal(Normal(2.0, 0.2), Normal(0.5, 0.15)),
-    recovery_delay = LogNormal(Normal(2.6, 0.2), Normal(0.4, 0.15)),
+  fit <- epidist::epidist(as_epidist_cure_model(d),
+    prior = lognormal_prior(2.0, 0.2, -0.69, 0.3) +
+      lognormal_prior(2.6, 0.2, -0.92, 0.375, prefix = "r"),
     backend = "cmdstanr", chains = 1, iter = 500, warmup = 250,
     refresh = 0, seed = 42
   )

@@ -7,33 +7,31 @@ naive_cfr <- function(n_deaths, n_cases) {
   if (n_cases == 0) NA_real_ else n_deaths / n_cases
 }
 
-#' Mean and sd (days) of a delay from its brms native parameters
+#' Mean and sd (days) of a delay from its intercept draws
 #'
-#' `loc_var` is the location intercept and `scale_var` the second parameter's
-#' intercept; the second parameter is log-linked. Handles lognormal (loc is
-#' meanlog), gamma and weibull (loc is log-mean, second parameter is the shape).
+#' Reads the delay's population-level intercepts, maps them to the response
+#' scale and summarises them with [epidist::add_summaries()]. The location is
+#' `mu` (meanlog for a lognormal, the log mean for gamma and Weibull) and the
+#' second parameter (`sigma` or `shape`) is log-linked. `prefix = "r"` reads
+#' the recovery delay's intercepts.
 #' @noRd
-.delay_moments <- function(dr, loc_var, scale_var, family) {
-  loc <- dr[[loc_var]]
-  sc <- exp(dr[[scale_var]])
-  if (family == "lognormal") {
-    dmean <- exp(loc + sc^2 / 2)
-    list(mean = dmean, sd = sqrt(exp(sc^2) - 1) * dmean)
-  } else if (family == "weibull") {
-    # brms weibull: mu is the mean (log link), sc is the shape k
-    dmean <- exp(loc)
-    cv <- sqrt(gamma(1 + 2 / sc) / gamma(1 + 1 / sc)^2 - 1)
-    list(mean = dmean, sd = dmean * cv)
-  } else {
-    dmean <- exp(loc)
-    list(mean = dmean, sd = dmean / sqrt(sc))
+.delay_summaries <- function(dr, family, prefix = "") {
+  shape <- if (family == "lognormal") "sigma" else "shape"
+  loc <- if (nzchar(prefix)) paste0("b_", prefix, "mu_Intercept") else
+    "b_Intercept"
+  pars <- data.frame(mu = dr[[loc]])
+  if (family != "lognormal") {
+    pars$mu <- exp(pars$mu)
   }
+  pars[[shape]] <- exp(dr[[paste0("b_", prefix, shape, "_Intercept")]])
+  out <- epidist::add_summaries(pars, family = family)
+  list(mean = out$mean, sd = out$sd)
 }
 
 #' Correct the ascertained CFR for outcome-dependent ascertainment
 #'
 #' Shifts the logit-scale CFR draws by `-log(r)`; `r` = 1 leaves the CFR
-#' unchanged. See [summary.cfrnow_fit()] Details for the rationale.
+#' unchanged. See [summarise_cfr()] Details for the rationale.
 #' @param logit_cfr Logit-scale CFR draws.
 #' @param ascertainment_ratio Ratio `r` of the ascertainment probability of
 #'   fatal to non-fatal cases.
@@ -66,8 +64,9 @@ naive_cfr <- function(n_deaths, n_cases) {
     logical(1)
   ))
   if (!discrete) {
-    stop("summary() reports per-group CFRs for factor or character `prob` ",
-      "predictors; for a continuous predictor use brms::posterior_epred() ",
+    stop("summarise_cfr() reports per-group CFRs for factor or character ",
+      "`prob` predictors; for a continuous predictor use ",
+      "brms::posterior_epred() ",
       "with a newdata grid.",
       call. = FALSE
     )
@@ -84,19 +83,15 @@ naive_cfr <- function(n_deaths, n_cases) {
 }
 
 .cfr_quantities <- function(object, ascertainment_ratio = 1) {
+  info <- .cfr_info(object)
   dr <- posterior::as_draws_df(object)
   grouped <- .prob_is_grouped(object)
   if (!grouped && !"b_prob_Intercept" %in% posterior::variables(dr)) {
-    stop("summary() needs an intercept-only or `prob ~ group` fit.",
+    stop("summarise_cfr() needs an intercept-only or `prob ~ group` fit.",
       call. = FALSE
     )
   }
-  fam <- object$cfrnow$family
-  scale2 <- if (fam == "lognormal") "sigma" else "shape"
-  d <- .delay_moments(
-    dr, "b_Intercept",
-    paste0("b_", scale2, "_Intercept"), fam
-  )
+  d <- .delay_summaries(dr, info$family)
   res <- if (grouped) {
     as.data.frame(
       .prob_group_draws(object, ascertainment_ratio),
@@ -112,17 +107,12 @@ naive_cfr <- function(n_deaths, n_cases) {
   }
   res$delay_mean <- d$mean
   res$delay_sd <- d$sd
-  if (isTRUE(object$cfrnow$use_recovery)) {
-    rfam <- object$cfrnow$recovery_family
-    rscale2 <- if (rfam == "lognormal") "sigma" else "shape"
-    r <- .delay_moments(
-      dr, "b_rmu_Intercept",
-      paste0("b_r", rscale2, "_Intercept"), rfam
-    )
+  if (isTRUE(info$use_recovery)) {
+    r <- .delay_summaries(dr, info$recovery_family, prefix = "r")
     res$recovery_mean <- r$mean
     res$recovery_sd <- r$sd
   }
-  for (dpar in object$cfrnow$loss_dpars) {
+  for (dpar in info$loss_dpars) {
     nm <- c(loss = "loss", dloss = "loss_death", rloss = "loss_recovery")[dpar]
     res[[nm]] <- stats::plogis(dr[[paste0("b_", dpar, "_Intercept")]])
   }
@@ -138,7 +128,7 @@ naive_cfr <- function(n_deaths, n_cases) {
 #'
 #' Reports the corrected CFR and the onset-to-death delay (mean and sd, in days)
 #' as posterior quantiles with convergence diagnostics (`rhat`, `ess_bulk`). A
-#' fit with a `loss_prior` also reports the estimated probability of being lost
+#' fit with `loss` also reports the estimated probability of being lost
 #' to follow-up, as `loss`, or as `loss_death` and `loss_recovery` when the two
 #' outcomes have their own. The
 #' naive `deaths / cases` ratio is returned as an attribute; in real time it
@@ -165,37 +155,43 @@ naive_cfr <- function(n_deaths, n_cases) {
 #' shift, sweep a range of `r` to show its leverage rather than trusting a
 #' single value.
 #'
-#' @param object A `cfrnow_fit` from [fit_cfr()].
+#' The delay summaries come from [epidist::add_summaries()] at the delay's
+#' population-level intercepts.
+#' For delay draws by stratum, pass [epidist::epidist_strata()] to
+#' [epidist::delay_parameter_draws()], then use [epidist::add_summaries()],
+#' giving the delay family as `family` (for example `family = "lognormal"`).
+#' The recovery delay's parameters are the `r`-prefixed columns of the same
+#' draws.
+#'
+#' @param object A cfrnow model fitted with [epidist::epidist()].
 #' @param probs Quantiles to report.
 #' @param info_tol Low-information threshold: flag when the CFR posterior sd is
 #'   more than this fraction of the prior sd. Defaults to 0.9.
 #' @param ascertainment_ratio Ratio `r` of the ascertainment probability of
 #'   fatal to non-fatal cases (see Details). A single positive number; defaults
 #'   to 1 (no correction).
-#' @param ... Unused.
 #' @return A data frame with one row per quantity: `prob` (or one
 #'   `prob[<group>]` row per group for a `prob ~ group` fit), `delay_mean` and
 #'   `delay_sd`, `recovery_mean` and `recovery_sd` for a two-outcome fit, and
-#'   `loss` (or `loss_death` and `loss_recovery`) for a fit with an estimated
-#'   `loss_prior`. It carries `naive_cfr`, `n_cases`, `n_deaths`,
+#'   `loss` (or `loss_death` and `loss_recovery`) for a fit with
+#'   `loss`. It carries `naive_cfr`, `n_cases`, `n_deaths`,
 #'   `cfr_prior_sd`, `cfr_low_information` and `ascertainment_ratio`
 #'   attributes.
 #' @family fit
 #' @examples
 #' \dontrun{
-#' ll <- simulate_linelist(n = 500, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+#' ll <- simulate_linelist(
+#'   n = 500, cfr = 0.4, delay = distspec::LogNormal(2.4, 0.5)
+#' )
 #' d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
-#' fit <- fit_cfr(d, delay = LogNormal(Normal(2.4, 0.2), Normal(0.5, 0.15)))
-#' summary(fit)
+#' fit <- epidist::epidist(as_epidist_cure_model(d), chains = 2, cores = 2)
+#' summarise_cfr(fit)
 #' # fatal cases twice as likely to be ascertained as non-fatal ones
-#' summary(fit, ascertainment_ratio = 2)
+#' summarise_cfr(fit, ascertainment_ratio = 2)
 #' }
 #' @export
-summary.cfrnow_fit <- function(object, probs = c(0.025, 0.5, 0.975),
-                               info_tol = 0.9, ascertainment_ratio = 1, ...) {
-  if (!inherits(object, "cfrnow_fit")) {
-    stop("`object` must come from fit_cfr().", call. = FALSE)
-  }
+summarise_cfr <- function(object, probs = c(0.025, 0.5, 0.975),
+                          info_tol = 0.9, ascertainment_ratio = 1) {
   if (!is.numeric(ascertainment_ratio) || length(ascertainment_ratio) != 1 ||
         !is.finite(ascertainment_ratio) || ascertainment_ratio <= 0) {
     stop("`ascertainment_ratio` must be a single positive number.",
@@ -218,7 +214,7 @@ summary.cfrnow_fit <- function(object, probs = c(0.025, 0.5, 0.975),
   # Weak identification is a single-CFR diagnostic: undo the shift and measure
   # the CFR spread on the fitted (r = 1) scale against the r = 1 prior sd.
   # It is not defined for a grouped fit, where the CFR varies by group.
-  prior_sd <- object$cfrnow$prob_prior_sd
+  prior_sd <- .prob_prior_sd(object$prior)
   low_info <- NA
   if ("prob" %in% posterior::variables(qs)) {
     prob_obs <- stats::plogis(
@@ -227,38 +223,47 @@ summary.cfrnow_fit <- function(object, probs = c(0.025, 0.5, 0.975),
     )
     low_info <- !is.na(prior_sd) && stats::sd(prob_obs) > info_tol * prior_sd
   }
-  attr(out, "naive_cfr") <- naive_cfr(
-    object$cfrnow$n_deaths,
-    object$cfrnow$n_cases
-  )
-  attr(out, "n_cases") <- object$cfrnow$n_cases
-  attr(out, "n_deaths") <- object$cfrnow$n_deaths
+  n_cases <- sum(object$data$n)
+  n_deaths <- sum(object$data$n[object$data$outcome == .CURE_DEATH])
+  attr(out, "naive_cfr") <- naive_cfr(n_deaths, n_cases)
+  attr(out, "n_cases") <- n_cases
+  attr(out, "n_deaths") <- n_deaths
   attr(out, "cfr_prior_sd") <- prior_sd
   attr(out, "cfr_low_information") <- low_info
   attr(out, "ascertainment_ratio") <- ascertainment_ratio
   out
 }
 
-#' @rdname summary.cfrnow_fit
-#' @param x A `cfrnow_fit`.
-#' @export
-print.cfrnow_fit <- function(x, ...) {
-  s <- summary(x)
-  message("<cfrnow_fit> ", x$cfrnow$family, " delay")
-  message(
-    "  cases: ", x$cfrnow$n_cases,
-    "   deaths by cut-off: ", x$cfrnow$n_deaths,
-    "   naive CFR: ", round(attr(s, "naive_cfr"), 3)
+#' Prior sd of `prob` implied by a logit-scale Normal prior on its intercept
+#'
+#' Integrates the (0, 1)-scale sd from the `prob` intercept prior so
+#' [summarise_cfr()] can flag when the posterior is barely tighter than the
+#' prior. Returns `NA` when the prior is not a `normal(mean, sd)` on the prob
+#' intercept.
+#' @param prior A `brmsprior`.
+#' @return A numeric prior sd on the (0, 1) scale, or `NA`.
+#' @noRd
+.prob_prior_sd <- function(prior) {
+  rows <- which(
+    prior$dpar == "prob" & prior$class == "Intercept" & nzchar(prior$prior)
   )
-  print(s)
-  if (isTRUE(attr(s, "cfr_low_information"))) {
-    message(
-      "  ! CFR only weakly identified (posterior close to prior); ",
-      "few resolved deaths - interpret with caution."
-    )
+  if (length(rows) != 1) {
+    return(NA_real_)
   }
-  if (any(s$rhat > 1.01, na.rm = TRUE)) {
-    message("  ! some Rhat > 1.01 - chains may not have converged.")
+  m <- regmatches(
+    prior$prior[rows],
+    regexec("normal\\(([^,]+),\\s*([^)]+)\\)", prior$prior[rows])
+  )[[1]]
+  if (length(m) != 3) {
+    return(NA_real_)
   }
-  invisible(x)
+  m_mean <- as.numeric(m[2])
+  m_sd <- as.numeric(m[3])
+  moment <- function(k) {
+    stats::integrate(
+      function(x) stats::plogis(x)^k * stats::dnorm(x, m_mean, m_sd),
+      -Inf, Inf
+    )$value
+  }
+  sqrt(moment(2) - moment(1)^2)
 }

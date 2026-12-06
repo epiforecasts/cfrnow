@@ -7,7 +7,7 @@
 pp_check_cfr(object, type = c("counts", "delay"), ndraws = 100)
 }
 \arguments{
-\item{object}{A \code{cfrnow_fit} from \code{\link[=fit_cfr]{fit_cfr()}}.}
+\item{object}{A cfrnow model fitted with \code{\link[epidist:epidist]{epidist::epidist()}}.}
 
 \item{type}{Which check to plot: \code{"counts"} (default) or \code{"delay"}.}
 
@@ -27,7 +27,7 @@ two-outcome fit), and the distribution of the observed onset-to-death delays.
 \details{
 The check reuses the fit's own posterior draws of the CFR and the delay, so
 it works for covariate and time-varying \code{prob ~ ...} fits as well as
-intercept-only ones. It needs the observation cut-off, which \code{\link[=fit_cfr]{fit_cfr()}}
+intercept-only ones. It needs the observation cut-off, which the model
 records when the data come from \code{\link[=prepare_cfr_data]{prepare_cfr_data()}}; each case's follow-up
 horizon is built from its own cut-off, so a per-case \code{obs_time} (e.g. one
 cut-off per reporting site) is replayed correctly. A retrospective fit
@@ -44,18 +44,19 @@ outcomes, so call \code{\link[=set.seed]{set.seed()}} beforehand for reproducibl
 }
 \examples{
 \dontrun{
-ll <- simulate_linelist(n = 500, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+ll <- simulate_linelist(
+  n = 500, cfr = 0.4, delay = distspec::LogNormal(2.4, 0.5)
+)
 d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
-fit <- fit_cfr(d, delay = LogNormal(Normal(2.4, 0.2), Normal(0.5, 0.15)))
+fit <- epidist::epidist(as_epidist_cure_model(d), chains = 2, cores = 2)
 pp_check_cfr(fit, type = "counts")
 pp_check_cfr(fit, type = "delay")
 }
 }
 \seealso{
 Other fit:
-\code{\link[=fit_cfr]{fit_cfr()}},
 \code{\link[=posterior_cumulative_incidence]{posterior_cumulative_incidence()}},
 \code{\link[=posterior_prob_death]{posterior_prob_death()}},
-\code{\link[=summary.cfrnow_fit]{summary.cfrnow_fit()}}
+\code{\link[=summarise_cfr]{summarise_cfr()}}
 }
 \concept{fit}

@@ -1,8 +1,8 @@
 test_that("posterior_prob_death rejects objects that are not cfrnow fits", {
-  expect_error(posterior_prob_death(1), "must come from fit_cfr")
+  expect_error(posterior_prob_death(1), "cfrnow model")
   expect_error(
     posterior_prob_death(structure(list(), class = "brmsfit")),
-    "must come from fit_cfr"
+    "cfrnow model"
   )
 })
 
@@ -122,53 +122,55 @@ test_that(".pi_death allows a censored case to have been lost", {
 })
 
 test_that("posterior_prob_death gives 0/1 draws matching outcome on a fully resolved fit", {
-  testthat::skip_if_not_installed("cmdstanr")
-  testthat::skip_if(
-    is.null(tryCatch(cmdstanr::cmdstan_version(), error = function(e) NULL)),
-    "cmdstan not installed"
-  )
+  skip_if_no_cmdstan()
 
   set.seed(1)
   ll <- simulate_linelist(n = 300, cfr = 0.4, delay = LogNormal(2.4, 0.5))
   d <- prepare_cfr_data(ll, obs_time = NULL) # every case resolved: no censoring
-  fit <- fit_cfr(d,
-    delay = LogNormal(meanlog = Normal(2.4, 0.2), sdlog = Normal(0.5, 0.15)),
+  fit <- epidist::epidist(as_epidist_cure_model(d),
+    prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
     backend = "cmdstanr", chains = 1, iter = 400, warmup = 200,
     refresh = 0, seed = 1
   )
 
   pi <- posterior_prob_death(fit)
-  pi_df <- as.data.frame(pi)
-  pi_mat <- unname(as.matrix(pi_df[, grep("^pi\\[", names(pi_df))]))
-  expected <- as.numeric(fit$data$outcome == .CURE_DEATH)
+  cases <- .cfr_info(fit)$cases
+  # one row per case and draw, with the case's columns first
+  expect_s3_class(pi, "tbl_df")
+  expect_identical(names(pi), c(
+    names(cases), ".row", ".chain", ".iteration", ".draw", "pi"
+  ))
+  expect_equal(nrow(pi), nrow(cases) * brms::ndraws(fit))
   # every draw reproduces the observed outcome exactly (no censored cases)
-  expect_true(all(apply(pi_mat, 1, identical, expected)))
+  expect_identical(pi$pi, as.numeric(pi$outcome == .CURE_DEATH))
   # averaging over cases reproduces the naive CFR for every draw
-  expect_equal(rowMeans(pi_mat), rep(mean(expected), nrow(pi_mat)))
+  by_draw <- tapply(pi$pi, pi$.draw, mean)
+  expect_equal(
+    as.vector(by_draw),
+    rep(mean(cases$outcome == .CURE_DEATH), brms::ndraws(fit))
+  )
 })
 
 test_that("posterior_prob_death gives an unresolved case's pi near prob or 0/1", {
-  testthat::skip_if_not_installed("cmdstanr")
-  testthat::skip_if(
-    is.null(tryCatch(cmdstanr::cmdstan_version(), error = function(e) NULL)),
-    "cmdstan not installed"
-  )
+  skip_if_no_cmdstan()
 
   set.seed(2)
   ll <- simulate_linelist(
     n = 600, cfr = 0.4, onset_days = 40, delay = LogNormal(2.4, 0.5)
   )
   d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 2)
-  fit <- fit_cfr(d,
-    delay = LogNormal(meanlog = Normal(2.4, 0.2), sdlog = Normal(0.5, 0.15)),
+  fit <- epidist::epidist(as_epidist_cure_model(d),
+    prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
     backend = "cmdstanr", chains = 1, iter = 400, warmup = 200,
     refresh = 0, seed = 1
   )
 
   pi <- posterior_prob_death(fit)
-  pi_df <- as.data.frame(pi)
-  pi_mat <- as.matrix(pi_df[, grep("^pi\\[", names(pi_df))])
-  cens <- which(fit$data$outcome == .CURE_CENSORED)
+  cases <- .cfr_info(fit)$cases
+  # rows run over draws within each case
+  pi_mat <- matrix(pi$pi, ncol = nrow(cases))
+  expect_identical(pi$.row, rep(seq_len(nrow(cases)), each = nrow(pi_mat)))
+  cens <- which(cases$outcome == .CURE_CENSORED)
   expect_gt(length(cens), 0)
 
   # a censored case's pi lies strictly inside (0, 1)
@@ -176,7 +178,7 @@ test_that("posterior_prob_death gives an unresolved case's pi near prob or 0/1",
 
   # the least-followed-up censored case (smallest y) sits closest to prob;
   # its pi should not have moved as far towards 0 as the longest-followed one
-  y_cens <- fit$data$y[cens]
+  y_cens <- cases$y[cens]
   newest <- cens[which.min(y_cens)]
   oldest <- cens[which.max(y_cens)]
   prob_draws <- brms::posterior_linpred(

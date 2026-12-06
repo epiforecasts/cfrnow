@@ -1,6 +1,6 @@
 Package: cfrnow
 Title: Real-Time Case Fatality Ratio via a Mixture-Cure Survival Model
-Version: 0.4.1
+Version: 0.4.1.9000
 Authors@R:
     person("Sebastian", "Funk", , "sebastian.funk@lshtm.ac.uk",
            role = c("aut", "cre", "cph"))
@@ -11,38 +11,46 @@ Description: Estimates a real-time case fatality ratio (CFR) from line-list data
     fatal, dies at an interval-censored onset-to-death delay; cases still alive
     at the observation cut-off are right-censored, which corrects the downward
     bias of the naive deaths / cases ratio in real time. The delay is
-    co-estimated with the censored delay distributions of 'primarycensored',
-    which adjust for interval censoring of both onset and death (Park et al.
-    (2024) <doi:10.1101/2024.01.12.24301247>; Charniga et al. (2024)
-    <doi:10.1371/journal.pcbi.1012520>).
+    co-estimated with the censored delay distributions of 'primarycensored'
+    (Abbott et al. 2026) <doi:10.5281/zenodo.13632839>, which adjust for
+    interval censoring of both onset and death, building on Park et al.
+    (2024) <doi:10.1101/2024.01.12.24301247> and Charniga et al. (2024)
+    <doi:10.1371/journal.pcbi.1012520>.
 License: MIT + file LICENSE
 URL: https://epiforecasts.io/cfrnow/, https://github.com/epiforecasts/cfrnow
 BugReports: https://github.com/epiforecasts/cfrnow/issues
 Encoding: UTF-8
+Language: en-GB
 Roxygen: list(markdown = TRUE)
 Depends:
-    distspec (>= 0.1.0),
     R (>= 4.1.0)
 Imports:
     brms (>= 2.23.0),
     checkmate,
-    epidist (>= 1.0.0),
-    lifecycle,
+    distspec (>= 0.1.0),
+    epidist (>= 1.0.0.1000),
     posterior,
-    primarycensored (>= 1.5.2),
+    primarycensored (>= 1.6.0.1000),
     rlang,
-    stats
+    stats,
+    tibble
 Suggests:
+    bookdown,
     cmdstanr,
-    data.table,
+    dplyr,
     ggplot2,
     knitr,
+    purrr,
     rmarkdown,
-    testthat (>= 3.0.0)
+    testthat (>= 3.0.0),
+    tidybayes,
+    tidyr
 VignetteBuilder:
     knitr
+Remotes:
+    epinowcast/epidist,
+    epinowcast/primarycensored
 Additional_repositories:
     https://stan-dev.r-universe.dev
 Config/testthat/edition: 3
-Config/roxygen2/version: 8.0.0
-RoxygenNote: 7.3.3
+Config/roxygen2/version: 8.1.0

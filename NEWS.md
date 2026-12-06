@@ -1,3 +1,21 @@
+# cfrnow (development version)
+
+* Fit with `epidist::epidist(as_epidist_cure_model(d))`, like any epidist model.
+  `fit_cfr()`, its distspec priors and `summary.cfrnow_fit()` are removed.
+  Priors are brms priors, with defaults from `epidist_model_prior()` and `epidist_family_prior()`.
+  `as_epidist_cure_model()` takes `recovery_family`, `loss`, `delay_max` and `recovery_max`.
+  `summarise_cfr()` replaces `summary()`.
+* Cases that share their delay, windows, outcome and covariates are fitted once, weighted by their count.
+  On 1000 simulated cases a gradient is about 7 times faster.
+* Threading with `brms::threading()` now works.
+* The Stan likelihood no longer uses `fmin()`, which hid NaN, and is tested against an R reference.
+* distspec moves to Imports, so it no longer masks `stats::Gamma()`.
+  epidist comes from GitHub.
+* `pp_check_cfr()` and the vignette figures use `epidist::theme_epidist()` and `epidist::epidist_palette()`.
+* `summarise_cfr()` computes the delay mean and sd with `epidist::add_summaries()`.
+* The README now follows the layout of `epidist`'s, with installation, resources and citation sections and a quickstart over the vignettes.
+* The docs follow `epidist`'s structure: getting started, the model and a FAQ as vignettes, and two case studies as articles. Pages that fit models are knitted by the render-vignettes workflow.
+
 # cfrnow 0.4.1
 
 * `cfrnow` now needs `epidist` 1.0.0 and `brms` 2.23.0, both from CRAN, so it installs without the development versions of either.

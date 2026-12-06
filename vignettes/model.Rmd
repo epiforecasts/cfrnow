@@ -1,0 +1,99 @@
+---
+title: "The cfrnow model"
+description: "The mixture-cure survival model behind cfrnow"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{The cfrnow model}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+This vignette describes the model that `cfrnow` fits.
+`vignette("cfrnow")` shows how to fit it.
+
+# Why deaths divided by cases is biased
+
+In real time, some cases that will die have not died yet.
+Deaths divided by cases counts them as survivors, so it is too low.
+Deaths divided by resolved cases (deaths plus recoveries) is usually too high, because deaths tend to happen sooner than recoveries.
+`cfrnow` uses every case and the time it has been followed, so it avoids both biases.
+
+# A mixture-cure model
+
+Each case $i$ dies with probability $p_i$, the CFR.
+A fatal case dies after an onset-to-death delay with distribution function $F_D$ and probability mass $f_D$.
+A non-fatal case is "cured": it never dies.
+
+Case $i$ has been followed for $t_i$ days since onset at the cut-off.
+With deaths only, each case adds one of these terms to the likelihood:
+
+$$
+L_i =
+\begin{cases}
+p_i \, f_D(d_i) & \text{died after } d_i \text{ days,} \\
+1 - p_i \, F_D(t_i) & \text{still alive at the cut-off,} \\
+1 - p_i & \text{known to have survived.}
+\end{cases}
+$$
+
+An alive case is a survivor so far.
+It is either a fatal case that has not died yet, or a non-fatal case.
+The longer it has been followed, the more likely it is non-fatal.
+In a retrospective analysis every survivor is known to have survived.
+
+Both $p_i$ and the delay take [brms](https://paulbuerkner.com/brms/) formulas.
+$p_i$ uses a logit link.
+The delay can be lognormal, gamma or Weibull.
+
+# Two outcomes: deaths and recoveries
+
+When the line list records recoveries, a non-fatal case recovers after a second delay with distribution function $F_R$ and mass $f_R$.
+
+$$
+L_i =
+\begin{cases}
+p_i \, f_D(d_i) & \text{died after } d_i \text{ days,} \\
+(1 - p_i) \, f_R(r_i) & \text{recovered after } r_i \text{ days,} \\
+p_i \, \{1 - F_D(t_i)\} + (1 - p_i) \, \{1 - F_R(t_i)\} & \text{unresolved at the cut-off.}
+\end{cases}
+$$
+
+A recorded recovery tells the model the case was not fatal.
+This sharpens the estimate of $p_i$ when recoveries are recorded reliably.
+
+# Censoring
+
+Dates are recorded to the day, so both onset and outcome are interval censored.
+`cfrnow` accounts for this with [primarycensored](https://primarycensored.epinowcast.org/) (Abbott *et al.*, 2026), as `epidist` does.
+primarycensored builds on Park *et al.* (2024) and Charniga *et al.* (2024).
+A case without an outcome by the cut-off is right censored at $t_i$.
+Each case can have its own cut-off, or a last date it was known to be alive.
+
+# Loss to follow-up
+
+Some outcomes never reach the line list.
+With `loss`, a case is lost with probability $\lambda_D$ if fatal and $\lambda_R$ if not.
+A recorded outcome then has a factor $1 - \lambda$, and an unresolved case is a mixture:
+
+$$
+p_i \, \lambda_D + (1 - p_i) \, \lambda_R + p_i \, (1 - \lambda_D) \{1 - F_D(t_i)\} + (1 - p_i)(1 - \lambda_R) \{1 - F_R(t_i)\}.
+$$
+
+`loss` sets which outcomes can be lost: both with one shared probability, only deaths, only recoveries, or each with its own.
+The data cannot separate two free loss probabilities well, so then their priors matter.
+Loss needs recorded recoveries (see `?as_epidist_cure_model`).
+
+# Relation to the Ghani and Nishiura estimators
+
+With deaths only, a single CFR, and a known delay distribution, the model is the estimator of Ghani *et al.* (2005) and Nishiura *et al.* (2009).
+In practice the delay is uncertain.
+`cfrnow` estimates it alongside the CFR, and carries its uncertainty into the CFR.
+Fixing the delay parameters with `constant()` priors gives the original estimator.
+
+# References
+
+- [Abbott *et al.* (2026)](https://doi.org/10.5281/zenodo.13632839). primarycensored: Primary Event Censored Distributions.
+- [Charniga *et al.* (2024)](https://doi.org/10.1371/journal.pcbi.1012520). Best practices for estimating and reporting epidemiological delay distributions of infectious diseases.
+- [Ghani *et al.* (2005)](https://doi.org/10.1093/aje/kwi230). Methods for estimating the case fatality ratio for a novel, emerging infectious disease.
+- [Nishiura *et al.* (2009)](https://doi.org/10.1371/journal.pone.0006852). Early epidemiological assessment of the virulence of emerging infectious diseases.
+- [Park *et al.* (2024)](https://doi.org/10.1101/2024.01.12.24301247). Estimating epidemiological delay distributions for infectious diseases.
