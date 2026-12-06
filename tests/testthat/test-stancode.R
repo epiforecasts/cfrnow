@@ -264,6 +264,9 @@ test_that("identical cases are aggregated into weighted patterns", {
   agg <- transform(brms::bf(mu ~ 1, prob ~ grp))
   expect_lt(nrow(agg), nrow(cure))
   expect_identical(sum(agg$n), nrow(cure))
+  for (a in c("use_recovery", "delay_max", "loss_parts", "loss_dpars")) {
+    expect_identical(attr(agg, a), attr(cure, a))
+  }
   key <- c("y", "outcome", "pwindow", "swindow", "grp")
   expect_false(anyDuplicated(agg[key]) > 0)
   # each pattern counts the cases that share it
