@@ -55,7 +55,8 @@ knitr::kable(
       "Unbiased if the delay is right",
       "Unbiased, with the delay's uncertainty carried into the CFR"
     ),
-    check.names = FALSE
+    check.names = FALSE,
+    stringsAsFactors = FALSE
   ),
   caption = "Estimators of the CFR during an outbreak."
 )
