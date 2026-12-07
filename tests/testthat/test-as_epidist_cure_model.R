@@ -440,3 +440,17 @@ test_that("max_delay takes one bound or one per delay", {
   expect_error(as_epidist_cure_model(cases, max_delay = c(onset = 30)))
   expect_error(as_epidist_cure_model(cases, max_delay = c(30, 40)))
 })
+
+test_that("epidist_newdata() builds a grid with the response columns filled", {
+  ll <- simulate_linelist(n = 60, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+  ll$site <- rep(c("a", "b", "c"), length.out = nrow(ll))
+  cure <- as_epidist_cure_model(ll)
+  one <- epidist::epidist_newdata(cure)
+  expect_identical(nrow(one), 1L)
+  expect_true(all(c("y", "outcome", "pwindow", "swindow", "n") %in% names(one)))
+  sites <- epidist::epidist_newdata(cure, site, pwindow = 2)
+  expect_identical(sort(sites$site), c("a", "b", "c"))
+  expect_identical(unique(sites$pwindow), 2)
+  expect_identical(unique(sites$outcome), 0)
+  expect_error(epidist::epidist_newdata(cure, site, pwindow = -1))
+})
