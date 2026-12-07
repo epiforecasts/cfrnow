@@ -1,0 +1,113 @@
+---
+title: "How cfrnow builds on epidist"
+description: "The epidist model type behind cfrnow, what works from epidist on a cfrnow fit, and what cfrnow adds"
+output:
+  bookdown::html_vignette2:
+    fig_caption: yes
+    code_folding: show
+pkgdown:
+  as_is: true
+link-citations: true
+bibliography: ../references.bib
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  eval = FALSE
+)
+```
+
+# Introduction
+
+`cfrnow` is built on `epidist` [@epidist] and `primarycensored` [@primarycensored].
+This page sets out how `cfrnow` plugs into `epidist`, what `epidist` gives a `cfrnow` fit, and what `cfrnow` adds.
+For the model itself, see `vignette("model")`.
+For how to write a model type, see the `epidist` article [Extending epidist](https://epidist.epinowcast.org/articles/extending-epidist.html).
+
+# An epidist model type
+
+`cfrnow` is an `epidist` model type, as the latent and marginal models are.
+`as_epidist_cure_model()` turns a line list into a data frame of class `epidist_cure_model`.
+`epidist::epidist()` then fits it as it fits its own models.
+
+```{r fit}
+library(cfrnow)
+library(epidist)
+
+linelist <- simulate_linelist(
+  n = 200, cfr = 0.4, delay = distspec::LogNormal(2.4, 0.5)
+)
+cure <- as_epidist_cure_model(
+  linelist,
+  obs_time = max(linelist$onset_date) - 5
+)
+fit <- epidist(cure, formula = brms::bf(mu ~ 1, prob ~ 1))
+```
+
+The formula, priors and backend arguments are those of `epidist::epidist()`.
+The CFR is the `prob` parameter, so it takes a `brms` formula like the delay parameters do.
+
+# The S3 hooks cfrnow implements
+
+`epidist::epidist()` calls a set of generics, and `cfrnow` gives the `epidist_cure_model` class a method for each (Table \@ref(tab:hooks)).
+
+| Generic | What the `cfrnow` method does |
+|---|---|
+| `assert_epidist()` | Checks the data have `y`, `outcome`, `pwindow` and `swindow` with valid values. |
+| `epidist_family_model()` | Builds the `brms` custom family from the delay family, adding `prob`, the recovery delay and any loss probabilities. |
+| `epidist_formula_model()` | Adds the case counts and the outcome and censoring windows to the response. |
+| `epidist_transform_data_model()` | Collapses cases with the same delay, outcome, windows and covariates into one weighted row. |
+| `epidist_model_prior()` | Sets the default priors of `prob`, the loss probabilities and the recovery delay. |
+| `epidist_stancode()` | Gives the Stan code of the cure likelihood, built on `primarycensored`. |
+| `epidist_delay_family()` | Tells `epidist` the delay family of a fit, so its post-processing knows it. |
+
+Table: (\#tab:hooks) The `epidist` generics `cfrnow` implements.
+
+# What works from epidist
+
+A `cfrnow` fit has class `epidist_fit`, so these `epidist` tools work on it.
+They describe the onset-to-death delay.
+
+- `epidist_strata()` lists the combinations of the predictors in the fit.
+- `delay_parameter_draws()` gives posterior draws of the delay parameters.
+- `add_summaries()` adds the mean, standard deviation and quantiles of the delay to those draws.
+- `delay_summary_draws()` does both steps in one call.
+- `epidist_family_dist()` gives the R distribution functions of the delay family.
+- `epidist_diagnostics()` gives the sampler diagnostics.
+- `theme_epidist()` styles plots as in `epidist`.
+
+The custom family has `log_lik()` and `posterior_predict()` methods, so `loo::loo()` also works on a fit.
+
+```{r epidist-tools}
+epidist_diagnostics(fit)
+delay_summary_draws(fit)
+loo::loo(fit)
+```
+
+# What cfrnow adds
+
+`epidist` estimates a delay that every case completes.
+`cfrnow` adds the parts needed for a CFR.
+
+- The cure likelihood.
+  Each case is fatal with probability `prob`, and only fatal cases have an onset-to-death delay.
+  A case without an outcome by the cut-off is right censored, which corrects the CFR in real time.
+- A recovery delay.
+  Recorded recoveries add an onset-to-recovery delay with its own family and formula.
+- Loss to follow-up.
+  The `loss` argument of `as_epidist_cure_model()` adds the probability that an outcome never reaches the line list.
+- Post-processing of the CFR, with `summarise_cfr()`, `posterior_prob_death()`, `posterior_cumulative_incidence()` and `pp_check_cfr()`.
+
+# primarycensored
+
+The cure likelihood uses the censored delay distributions of `primarycensored` for both delays.
+`epidist::epidist()` compiles the model with the `primarycensored` C++ code on both the `rstan` and `cmdstanr` backends.
+`cfrnow` needs no code of its own for this.
+
+```{r backend}
+fit <- epidist(cure, backend = "cmdstanr")
+```
+
+# References {-}

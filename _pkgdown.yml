@@ -24,6 +24,8 @@ navbar:
         href: articles/real-time-cfr.html
       - text: The cfrnow model
         href: articles/model.html
+      - text: How cfrnow builds on epidist
+        href: articles/building-on-epidist.html
 
 articles:
 - title: Articles
@@ -33,6 +35,7 @@ articles:
   - model
   - articles/stratified-cfr
   - articles/real-time-cfr
+  - articles/building-on-epidist
   - faq
 
 reference:
