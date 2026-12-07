@@ -38,12 +38,12 @@ Suggests:
     dplyr,
     ggplot2,
     knitr,
+    posterior,
     purrr,
     rmarkdown,
     rstan,
     testthat (>= 3.0.0),
-    tidybayes,
-    tidyr
+    tidybayes
 VignetteBuilder:
     knitr
 Remotes:

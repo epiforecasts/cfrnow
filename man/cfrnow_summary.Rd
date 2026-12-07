@@ -73,7 +73,6 @@ single value.
 
 The delay summaries come from \code{\link[epidist:delay_summary_draws]{epidist::delay_summary_draws()}} in each
 stratum, and those of the recovery delay from \code{\link[epidist:add_summaries]{epidist::add_summaries()}}.
-Use \code{\link[epidist:delay_summary_draws]{epidist::delay_summary_draws()}} directly for the draws themselves.
 }
 \examples{
 \dontrun{
@@ -81,15 +80,16 @@ ll <- simulate_linelist(
   n = 500, cfr = 0.4, mean = 12.49, sd = 6.64
 )
 cure <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
-fit <- epidist::epidist(cure, chains = 2, cores = 2)
-summarise_cfr(fit)
+fit <- epidist::epidist(cure, chains = 1)
+cfrnow_summary(fit)
 # fatal cases twice as likely to be ascertained as non-fatal ones
 cfrnow_summary(fit, ascertainment_ratio = 2)
 }
 }
 \seealso{
 Other postprocess:
-\code{\link[=posterior_cumulative_incidence]{posterior_cumulative_incidence()}},
-\code{\link[=posterior_prob_death]{posterior_prob_death()}}
+\code{\link[=cfrnow_cfr_draws]{cfrnow_cfr_draws()}},
+\code{\link[=cfrnow_incidence_draws]{cfrnow_incidence_draws()}},
+\code{\link[=cfrnow_prob_death_draws]{cfrnow_prob_death_draws()}}
 }
 \concept{postprocess}

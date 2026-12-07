@@ -57,7 +57,7 @@ ll <- simulate_linelist(
   n = 500, cfr = 0.4, mean = 12.49, sd = 6.64
 )
 cure <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
-fit <- epidist::epidist(cure, chains = 2, cores = 2)
+fit <- epidist::epidist(cure, chains = 1)
 pp_check_cfr(fit, type = "counts")
 pp_check_cfr(fit, type = "delay")
 }

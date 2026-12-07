@@ -29,8 +29,9 @@
 #' @param onset_start First possible onset date.
 #' @param onset_days Width of the onset window, in days. Onsets are uniform
 #'   over it.
-#' @return A data frame with `onset_date`, `death_date` and, if `recovery` is
-#'   given, `recovery_date`.
+#' @return A data frame with `onset_date`, `death_date` (`NA` for non-fatal
+#'   cases) and, with a recovery delay, `recovery_date` (`NA` for fatal
+#'   cases).
 #' @family simulate
 #' @examples
 #' simulate_linelist(n = 5, cfr = 0.6, mean = 12.75, sd = 7)

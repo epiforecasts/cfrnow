@@ -72,7 +72,7 @@
 #' )
 #' cure <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
 #' fit <- epidist::epidist(cure, chains = 2, cores = 2)
-#' pi <- posterior_prob_death(fit)
+#' pi <- cfrnow_prob_death_draws(fit)
 #'
 #' # real-time CFR by onset week: draw each case's outcome from its pi, then
 #' # take the fatal fraction of the cases in each week
