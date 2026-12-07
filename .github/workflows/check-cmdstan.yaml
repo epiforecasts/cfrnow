@@ -136,7 +136,7 @@ jobs:
                   `/${context.runId}`,
                   '',
                   'This was opened by a bot. Please ping ' +
-                  '@seabbs for any questions.'
+                  '@sbfnk for any questions.'
                 ].join('\n'),
                 labels: ['stan-check-failure']
               });

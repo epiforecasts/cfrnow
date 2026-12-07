@@ -75,7 +75,7 @@ jobs:
             Automated update of `CITATION.cff` from `DESCRIPTION` and
             `inst/CITATION`.
           branch: update-citation-cff
-          reviewers: seabbs
+          reviewers: sbfnk
           add-paths: |
             CITATION.cff
           token: ${{ secrets.GITHUB_TOKEN }}

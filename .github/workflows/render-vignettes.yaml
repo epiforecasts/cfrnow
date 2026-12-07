@@ -101,7 +101,7 @@ jobs:
             Automated rebuild of the precompiled vignettes and articles from
             their `.Rmd.orig` sources.
           branch: rebuild-precompiled-vignettes
-          reviewers: seabbs
+          reviewers: sbfnk
           labels: documentation
           add-paths: |
             vignettes/*.Rmd
