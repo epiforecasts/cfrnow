@@ -73,8 +73,10 @@ test_that(".delay_survivor truncates a bounded delay at its max", {
     expect_equal(s[, j], rep(expected, nd))
   }
   # below the untruncated survivor, and 0 once follow-up reaches the bound
-  expect_true(all(s[, 1:2] < .delay_survivor("lognormal", y[1:2], c(1, 1),
-    loc[, 1:2], sc[, 1:2])))
+  expect_true(all(s[, 1:2] < .delay_survivor(
+    "lognormal", y[1:2], c(1, 1),
+    loc[, 1:2], sc[, 1:2]
+  )))
   expect_equal(s[, 3], rep(0, nd))
 })
 
@@ -145,7 +147,8 @@ test_that(".pcd_cdf uses an exponential growth primary", {
   )
   expected <- vapply(1:2, function(i) {
     primarycensored::pprimarycensored(
-      c(5, 8)[i], stats::plnorm, pwindow = 1,
+      c(5, 8)[i], stats::plnorm,
+      pwindow = 1,
       dprimary = primarycensored::dexpgrowth,
       dprimary_args = list(r = r[i]),
       meanlog = c(2.2, 2.4)[i], sdlog = c(0.5, 0.4)[i]

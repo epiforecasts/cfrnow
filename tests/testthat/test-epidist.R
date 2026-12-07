@@ -214,7 +214,8 @@ test_that("cfrnow_summary() reports each stratum, strata columns first", {
   delay_mean <- s[s$quantity == "delay_mean", ]
   expect_identical(delay_mean$site, c("A", "B"))
   expect_equal(
-    delay_mean$q50, exp(c(2.4, 2.0) + 0.5^2 / 2), tolerance = 0.1
+    delay_mean$q50, exp(c(2.4, 2.0) + 0.5^2 / 2),
+    tolerance = 0.1
   )
   # the weak-identification flag is not defined across strata
   expect_true(is.na(attr(s, "cfr_low_information")))
@@ -387,7 +388,8 @@ test_that("a fit with a growing primary event runs through post-processing", {
   set.seed(24)
   ll <- simulate_linelist(n = 300, cfr = 0.4, mean = 12.49, sd = 6.66)
   cure <- as_epidist_cure_model(
-    ll, obs_time = max(ll$onset_date) - 5, primary = "expgrowth"
+    ll,
+    obs_time = max(ll$onset_date) - 5, primary = "expgrowth"
   )
   fit <- fit_quick(cure,
     prior = otd + intercept_prior("normal(0, 0.25)", "pgrowth")

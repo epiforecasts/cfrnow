@@ -88,14 +88,16 @@ simulate_linelist <- function(n = 200, cfr = 0.5, mean, sd,
 # A delay mean or sd: one unnamed value for the death delay, or values named
 # by delay.
 .delay_moment <- function(x, arg) {
-  checkmate::assert_numeric(x, lower = .Machine$double.eps, any.missing = FALSE,
+  checkmate::assert_numeric(x,
+    lower = .Machine$double.eps, any.missing = FALSE,
     min.len = 1, max.len = 2, .var.name = arg
   )
   if (is.null(names(x))) {
     checkmate::assert_number(x, .var.name = arg)
     names(x) <- "death"
   }
-  checkmate::assert_names(names(x), subset.of = c("death", "recovery"),
+  checkmate::assert_names(names(x),
+    subset.of = c("death", "recovery"),
     must.include = "death", .var.name = arg
   )
   return(x)

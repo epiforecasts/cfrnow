@@ -94,7 +94,11 @@
     return(NULL)
   }
   primary$args <- lapply(primary$args, function(x) {
-    if (as_vector) return(as.vector(x)) else return(rep(x, times))
+    if (as_vector) {
+      return(as.vector(x))
+    } else {
+      return(rep(x, times))
+    }
   })
   return(primary)
 }

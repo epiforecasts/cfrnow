@@ -198,7 +198,8 @@ is_epidist_cure_model <- function(data) {
 # The death and recovery delays' bounds from `max_delay`: one value for both,
 # or a vector named by delay, with Inf for a delay left out.
 .max_delays <- function(max_delay) {
-  checkmate::assert_numeric(max_delay, min.len = 1, max.len = 2,
+  checkmate::assert_numeric(max_delay,
+    min.len = 1, max.len = 2,
     any.missing = FALSE
   )
   delays <- c("death", "recovery")
@@ -362,7 +363,11 @@ assert_epidist.epidist_cure_model <- function(data, ...) {
   other <- setdiff(family$dpars, "mu")
   ol <- vapply(other, function(dp) {
     l <- family[[paste0("link_", dp)]]
-    if (is.null(l) || !nzchar(l)) return("log") else return(l)
+    if (is.null(l) || !nzchar(l)) {
+      return("log")
+    } else {
+      return(l)
+    }
   }, character(1))
   return(c(family$link, ol))
 }
@@ -536,11 +541,13 @@ epidist_transform_data_model.epidist_cure_model <- function(data, family,
 epidist_model_prior.epidist_cure_model <- function(data, formula, ...) {
   prob_class <- if (.prob_has_intercept(formula)) "Intercept" else "b"
   prior <- brms::prior_string(
-    "normal(0, 1.7)", class = prob_class, dpar = "prob"
+    "normal(0, 1.7)",
+    class = prob_class, dpar = "prob"
   )
   for (dp in attr(data, "loss_dpars")) {
     prior <- prior + brms::prior_string(
-      "normal(0, 1.7)", class = "Intercept", dpar = dp
+      "normal(0, 1.7)",
+      class = "Intercept", dpar = dp
     )
   }
   recovery <- .recovery_prior(data, formula)
@@ -727,9 +734,10 @@ epidist_stancode.epidist_cure_model <- function(data, family, formula, ...) {
     ))
 }
 
-# The primarycensored Stan functions, as plain Stan code. By default
-# primarycensored declares some functions for a C++ header (`cpp = TRUE`);
-# cfrnow passes no header, so it asks for the Stan versions.
+# The primarycensored Stan functions with their Stan bodies (`cpp = FALSE`),
+# as epidist loads them, so the code compiles on its own. epidist::epidist()
+# adds primarycensored's C++ header on both backends, and the header's
+# overloads take precedence over the Stan bodies, so the C++ versions run.
 .pcd_stan_functions <- function() {
   return(primarycensored::pcd_load_stan_functions(cpp = FALSE))
 }

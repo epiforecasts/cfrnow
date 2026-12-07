@@ -66,7 +66,7 @@ fit <- epidist::epidist(
 # training design matrix sidesteps recomputing the spline basis from a new
 # range.
 weeks <- sort(unique(cure$week))
-cfr_all <- brms::posterior_epred(fit, dpar = "prob")   # ndraws x n_cases
+cfr_all <- brms::posterior_epred(fit, dpar = "prob") # ndraws x n_cases
 cfr_draws <- cfr_all[, match(weeks, cure$week), drop = FALSE]
 
 cfr_week <- data.frame(

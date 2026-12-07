@@ -241,7 +241,8 @@ test_that("last_contact_date censors a case where its follow-up stops", {
   expect_identical(n_outcome(r, 3), 1L)
 
   expect_error(
-    as_epidist_cure_model(ll, obs_time = as.Date("2026-01-31"),
+    as_epidist_cure_model(ll,
+      obs_time = as.Date("2026-01-31"),
       last_contact_date = "nope"
     ),
     "not a column"
@@ -420,8 +421,10 @@ test_that("new_epidist_cure_model() and is_epidist_cure_model()", {
   expect_true(is_epidist_cure_model(cure))
   expect_false(is_epidist_cure_model(ll))
 
-  rows <- data.frame(y = c(5L, 10L), outcome = c(1, 0), pwindow = 1,
-    swindow = 1L, n = 1L)
+  rows <- data.frame(
+    y = c(5L, 10L), outcome = c(1, 0), pwindow = 1,
+    swindow = 1L, n = 1L
+  )
   built <- new_epidist_cure_model(rows)
   expect_true(is_epidist_cure_model(built))
   expect_identical(attr(built, "delay_max"), Inf)

@@ -152,10 +152,14 @@ weekly_estimates <- function(fit, cure) {
 }
 set.seed(1)
 estimates <- rbind(
-  data.table(cutoff = "early", model_name = "constant",
-    weekly_estimates(fit_constant, early)),
-  data.table(cutoff = "early", model_name = "random walk",
-    weekly_estimates(fit_random_walk, early))
+  data.table(
+    cutoff = "early", model_name = "constant",
+    weekly_estimates(fit_constant, early)
+  ),
+  data.table(
+    cutoff = "early", model_name = "random walk",
+    weekly_estimates(fit_random_walk, early)
+  )
 )
 ```
 
@@ -219,8 +223,10 @@ late <- prepare(42)
 fit_random_walk_late <- fit(late, random_walk)
 estimates <- rbind(
   estimates,
-  data.table(cutoff = "late", model_name = "random walk",
-    weekly_estimates(fit_random_walk_late, late))
+  data.table(
+    cutoff = "late", model_name = "random walk",
+    weekly_estimates(fit_random_walk_late, late)
+  )
 )
 ```
 

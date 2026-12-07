@@ -51,7 +51,8 @@ by_draw <- function(fun, ...) {
 ref_pmf <- function(y, pdist, pwindow, D = Inf, ...) {
   by_draw(function(...) {
     primarycensored::dprimarycensored(
-      y, pdist, pwindow = pwindow, swindow = 1, D = D, ...
+      y, pdist,
+      pwindow = pwindow, swindow = 1, D = D, ...
     )
   }, ...)
 }
@@ -104,10 +105,12 @@ test_that("a gamma delay with a max uses its native parameters", {
   )
   ll <- loglik_rows(prep)
   pmf <- ref_pmf(
-    4, stats::pgamma, 1, D = 30, shape = shape, rate = shape / mu
+    4, stats::pgamma, 1,
+    D = 30, shape = shape, rate = shape / mu
   )
   cdf <- ref_cdf(
-    9, stats::pgamma, 1, D = 30, shape = shape, rate = shape / mu
+    9, stats::pgamma, 1,
+    D = 30, shape = shape, rate = shape / mu
   )
   expect_equal(ll[, 1], log(prob) + log(pmf), tolerance = 1e-10)
   expect_equal(ll[, 2], log1p(-prob * cdf), tolerance = 1e-10)
@@ -244,7 +247,8 @@ test_that("log_lik of a fit with a growing primary sums to its likelihood", {
   set.seed(23)
   ll <- simulate_linelist(n = 300, cfr = 0.4, mean = 12.49, sd = 6.66)
   d <- as_epidist_cure_model(
-    ll, obs_time = max(ll$onset_date) - 5, primary = "expgrowth"
+    ll,
+    obs_time = max(ll$onset_date) - 5, primary = "expgrowth"
   )
   fit <- fit_quick(d,
     prior = otd + intercept_prior("normal(0, 0.25)", "pgrowth"),

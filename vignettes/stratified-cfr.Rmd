@@ -88,10 +88,10 @@ fit_site <- function(formula) {
 }
 
 # complete pooling: a single CFR
-fit_pool    <- fit_site(brms::bf(mu ~ 1, prob ~ 1))
+fit_pool <- fit_site(brms::bf(mu ~ 1, prob ~ 1))
 
 # no pooling: an independent CFR per site (one estimated logit-CFR per site)
-fit_sep     <- fit_site(brms::bf(mu ~ 1, prob ~ 0 + site))
+fit_sep <- fit_site(brms::bf(mu ~ 1, prob ~ 0 + site))
 
 # partial pooling: per-site CFR shrunk to a common mean
 fit_partial <- fit_site(brms::bf(mu ~ 1, prob ~ (1 | site)))

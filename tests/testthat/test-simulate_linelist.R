@@ -39,7 +39,8 @@ test_that("the recovery delay can have its own family", {
 
 test_that("simulate_linelist() checks its delays", {
   expect_error(simulate_linelist(n = 5, sd = 4))
-  expect_error(simulate_linelist(n = 5, mean = 8, sd = 4,
+  expect_error(simulate_linelist(
+    n = 5, mean = 8, sd = 4,
     family = brms::exponential()
   ))
   expect_error(simulate_linelist(
@@ -61,7 +62,8 @@ test_that("delays are drawn with primarycensored::rpcens and max_delay", {
   set.seed(4)
   log_sd <- sqrt(log(1 + (6 / 12)^2))
   expected <- primarycensored::rpcens(
-    50, stats::rlnorm, pwindow = 1, swindow = 1, D = Inf,
+    50, stats::rlnorm,
+    pwindow = 1, swindow = 1, D = Inf,
     meanlog = log(12) - log_sd^2 / 2, sdlog = log_sd
   )
   expect_identical(got, expected)

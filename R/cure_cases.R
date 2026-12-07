@@ -180,8 +180,9 @@
   if (is.null(obs_time)) {
     return(as.Date(rep(NA, n)))
   }
-  if (is.character(obs_time) && length(obs_time) == 1 &&
-        obs_time %in% names(linelist)) {
+  is_column <- is.character(obs_time) && length(obs_time) == 1 &&
+    obs_time %in% names(linelist)
+  if (is_column) {
     obs_time <- linelist[[obs_time]]
   }
   obs_time <- tryCatch(as.Date(obs_time), error = function(e) {

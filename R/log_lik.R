@@ -37,7 +37,11 @@ NULL
   swindow <- prep$data$vreal3[i]
   prob <- dp("prob")
   loss <- lapply(meta$loss_parts %||% .loss_parts("none"), function(part) {
-    if (.loss_is_off(part)) return(NULL) else return(dp(part))
+    if (.loss_is_off(part)) {
+      return(NULL)
+    } else {
+      return(dp(part))
+    }
   })
   primary <- .primary_draws(meta$primary, dp)
   delay <- function(prefix, family, delay_max) {

@@ -145,14 +145,16 @@ test_that("user priors replace the defaults, including fixed delays", {
 })
 
 test_that("survival terms are computed on the log scale", {
-  cure <- as_epidist_cure_model(simulate_linelist(
-    n = 200,
-    cfr = 0.4,
-    mean = c(death = 6, recovery = 12),
-    sd = c(death = 5, recovery = 4),
-    family = stats::Gamma(link = "log")
-  ),
-    obs_time = as.Date("2026-02-01"))
+  cure <- as_epidist_cure_model(
+    simulate_linelist(
+      n = 200,
+      cfr = 0.4,
+      mean = c(death = 6, recovery = 12),
+      sd = c(death = 5, recovery = 4),
+      family = stats::Gamma(link = "log")
+    ),
+    obs_time = as.Date("2026-02-01")
+  )
   code <- stancode_for(cure, stats::Gamma(link = "log"))
   # a long follow-up rounds the cdf to 1, where log1m() rejects the draw
   expect_true(grepl("log1m_exp", code, fixed = TRUE))

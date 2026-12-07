@@ -112,8 +112,7 @@ make_logo <- function(palette) {
   rows <- character()
   for (i in seq_along(run)) {
     x_stop <- x_start + run[i] * (x_end - x_start)
-    mark <- switch(
-      fate[i],
+    mark <- switch(fate[i],
       died = died_mark(x_stop, ys[i]),
       recovered = recovered_mark(x_stop, ys[i]),
       open = open_mark(x_stop, ys[i])

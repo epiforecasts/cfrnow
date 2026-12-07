@@ -4,7 +4,11 @@
 #' @return The naive ratio, or `NA` when there are no cases.
 #' @noRd
 naive_cfr <- function(n_deaths, n_cases) {
-  if (n_cases == 0) return(NA_real_) else return(n_deaths / n_cases)
+  if (n_cases == 0) {
+    return(NA_real_)
+  } else {
+    return(n_deaths / n_cases)
+  }
 }
 
 #' Correct the ascertained CFR for outcome-dependent ascertainment
@@ -51,7 +55,8 @@ naive_cfr <- function(n_deaths, n_cases) {
       return(as.vector(linpred(paste0("r", dp))))
     })
     recovery <- epidist::add_summaries(
-      as.data.frame(pars), family = rfam
+      as.data.frame(pars),
+      family = rfam
     )
     out$recovery_mean <- as_matrix(recovery$mean)
     out$recovery_sd <- as_matrix(recovery$sd)
@@ -201,7 +206,8 @@ cfrnow_summary <- function(object, newdata = NULL,
     quantiles <- t(apply(m, 2, stats::quantile, probs = probs, names = FALSE))
     colnames(quantiles) <- qcols
     return(cbind(
-      strata, quantity = q, mean = colMeans(m),
+      strata,
+      quantity = q, mean = colMeans(m),
       as.data.frame(quantiles)
     ))
   }))

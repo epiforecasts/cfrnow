@@ -9,7 +9,11 @@
 # `outcome` has length ncases.
 .pi_death <- function(prob, s_d, s_r, outcome, loss_d = NULL, loss_r = NULL) {
   unresolved <- function(s, loss) {
-    if (is.null(loss)) return(s) else return(loss + (1 - loss) * s)
+    if (is.null(loss)) {
+      return(s)
+    } else {
+      return(loss + (1 - loss) * s)
+    }
   }
   u_d <- unresolved(s_d, loss_d)
   u_r <- unresolved(s_r, loss_r)
