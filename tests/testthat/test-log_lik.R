@@ -212,7 +212,9 @@ test_that("posterior_predict stops and points to pp_check_cfr()", {
 expect_loglik_matches_stan <- function(fit) {
   ll <- brms::log_lik(fit)
   expect_false(anyNA(ll))
-  expect_identical(dim(ll), c(brms::ndraws(fit), nrow(fit$data)))
+  expect_identical(
+    dim(ll), as.integer(c(brms::ndraws(fit), nrow(fit$data)))
+  )
   draws <- posterior::as_draws_df(fit, variable = c("lp__", "lprior"))
   expect_lt(max(abs(rowSums(ll) - (draws$lp__ - draws$lprior))), 1e-6)
   return(expect_error(

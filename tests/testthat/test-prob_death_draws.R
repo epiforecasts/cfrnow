@@ -71,7 +71,7 @@ test_that("cfrnow_prob_death_draws gives each outcome on a resolved fit", {
   expect_named(pi, c(
     names(cases), ".row", ".chain", ".iteration", ".draw", "pi"
   ))
-  expect_identical(nrow(pi), nrow(cases) * brms::ndraws(fit))
+  expect_identical(nrow(pi), as.integer(nrow(cases) * brms::ndraws(fit)))
   # every draw reproduces the observed outcome exactly (no censored cases)
   expect_identical(pi$pi, as.numeric(pi$outcome == .CURE_DEATH))
   # averaging over cases reproduces the naive CFR for every draw
