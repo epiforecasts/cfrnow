@@ -220,30 +220,30 @@ is_epidist_cure_model <- function(data) {
 .as_delay_family <- function(family) {
   family <- epidist::epidist_family(family = family)
   .assert_delay_family(family, "recovery delay")
-  family
+  return(family)
 }
 
 # A delay's upper bound as a positive whole number of days, or Inf.
 .delay_max <- function(mx) {
   checkmate::assert_number(mx, lower = .Machine$double.eps)
-  ceiling(mx)
+  return(ceiling(mx))
 }
 
 # The Stan expression for each half's loss probability: a dpar name, or "0"
 # when that outcome is never lost.
 .loss_parts <- function(loss) {
   switch(loss,
-    none = list(death = "0", recovery = "0"),
-    shared = list(death = "loss", recovery = "loss"),
-    death = list(death = "dloss", recovery = "0"),
-    recovery = list(death = "0", recovery = "rloss"),
-    both = list(death = "dloss", recovery = "rloss")
+    none = return(list(death = "0", recovery = "0")),
+    shared = return(list(death = "loss", recovery = "loss")),
+    death = return(list(death = "dloss", recovery = "0")),
+    recovery = return(list(death = "0", recovery = "rloss")),
+    both = return(list(death = "dloss", recovery = "rloss"))
   )
 }
 
 # Is this half of the loss specification switched off?
 .loss_is_off <- function(part) {
-  identical(part, "0")
+  return(identical(part, "0"))
 }
 
 #' Check that a loss-to-follow-up probability can be estimated
@@ -278,7 +278,7 @@ is_epidist_cure_model <- function(data) {
       "priors. Treat the fit as a sensitivity analysis, or fix one of them."
     ))
   }
-  invisible(TRUE)
+  return(invisible(TRUE))
 }
 
 #' Check the data against the delays' upper bounds
@@ -299,7 +299,7 @@ is_epidist_cure_model <- function(data) {
   # primarycensored rejects a delay whose secondary window closes past the
   # bound, so the usable range is y + swindow <= max
   too_long <- function(code, mx) {
-    sum(data$outcome == code & data$y + data$swindow > mx)
+    return(sum(data$outcome == code & data$y + data$swindow > mx))
   }
   n_death <- too_long(.CURE_DEATH, delay_max)
   if (n_death > 0) {
@@ -336,7 +336,7 @@ is_epidist_cure_model <- function(data) {
       "them, or record them as resolved non-deaths."
     ))
   }
-  invisible(TRUE)
+  return(invisible(TRUE))
 }
 
 #' @method assert_epidist epidist_cure_model
@@ -353,7 +353,7 @@ assert_epidist.epidist_cure_model <- function(data, ...) {
   if ("n" %in% names(data)) {
     checkmate::assert_integerish(data$n, lower = 1, any.missing = FALSE)
   }
-  invisible(NULL)
+  return(invisible(NULL))
 }
 
 # Per-dpar links for a delay family: mu from the family, other (positive) params
@@ -362,9 +362,9 @@ assert_epidist.epidist_cure_model <- function(data, ...) {
   other <- setdiff(family$dpars, "mu")
   ol <- vapply(other, function(dp) {
     l <- family[[paste0("link_", dp)]]
-    if (is.null(l) || !nzchar(l)) "log" else l
+    if (is.null(l) || !nzchar(l)) return("log") else return(l)
   }, character(1))
-  c(family$link, ol)
+  return(c(family$link, ol))
 }
 
 .assert_delay_family <- function(family, what = "delay") {
@@ -374,9 +374,9 @@ assert_epidist.epidist_cure_model <- function(data, ...) {
     )
   }
   if (family$family == "gamma" && !identical(family$link, "log")) {
-    cli::cli_abort(
+    return(cli::cli_abort(
       "A gamma {what} needs a log link: use Gamma(link = \"log\")."
-    )
+    ))
   }
 }
 
@@ -413,7 +413,7 @@ epidist_family_model.epidist_cure_model <- function(data, family, ...) {
   )
   fam$cfrnow <- .cfr_meta(data, family)
   class(fam) <- c("cfrnow_family", class(fam))
-  fam
+  return(fam)
 }
 
 #' The delay family behind a cfrnow fit
@@ -430,7 +430,7 @@ epidist_family_model.epidist_cure_model <- function(data, family, ...) {
 #' @exportS3Method epidist::epidist_delay_family
 epidist_delay_family.cfrnow_family <- function(family, ...) {
   name <- family$cfrnow$family
-  list(name = name, dpars = brms::brmsfamily(name)$dpars)
+  return(list(name = name, dpars = brms::brmsfamily(name)$dpars))
 }
 
 # What post-processing needs to know about the data a fit came from, kept with
@@ -440,7 +440,7 @@ epidist_delay_family.cfrnow_family <- function(family, ...) {
   use_recovery <- isTRUE(attr(data, "use_recovery"))
   rfam <- attr(data, "recovery_family") %||% family
   cases <- as.data.frame(data)
-  list(
+  return(list(
     family = family$family,
     use_recovery = use_recovery,
     recovery_family = if (use_recovery) rfam$family else NA_character_,
@@ -450,7 +450,7 @@ epidist_delay_family.cfrnow_family <- function(family, ...) {
     loss_dpars = attr(data, "loss_dpars") %||% character(),
     primary = .cfr_primary(data),
     cases = cases
-  )
+  ))
 }
 
 # The cfrnow metadata of a fit. `cases` holds the cases brms kept (it drops
@@ -470,13 +470,15 @@ epidist_delay_family.cfrnow_family <- function(family, ...) {
   info$cases <- info$cases[!is.na(pattern), , drop = FALSE]
   info$row <- pattern[!is.na(pattern)]
   info$use_loss <- length(info$loss_dpars) > 0
-  info
+  return(info)
 }
 
 #' @method epidist_formula_model epidist_cure_model
 #' @export
 epidist_formula_model.epidist_cure_model <- function(data, formula, ...) {
-  stats::update(formula, y | weights(n) + vreal(outcome, pwindow, swindow) ~ .)
+  return(stats::update(
+    formula, y | weights(n) + vreal(outcome, pwindow, swindow) ~ .
+  ))
 }
 
 #' @method epidist_transform_data_model epidist_cure_model
@@ -500,7 +502,7 @@ epidist_transform_data_model.epidist_cure_model <- function(data, family,
     attr(agg, a) <- attrs[[a]]
   }
   class(agg) <- class(data)
-  agg
+  return(agg)
 }
 
 # The columns every cure model row carries.
@@ -508,7 +510,10 @@ epidist_transform_data_model.epidist_cure_model <- function(data, family,
 
 # One string per row identifying its values in `cols`, NA included.
 .cure_key <- function(data, cols) {
-  do.call(paste, c(lapply(as.data.frame(data)[cols], as.character), sep = "\r"))
+  return(do.call(paste, c(
+    lapply(as.data.frame(data)[cols], as.character),
+    sep = "\r"
+  )))
 }
 
 #' Default priors of the cure model
@@ -542,7 +547,7 @@ epidist_model_prior.epidist_cure_model <- function(data, formula, ...) {
   if (!is.null(recovery)) {
     prior <- prior + recovery
   }
-  prior
+  return(prior)
 }
 
 # The recovery delay's family priors, moved onto its r-prefixed dpars.
@@ -557,7 +562,7 @@ epidist_model_prior.epidist_cure_model <- function(data, formula, ...) {
     return(NULL)
   }
   prior$dpar <- paste0("r", ifelse(nzchar(prior$dpar), prior$dpar, "mu"))
-  prior
+  return(prior)
 }
 
 # Does the prob sub-formula carry a population intercept? With no prob
@@ -571,7 +576,7 @@ epidist_model_prior.epidist_cure_model <- function(data, formula, ...) {
   if (is.null(prob_form)) {
     return(TRUE)
   }
-  isTRUE(as.logical(attr(stats::terms(prob_form), "intercept")))
+  return(isTRUE(as.logical(attr(stats::terms(prob_form), "intercept"))))
 }
 
 # Fill a `<<hole>>` template from inst/stan with a named list of replacements.
@@ -586,7 +591,7 @@ epidist_model_prior.epidist_cure_model <- function(data, formula, ...) {
   for (nm in names(holes)) {
     code <- gsub(paste0("<<", nm, ">>"), holes[[nm]], code, fixed = TRUE)
   }
-  code
+  return(code)
 }
 
 # Template holes for loss to follow-up. `parts` gives the Stan expression for
@@ -597,7 +602,10 @@ epidist_model_prior.epidist_cure_model <- function(data, formula, ...) {
 .loss_holes <- function(parts, dpars, use_recovery) {
   parts <- parts %||% list(death = "0", recovery = "0")
   kept <- function(part) {
-    if (.loss_is_off(part)) "" else sprintf("log1m(%s) + ", part)
+    if (.loss_is_off(part)) {
+      return("")
+    }
+    return(sprintf("log1m(%s) + ", part))
   }
   lost <- function(part) sprintf("log(%s)", part)
   mixture <- c(
@@ -612,7 +620,7 @@ epidist_model_prior.epidist_cure_model <- function(data, formula, ...) {
       sprintf("log1m(prob) + %slog_surv_r", kept(parts$recovery))
     }
   )
-  list(
+  return(list(
     loss_pars = if (length(dpars) == 0) {
       ""
     } else {
@@ -621,7 +629,7 @@ epidist_model_prior.epidist_cure_model <- function(data, formula, ...) {
     death_kept = kept(parts$death),
     recovery_kept = kept(parts$recovery),
     unresolved_terms = paste(mixture, collapse = ",\n        ")
-  )
+  ))
 }
 
 # The primary event distribution of the model data, uniform when unset.
@@ -646,7 +654,7 @@ epidist_model_prior.epidist_cure_model <- function(data, formula, ...) {
   if (is.null(delay_max) || is.infinite(delay_max)) {
     return("positive_infinity()")
   }
-  sprintf("%.8f", delay_max)
+  return(sprintf("%.8f", delay_max))
 }
 
 # Template holes for the recovery half of a two-outcome fit: its own family's
@@ -663,12 +671,12 @@ epidist_model_prior.epidist_cure_model <- function(data, formula, ...) {
     reparam <- gsub(paste0("\\b", dp, "\\b"), paste0("r", dp), reparam)
   }
   rid <- primarycensored::pcd_stan_dist_id(rfam$family, type = "delay")
-  list(
+  return(list(
     recovery_pars = toString(paste0("real ", recovery_dpars)),
     recovery_id = rid,
     recovery_reparam = reparam,
     recovery_upper = .stan_upper(recovery_max)
-  )
+  ))
 }
 
 #' @method epidist_stancode epidist_cure_model
@@ -706,7 +714,7 @@ epidist_stancode.epidist_cure_model <- function(data, family, formula, ...) {
   }
   lpmf <- .fill_stan_template(template, holes)
 
-  brms::stanvar(
+  return(brms::stanvar(
     scode = .pcd_stan_functions(),
     block = "functions"
   ) +
@@ -716,12 +724,12 @@ epidist_stancode.epidist_cure_model <- function(data, family, formula, ...) {
     brms::stanvar(
       scode = "array[0] real primary_params;", block = "parameters",
       pll_args = "array[] real primary_params"
-    )
+    ))
 }
 
 # The primarycensored Stan functions, as plain Stan code. By default
 # primarycensored declares some functions for a C++ header (`cpp = TRUE`);
 # cfrnow passes no header, so it asks for the Stan versions.
 .pcd_stan_functions <- function() {
-  primarycensored::pcd_load_stan_functions(cpp = FALSE)
+  return(primarycensored::pcd_load_stan_functions(cpp = FALSE))
 }

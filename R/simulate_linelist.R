@@ -67,9 +67,9 @@ simulate_linelist <- function(n = 200, cfr = 0.5, mean, sd,
   onset <- as.Date(onset_start) + sample.int(onset_days, n, replace = TRUE) - 1
   fatal <- stats::runif(n) < cfr
   draw <- function(delay) {
-    .simulate_delay(n, families[[delay]], mean[[delay]], sd[[delay]],
+    return(.simulate_delay(n, families[[delay]], mean[[delay]], sd[[delay]],
       max_delay = max_delay[[delay]]
-    )
+    ))
   }
   otd <- draw("death")
   death_date <- as.Date(rep(NA, n))
@@ -135,8 +135,8 @@ simulate_linelist <- function(n = 200, cfr = 0.5, mean, sd,
 # `max_delay`.
 .simulate_delay <- function(n, family, mean, sd, max_delay = Inf) {
   delay_dist <- epidist::epidist_family_dist(family)
-  args <- delay_dist$args(.from_moments(family, mean, sd))
-  if (do.call(delay_dist$p, c(list(max_delay), args)) <= 0) {
+  native <- delay_dist$args(.from_moments(family, mean, sd))
+  if (do.call(delay_dist$p, c(list(max_delay), native)) <= 0) {
     cli::cli_abort(paste0(
       "The delay's {.arg max_delay} ({max_delay} days) leaves it no ",
       "probability. Raise it, or widen the delay."
@@ -144,6 +144,6 @@ simulate_linelist <- function(n = 200, cfr = 0.5, mean, sd,
   }
   return(do.call(primarycensored::rpcens, c(
     list(n = n, rdist = delay_dist$r, pwindow = 1, swindow = 1, D = max_delay),
-    args
+    native
   )))
 }

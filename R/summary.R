@@ -4,7 +4,7 @@
 #' @return The naive ratio, or `NA` when there are no cases.
 #' @noRd
 naive_cfr <- function(n_deaths, n_cases) {
-  if (n_cases == 0) NA_real_ else n_deaths / n_cases
+  if (n_cases == 0) return(NA_real_) else return(n_deaths / n_cases)
 }
 
 #' Correct the ascertained CFR for outcome-dependent ascertainment
@@ -17,7 +17,7 @@ naive_cfr <- function(n_deaths, n_cases) {
 #' @return CFR draws on the (0, 1) scale.
 #' @noRd
 .ascertainment_adjust <- function(logit_cfr, ascertainment_ratio) {
-  stats::plogis(logit_cfr - log(ascertainment_ratio))
+  return(stats::plogis(logit_cfr - log(ascertainment_ratio)))
 }
 
 # Draws of each quantity in each stratum: a named list of ndraws x nstrata
@@ -27,10 +27,10 @@ naive_cfr <- function(n_deaths, n_cases) {
   info <- .cfr_info(object)
   nd <- .with_addition_terms(newdata)
   linpred <- function(dpar, transform = TRUE) {
-    brms::posterior_linpred(
+    return(brms::posterior_linpred(
       object,
       newdata = nd, dpar = dpar, transform = transform, draw_ids = ids
-    )
+    ))
   }
   out <- list(
     prob = .ascertainment_adjust(
@@ -48,7 +48,7 @@ naive_cfr <- function(n_deaths, n_cases) {
     rfam <- info$recovery_family
     rdpars <- epidist::epidist_family_dist(rfam)$dpars
     pars <- lapply(stats::setNames(rdpars, rdpars), function(dp) {
-      as.vector(linpred(paste0("r", dp)))
+      return(as.vector(linpred(paste0("r", dp))))
     })
     recovery <- epidist::add_summaries(
       as.data.frame(pars), family = rfam
@@ -109,14 +109,14 @@ cfrnow_cfr_draws <- function(object, newdata = NULL, ndraws = NULL,
   draws <- .cfr_draw_index(object, ids)
   nd <- nrow(draws)
   out <- lapply(names(qs), function(q) {
-    row <- rep(seq_len(nrow(strata)), each = nd)
-    tibble::tibble(
-      strata[row, , drop = FALSE],
-      .row = row,
+    stratum <- rep(seq_len(nrow(strata)), each = nd)
+    return(tibble::tibble(
+      strata[stratum, , drop = FALSE],
+      .row = stratum,
       draws[rep(seq_len(nd), times = nrow(strata)), ],
       quantity = q,
       value = as.vector(qs[[q]])
-    )
+    ))
   })
   return(do.call(rbind, out))
 }
@@ -200,10 +200,10 @@ cfrnow_summary <- function(object, newdata = NULL,
     m <- qs[[q]]
     quantiles <- t(apply(m, 2, stats::quantile, probs = probs, names = FALSE))
     colnames(quantiles) <- qcols
-    cbind(
+    return(cbind(
       strata, quantity = q, mean = colMeans(m),
       as.data.frame(quantiles)
-    )
+    ))
   }))
   rownames(out) <- NULL
 
@@ -256,10 +256,10 @@ cfrnow_summary <- function(object, newdata = NULL,
   m_mean <- as.numeric(m[2])
   m_sd <- as.numeric(m[3])
   moment <- function(k) {
-    stats::integrate(
+    return(stats::integrate(
       function(x) stats::plogis(x)^k * stats::dnorm(x, m_mean, m_sd),
       -Inf, Inf
-    )$value
+    )$value)
   }
-  sqrt(moment(2) - moment(1)^2)
+  return(sqrt(moment(2) - moment(1)^2))
 }

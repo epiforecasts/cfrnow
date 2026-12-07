@@ -9,14 +9,14 @@
 # `outcome` has length ncases.
 .pi_death <- function(prob, s_d, s_r, outcome, loss_d = NULL, loss_r = NULL) {
   unresolved <- function(s, loss) {
-    if (is.null(loss)) s else loss + (1 - loss) * s
+    if (is.null(loss)) return(s) else return(loss + (1 - loss) * s)
   }
   u_d <- unresolved(s_d, loss_d)
   u_r <- unresolved(s_r, loss_r)
   pi_death <- prob * u_d / (prob * u_d + (1 - prob) * u_r)
   pi_death[, outcome == .CURE_DEATH] <- 1
   pi_death[, outcome == .CURE_RECOVERY | outcome == .CURE_RESOLVED] <- 0
-  pi_death
+  return(pi_death)
 }
 
 #' Posterior probability of death for each case
@@ -96,18 +96,18 @@ cfrnow_prob_death_draws <- function(object, newdata = NULL, ndraws = NULL) {
     case_row <- seq_len(nrow(d))
   }
   lp <- function(dpar) {
-    brms::posterior_linpred(
+    return(brms::posterior_linpred(
       object,
       newdata = if (is.null(newdata)) NULL else pat,
       dpar = dpar, transform = TRUE, draw_ids = ids
-    )
+    ))
   }
   prob <- lp("prob")
   # Only a censored pattern needs its survivor functions; .pi_death() sets
   # the resolved ones to 0 or 1.
   cens <- pat$outcome == .CURE_CENSORED
   primary <- .primary_draws(info$primary, function(dpar) {
-    lp(dpar)[, cens, drop = FALSE]
+    return(lp(dpar)[, cens, drop = FALSE])
   })
   survivor <- function(family, mu, shape, delay_max) {
     s <- matrix(1, nrow(prob), nrow(pat))

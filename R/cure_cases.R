@@ -14,7 +14,10 @@
   }
 
   optional_date_col <- function(col, default) {
-    if (col %in% names(linelist)) as.Date(linelist[[col]]) else default
+    if (col %in% names(linelist)) {
+      return(as.Date(linelist[[col]]))
+    }
+    return(default)
   }
   onset <- as.Date(linelist$onset_date)
   # a window given only for the cases whose onset is uncertain: the others
@@ -160,7 +163,7 @@
     )
   }
   carried <- setdiff(names(linelist), used)
-  cbind(cases, as.data.frame(linelist)[keep, carried, drop = FALSE])
+  return(cbind(cases, as.data.frame(linelist)[keep, carried, drop = FALSE]))
 }
 
 #' Per-case observation cut-off
@@ -182,10 +185,10 @@
     obs_time <- linelist[[obs_time]]
   }
   obs_time <- tryCatch(as.Date(obs_time), error = function(e) {
-    cli::cli_abort(paste0(
+    return(cli::cli_abort(paste0(
       "`obs_time` ({toString(obs_time)}) is neither a date nor the name of a ",
       "`linelist` column."
-    ))
+    )))
   })
   if (!length(obs_time) %in% c(1, n)) {
     cli::cli_abort(paste0(
@@ -198,5 +201,5 @@
       "`obs_time` must be a valid date, or NULL for a retrospective fit."
     )
   }
-  rep_len(obs_time, n)
+  return(rep_len(obs_time, n))
 }

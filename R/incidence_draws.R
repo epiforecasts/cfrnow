@@ -92,10 +92,10 @@ cfrnow_incidence_draws <- function(object, newdata = NULL, ndraws = NULL,
   checkmate::assert_number(pwindow, lower = 0)
 
   lp <- function(dpar) {
-    brms::posterior_linpred(object,
+    return(brms::posterior_linpred(object,
       newdata = newdata, dpar = dpar,
       transform = TRUE, draw_ids = ids
-    )
+    ))
   }
   # a hazard on day t needs the cumulative incidence at t + 1 as well
   eval_times <- if (type == "cumulative_incidence") {
@@ -130,14 +130,14 @@ cfrnow_incidence_draws <- function(object, newdata = NULL, ndraws = NULL,
   draw <- rep(seq_len(nd), times = nrows * length(times))
   newdata_row <- rep(rep(seq_len(nrows), each = nd), times = length(times))
   out <- lapply(names(values), function(name) {
-    tibble::tibble(
+    return(tibble::tibble(
       covariates[newdata_row, , drop = FALSE],
       .row = newdata_row,
       draws[draw, ],
       time = rep(times, each = nd * nrows),
       outcome = name,
       value = as.vector(values[[name]])
-    )
+    ))
   })
   return(do.call(rbind, out))
 }
@@ -148,7 +148,7 @@ cfrnow_incidence_draws <- function(object, newdata = NULL, ndraws = NULL,
 .covariate_patterns <- function(object) {
   covariates <- setdiff(names(object$data), c(.cure_cols(), "n"))
   strata <- epidist::epidist_strata(object, vars = covariates)
-  as.data.frame(strata[covariates])
+  return(as.data.frame(strata[covariates]))
 }
 
 # Cumulative incidence of one outcome: its probability (an ndraws x nrows
@@ -182,7 +182,7 @@ cfrnow_incidence_draws <- function(object, newdata = NULL, ndraws = NULL,
   now <- match(times, eval_times)
   nxt <- match(times + 1, eval_times)
   resolved <- Reduce(`+`, incidence)
-  lapply(incidence, function(inc) {
+  return(lapply(incidence, function(inc) {
     at_risk <- if (type == "hazard") {
       1 - resolved[, , now, drop = FALSE]
     } else {
@@ -190,6 +190,6 @@ cfrnow_incidence_draws <- function(object, newdata = NULL, ndraws = NULL,
     }
     h <- (inc[, , nxt, drop = FALSE] - inc[, , now, drop = FALSE]) / at_risk
     h[at_risk <= 0] <- NA_real_
-    h
-  })
+    return(h)
+  }))
 }

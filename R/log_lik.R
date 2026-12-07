@@ -29,7 +29,7 @@ NULL
 .cfr_log_lik <- function(i, prep, ...) {
   meta <- prep$family$cfrnow
   dp <- function(name) {
-    brms::get_dpar(prep, name, i = i)
+    return(brms::get_dpar(prep, name, i = i))
   }
   y <- prep$data$Y[i]
   outcome <- prep$data$vreal1[i]
@@ -37,15 +37,15 @@ NULL
   swindow <- prep$data$vreal3[i]
   prob <- dp("prob")
   loss <- lapply(meta$loss_parts %||% .loss_parts("none"), function(part) {
-    if (.loss_is_off(part)) NULL else dp(part)
+    if (.loss_is_off(part)) return(NULL) else return(dp(part))
   })
   primary <- .primary_draws(meta$primary, dp)
   delay <- function(prefix, family, delay_max) {
-    list(
+    return(list(
       family = family, loc = dp(paste0(prefix, "mu")),
       scale = dp(.scale_dpar(family, prefix)), max = delay_max %||% Inf,
       primary = primary
-    )
+    ))
   }
   death <- delay("", meta$family, meta$delay_max)
   recovery <- if (isTRUE(meta$use_recovery)) {
@@ -55,15 +55,15 @@ NULL
     outcome, y, pwindow, swindow, prob, death, recovery, loss
   )
   weight <- prep$data$weights[i] %||% 1
-  rep_len(weight * out, prep$ndraws)
+  return(rep_len(weight * out, prep$ndraws))
 }
 
 #' @rdname cfrnow-predict
 .cfr_posterior_predict <- function(i, prep, ...) {
-  cli::cli_abort(paste0(
+  return(cli::cli_abort(paste0(
     "Posterior predictions of the response are not available for the cfrnow ",
     "cure model. Use `pp_check_cfr()` for posterior predictive checks."
-  ))
+  )))
 }
 
 #' The log-likelihood of one case of the cure model
@@ -100,17 +100,18 @@ NULL
       .primary_args(d$primary),
       np$args
     ))
-    log(pmf)
+    return(log(pmf))
   }
   log_cdf <- function(d) {
-    log(.pcd_cdf(d$family, y, pwindow, d$loc, d$scale, d$max,
+    cdf <- .pcd_cdf(d$family, y, pwindow, d$loc, d$scale, d$max,
       primary = d$primary
-    ))
+    )
+    return(log(cdf))
   }
   # The log cdf is floored below 0 as in the Stan code, so that a cdf rounded
   # to 1 keeps the case very unlikely instead of impossible.
   log_surv <- function(d) {
-    .log1m_exp(.floor_log(log_cdf(d)))
+    return(.log1m_exp(.floor_log(log_cdf(d))))
   }
   if (outcome == .CURE_DEATH) {
     return(kept(loss$death) + log(prob) + timed(death))
@@ -133,22 +134,22 @@ NULL
     log(prob) + kept(loss$death) + log_surv(death),
     log1p(-prob) + kept(loss$recovery) + log_surv(recovery)
   )
-  .log_sum_exp_rows(do.call(cbind, unresolved))
+  return(.log_sum_exp_rows(do.call(cbind, unresolved)))
 }
 
 # Stan's `x > -1e-12 ? -1e-12 : x`, which lets a NaN through.
 .floor_log <- function(x) {
-  ifelse(!is.na(x) & x > -1e-12, -1e-12, x)
+  return(ifelse(!is.na(x) & x > -1e-12, -1e-12, x))
 }
 
 # log(1 - exp(x)) for x < 0, accurate near 0 and for large negative x.
 .log1m_exp <- function(x) {
-  ifelse(x > -log(2), log(-expm1(x)), log1p(-exp(x)))
+  return(ifelse(x > -log(2), log(-expm1(x)), log1p(-exp(x))))
 }
 
 # log(sum(exp(x))) of each row of a matrix.
 .log_sum_exp_rows <- function(x) {
   mx <- apply(x, 1, max)
   mx[!is.finite(mx)] <- 0
-  mx + log(rowSums(exp(x - mx)))
+  return(mx + log(rowSums(exp(x - mx))))
 }

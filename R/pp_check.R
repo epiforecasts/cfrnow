@@ -25,7 +25,9 @@
       )
     }
     d <- .delay_native_params(family, loc_i, sc_i)
-    .draw_recorded(length(loc_i), d, delay_max, .onset_sampler(primary, k))
+    return(.draw_recorded(
+      length(loc_i), d, delay_max, .onset_sampler(primary, k)
+    ))
   }
 
   counts <- vector("list", nd)
@@ -34,7 +36,10 @@
     fatal <- stats::runif(n) < cfr[k, ]
     # a case lost to follow-up has its outcome recorded nowhere
     kept <- function(loss) {
-      if (is.null(loss)) rep(TRUE, n) else stats::runif(n) >= loss[k, ]
+      if (is.null(loss)) {
+        return(rep(TRUE, n))
+      }
+      return(stats::runif(n) >= loss[k, ])
     }
     kept_d <- kept(loss_d)
     delay_day <- draw_day(loc[k, ], sc[k, ], fam, mx, k)
@@ -68,12 +73,12 @@
     ))
   }
 
-  list(
+  return(list(
     counts = do.call(rbind, counts),
     observed_counts = observed_counts,
     delays = do.call(rbind, delays),
     observed_delays = data.frame(delay = observed$death_delays)
-  )
+  ))
 }
 
 # The per-draw, per-case probability that a case of this outcome is lost to
@@ -83,7 +88,7 @@
   if (is.null(part) || .loss_is_off(part)) {
     return(NULL)
   }
-  lp(part)
+  return(lp(part))
 }
 
 # Pull the per-draw, per-case CFR and delay parameters out of the fit with
@@ -110,10 +115,10 @@
   }
   # one column per case, expanded from the pattern each was aggregated into
   lp <- function(dpar) {
-    brms::posterior_linpred(
+    return(brms::posterior_linpred(
       object,
       dpar = dpar, transform = TRUE, draw_ids = ids
-    )[, info$row, drop = FALSE]
+    )[, info$row, drop = FALSE])
   }
   cfr <- lp("prob")
   loc <- lp("mu")
@@ -138,17 +143,18 @@
     recoveries = if (use_rec) sum(d$outcome == .CURE_RECOVERY) else NA_integer_,
     death_delays = d$y[d$outcome == .CURE_DEATH]
   )
-  .cfr_ppc_stats(cfr, loc, sc, h, fam, use_rec, rloc, rsc, rfam, observed,
+  return(.cfr_ppc_stats(
+    cfr, loc, sc, h, fam, use_rec, rloc, rsc, rfam, observed,
     mx = info$delay_max %||% Inf,
     rmx = info$recovery_max %||% Inf,
     loss_d = .ppc_loss(info, "death", lp),
     loss_r = .ppc_loss(info, "recovery", lp),
     primary = .primary_draws(info$primary, lp)
-  )
+  ))
 }
 
 .cfr_ppc_counts_plot <- function(reps) {
-  ggplot2::ggplot(reps$counts, ggplot2::aes(x = .data[["n"]])) +
+  return(ggplot2::ggplot(reps$counts, ggplot2::aes(x = .data[["n"]])) +
     ggplot2::geom_histogram(
       bins = 30, fill = epidist::epidist_palette()[1], alpha = 0.6
     ) +
@@ -163,11 +169,11 @@
       title = "Posterior-predictive check: observed counts",
       subtitle = "histogram = replicates, line = observed"
     ) +
-    epidist::theme_epidist()
+    epidist::theme_epidist())
 }
 
 .cfr_ppc_delay_plot <- function(reps) {
-  ggplot2::ggplot(mapping = ggplot2::aes(x = .data[["delay"]])) +
+  return(ggplot2::ggplot(mapping = ggplot2::aes(x = .data[["delay"]])) +
     ggplot2::stat_ecdf(
       data = reps$delays, ggplot2::aes(group = .data[[".draw"]]),
       geom = "step", colour = epidist::epidist_palette()[1], alpha = 0.2
@@ -180,7 +186,7 @@
       title = "Posterior-predictive check: observed delays",
       subtitle = "blue = replicates, black = observed"
     ) +
-    epidist::theme_epidist()
+    epidist::theme_epidist())
 }
 
 #' Posterior-predictive check for a cfrnow fit
@@ -234,9 +240,9 @@ pp_check_cfr <- function(object, type = c("counts", "delay"), ndraws = 100) {
   type <- match.arg(type)
   reps <- .cfr_replicate(object, ndraws)
   if (type == "counts") {
-    .cfr_ppc_counts_plot(reps)
+    return(.cfr_ppc_counts_plot(reps))
   } else {
-    .cfr_ppc_delay_plot(reps)
+    return(.cfr_ppc_delay_plot(reps))
   }
 }
 
@@ -249,7 +255,7 @@ pp_check.epidist_fit <- function(object, ...) {
   if (!inherits(object$family, "cfrnow_family")) {
     return(NextMethod())
   }
-  pp_check_cfr(object, ...)
+  return(pp_check_cfr(object, ...))
 }
 
 #' Draw recorded whole-day delays under a bound
@@ -304,7 +310,7 @@ pp_check.epidist_fit <- function(object, ...) {
     pending <- pending[!accept]
   }
   u <- stats::runif(n) * pd(delay_max - frac, d$args)
-  floor(frac + qd(u, d$args))
+  return(floor(frac + qd(u, d$args)))
 }
 
 # A sampler of the onset's position within its day for draw `k`, case by
@@ -314,9 +320,9 @@ pp_check.epidist_fit <- function(object, ...) {
     return(NULL)
   }
   return(function(idx) {
-    vapply(idx, function(j) {
-      args <- lapply(primary$args, function(a) a[k, j])
-      do.call(primary$rdist, c(list(1, 0, 1), args))
-    }, numeric(1))
+    return(vapply(idx, function(j) {
+      values <- lapply(primary$args, function(a) a[k, j])
+      return(do.call(primary$rdist, c(list(1, 0, 1), values)))
+    }, numeric(1)))
   })
 }

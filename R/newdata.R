@@ -25,8 +25,8 @@ epidist_newdata.epidist_cure_model <- function(data, ..., pwindow = 1,
                                                swindow = 1) {
   checkmate::assert_number(pwindow, lower = 0)
   checkmate::assert_number(swindow, lower = 0)
-  grid <- tidyr::expand(tibble::as_tibble(as.data.frame(data)), ...)
-  return(.with_addition_terms(grid, pwindow = pwindow, swindow = swindow))
+  expanded <- tidyr::expand(tibble::as_tibble(as.data.frame(data)), ...)
+  return(.with_addition_terms(expanded, pwindow = pwindow, swindow = swindow))
 }
 
 # brms checks newdata for the variables in the response's addition terms even

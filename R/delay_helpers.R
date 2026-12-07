@@ -1,7 +1,7 @@
 # Name of a delay's second parameter, such as `sigma` for a lognormal delay
 # and `shape` for gamma and Weibull. `prefix` is "r" for the recovery delay.
 .scale_dpar <- function(family, prefix = "") {
-  paste0(prefix, epidist::epidist_family_dist(family)$dpars[2])
+  return(paste0(prefix, epidist::epidist_family_dist(family)$dpars[2]))
 }
 
 # Native distribution and quantile functions for a delay family, with their
@@ -9,12 +9,12 @@
 # (the second parameter), from epidist::epidist_family_dist().
 .delay_native_params <- function(family, loc, scale) {
   delay_dist <- epidist::epidist_family_dist(family)
-  list(
+  return(list(
     pdist = delay_dist$p, qdist = delay_dist$q,
     args = delay_dist$args(
       stats::setNames(list(loc, scale), delay_dist$dpars)
     )
-  )
+  ))
 }
 
 # Distribution function of a delay, censored for the day of onset: the
@@ -48,7 +48,7 @@
     rep(scale, length(q)), delay_max,
     primary = .rep_primary(primary, times = length(q))
   )
-  matrix(f, nd, length(q))
+  return(matrix(f, nd, length(q)))
 }
 
 # Survivor function of a delay at each case's own follow-up time: `loc` and
@@ -62,7 +62,7 @@
     as.vector(scale), delay_max,
     primary = .rep_primary(primary, as_vector = TRUE)
   )
-  matrix(s, nd, length(y))
+  return(matrix(s, nd, length(y)))
 }
 
 # The primary event distribution of a fit, for primarycensored's R functions:
@@ -73,9 +73,9 @@
   if (length(spec$dpars) == 0) {
     return(NULL)
   }
-  args <- lapply(spec$dpars, get)
-  names(args) <- spec$args
-  return(list(ddist = spec$ddist, rdist = spec$rdist, args = args))
+  values <- lapply(spec$dpars, get)
+  names(values) <- spec$args
+  return(list(ddist = spec$ddist, rdist = spec$rdist, args = values))
 }
 
 # The arguments primarycensored's R functions take for a primary
@@ -94,7 +94,7 @@
     return(NULL)
   }
   primary$args <- lapply(primary$args, function(x) {
-    if (as_vector) as.vector(x) else rep(x, times)
+    if (as_vector) return(as.vector(x)) else return(rep(x, times))
   })
   return(primary)
 }
