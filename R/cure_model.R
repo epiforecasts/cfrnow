@@ -113,13 +113,13 @@ as_epidist_cure_model <- function(data, obs_time = NULL,
   if (any(c("onset_date", "death_date") %in% names(data))) {
     data <- .cure_cases(data, obs_time, last_contact_date)
     if (nrow(data) == 0) {
-      stop("The line list has no usable cases.", call. = FALSE)
+      cli::cli_abort("The line list has no usable cases.")
     }
   } else if (!is.null(obs_time) || !is.null(last_contact_date)) {
-    stop("`obs_time` and `last_contact_date` apply to a line list with an ",
-      "`onset_date` column.",
-      call. = FALSE
-    )
+    cli::cli_abort(paste0(
+      "`obs_time` and `last_contact_date` apply to a line list with an ",
+      "`onset_date` column."
+    ))
   }
   loss <- match.arg(loss)
   data <- new_epidist_cure_model(
@@ -250,25 +250,24 @@ is_epidist_cure_model <- function(data) {
 #' @noRd
 .assert_loss_identified <- function(data, loss) {
   if (!any(data$outcome == .CURE_CENSORED)) {
-    stop("`loss` needs cases that are still unresolved at the cut-off; ",
-      "this data has none (a retrospective fit records every outcome).",
-      call. = FALSE
-    )
+    cli::cli_abort(paste0(
+      "`loss` needs cases that are still unresolved at the cut-off; this ",
+      "data has none (a retrospective fit records every outcome)."
+    ))
   }
   if (!isTRUE(attr(data, "use_recovery"))) {
-    stop("`loss` needs recorded recoveries: without them a lost case cannot ",
-      "be told apart from a survivor who has not yet resolved, so the loss ",
-      "estimate is pulled towards 0.",
-      call. = FALSE
-    )
+    cli::cli_abort(paste0(
+      "`loss` needs recorded recoveries: without them a lost case cannot be ",
+      "told apart from a survivor who has not yet resolved, so the loss ",
+      "estimate is pulled towards 0."
+    ))
   }
   if (loss == "both") {
-    warning("`loss = \"both\"` estimates a loss probability for deaths and ",
-      "for recoveries, which the data cannot tell apart: the split follows ",
-      "the priors. Treat the fit as a sensitivity analysis, or fix one of ",
-      "them.",
-      call. = FALSE
-    )
+    cli::cli_warn(paste0(
+      "`loss = \"both\"` estimates a loss probability for deaths and for ",
+      "recoveries, which the data cannot tell apart: the split follows the ",
+      "priors. Treat the fit as a sensitivity analysis, or fix one of them."
+    ))
   }
   invisible(TRUE)
 }
@@ -295,19 +294,19 @@ is_epidist_cure_model <- function(data) {
   }
   n_death <- too_long(.CURE_DEATH, delay_max)
   if (n_death > 0) {
-    stop(n_death, " death(s) with an onset-to-death delay that `max_delay` (",
-      delay_max, " days) gives no probability. Raise it, or drop those ",
-      "records as data errors.",
-      call. = FALSE
-    )
+    cli::cli_abort(paste0(
+      "{n_death} death(s) with an onset-to-death delay that `max_delay` ",
+      "({delay_max} days) gives no probability. Raise it, or drop those ",
+      "records as data errors."
+    ))
   }
   n_recovery <- too_long(.CURE_RECOVERY, recovery_max)
   if (n_recovery > 0) {
-    stop(n_recovery, " recovery(ies) with an onset-to-recovery delay that ",
-      "`max_delay` (", recovery_max, " days) gives no probability. Raise ",
-      "it, or drop those records as data errors.",
-      call. = FALSE
-    )
+    cli::cli_abort(paste0(
+      "{n_recovery} recovery(ies) with an onset-to-recovery delay that ",
+      "`max_delay` ({recovery_max} days) gives no probability. Raise it, or ",
+      "drop those records as data errors."
+    ))
   }
   if (!unresolved) {
     return(invisible(TRUE))
@@ -322,11 +321,11 @@ is_epidist_cure_model <- function(data) {
   }
   n_cens <- sum(data$outcome == .CURE_CENSORED & data$y >= unresolved_max)
   if (n_cens > 0) {
-    stop(n_cens, " case(s) still unresolved at or past the delays' max (",
-      unresolved_max, " days), which the model gives zero probability. ",
-      "Drop them, or record them as resolved non-deaths.",
-      call. = FALSE
-    )
+    cli::cli_abort(paste0(
+      "{n_cens} case(s) still unresolved at or past the delays' max ",
+      "({unresolved_max} days), which the model gives zero probability. Drop ",
+      "them, or record them as resolved non-deaths."
+    ))
   }
   invisible(TRUE)
 }
@@ -361,13 +360,13 @@ assert_epidist.epidist_cure_model <- function(data, ...) {
 
 .assert_delay_family <- function(family, what = "delay") {
   if (!family$family %in% c("lognormal", "gamma", "weibull")) {
-    stop("cfrnow supports lognormal(), Gamma() and Weibull() ", what, "s only.",
-      call. = FALSE
+    cli::cli_abort(
+      "cfrnow supports lognormal(), Gamma() and Weibull() {what}s only."
     )
   }
   if (family$family == "gamma" && !identical(family$link, "log")) {
-    stop("A gamma ", what, " needs a log link: use Gamma(link = \"log\").",
-      call. = FALSE
+    cli::cli_abort(
+      "A gamma {what} needs a log link: use Gamma(link = \"log\")."
     )
   }
 }
@@ -446,8 +445,8 @@ epidist_delay_family.cfrnow_family <- function(family, ...) {
 .cfr_info <- function(object) {
   info <- if (inherits(object, "brmsfit")) object$family$cfrnow
   if (is.null(info)) {
-    stop("`object` must be a cfrnow model fitted with epidist::epidist().",
-      call. = FALSE
+    cli::cli_abort(
+      "`object` must be a cfrnow model fitted with epidist::epidist()."
     )
   }
   cols <- intersect(setdiff(names(object$data), "n"), names(info$cases))

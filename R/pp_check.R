@@ -20,8 +20,8 @@
   # draws them from the joint distribution the likelihood conditions on.
   draw_day <- function(loc_i, sc_i, family, delay_max) {
     if (!family %in% c("lognormal", "gamma", "weibull")) {
-      stop("pp_check_cfr() supports lognormal, gamma and weibull delays only.",
-        call. = FALSE
+      cli::cli_abort(
+        "pp_check_cfr() supports lognormal, gamma and weibull delays only."
       )
     }
     d <- .delay_native_params(family, loc_i, sc_i)
@@ -93,10 +93,10 @@
 .cfr_replicate <- function(object, ndraws) {
   info <- .cfr_info(object)
   if (is.null(info$cases$onset) || is.null(info$cases$follow_up)) {
-    stop("pp_check_cfr() needs each case's onset and follow-up; refit ",
-      "from a line list passed to as_epidist_cure_model().",
-      call. = FALSE
-    )
+    cli::cli_abort(paste0(
+      "pp_check_cfr() needs each case's onset and follow-up; refit from a ",
+      "line list passed to as_epidist_cure_model()."
+    ))
   }
   d <- info$cases
   fam <- info$family
@@ -228,7 +228,7 @@
 pp_check_cfr <- function(object, type = c("counts", "delay"), ndraws = 100) {
   .cfr_info(object)
   if (!requireNamespace("ggplot2", quietly = TRUE)) {
-    stop("pp_check_cfr() needs the ggplot2 package.", call. = FALSE)
+    cli::cli_abort("pp_check_cfr() needs the ggplot2 package.")
   }
   type <- match.arg(type)
   reps <- .cfr_replicate(object, ndraws)
@@ -285,10 +285,10 @@ pp_check.epidist_fit <- function(object, ...) {
   args_at <- function(i) lapply(d$args, at, i = i)
   ceiling_mass <- pd(delay_max, d$args)
   if (any(ceiling_mass <= 0)) {
-    stop("the delay's `max` (", delay_max, " days) leaves it no probability; ",
-      "raise the max, or widen the delay.",
-      call. = FALSE
-    )
+    cli::cli_abort(paste0(
+      "the delay's `max` ({delay_max} days) leaves it no probability; raise ",
+      "the max, or widen the delay."
+    ))
   }
   # Only the offsets still to be accepted are redrawn; testing the settled ones
   # again would need every draw to accept at once, which never happens.

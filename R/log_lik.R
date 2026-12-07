@@ -58,12 +58,10 @@ NULL
 
 #' @rdname cfrnow-predict
 .cfr_posterior_predict <- function(i, prep, ...) {
-  stop(
-    "Posterior predictions of the response are not available for the ",
-    "cfrnow cure model. Use `pp_check_cfr()` for posterior predictive ",
-    "checks.",
-    call. = FALSE
-  )
+  cli::cli_abort(paste0(
+    "Posterior predictions of the response are not available for the cfrnow ",
+    "cure model. Use `pp_check_cfr()` for posterior predictive checks."
+  ))
 }
 
 #' The log-likelihood of one case of the cure model

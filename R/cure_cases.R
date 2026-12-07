@@ -5,11 +5,11 @@
 # are carried through. See as_epidist_cure_model() for the rules.
 .cure_cases <- function(linelist, obs_time = NULL, last_contact_date = NULL) {
   if (!"onset_date" %in% names(linelist)) {
-    stop("`linelist` needs an `onset_date` column.", call. = FALSE)
+    cli::cli_abort("`linelist` needs an `onset_date` column.")
   }
   if (!"death_date" %in% names(linelist)) {
-    stop("`linelist` needs a `death_date` column (NA for non-fatal cases).",
-      call. = FALSE
+    cli::cli_abort(
+      "`linelist` needs a `death_date` column (NA for non-fatal cases)."
     )
   }
 
@@ -30,10 +30,10 @@
     no_recovery
   } else {
     if (!last_contact_date %in% names(linelist)) {
-      stop("`last_contact_date` (", last_contact_date, ") is not a column of ",
-        "`linelist`.",
-        call. = FALSE
-      )
+      cli::cli_abort(paste0(
+        "`last_contact_date` ({last_contact_date}) is not a column of ",
+        "`linelist`."
+      ))
     }
     as.Date(linelist[[last_contact_date]])
   }
@@ -81,11 +81,10 @@
     (recovered & recovery_day < onset_lo_day)
   n_dropped <- sum(bad)
   if (n_dropped > 0) {
-    warning(n_dropped, " unusable record(s) dropped ",
-      "(missing onset, inverted window, death before onset, ",
-      "or recovery before onset)",
-      call. = FALSE
-    )
+    cli::cli_warn(paste0(
+      "{n_dropped} unusable record(s) dropped (missing onset, inverted ",
+      "window, death before onset, or recovery before onset)"
+    ))
   }
 
   # Real-time: a case whose onset window opens after the cut-off is not yet
@@ -93,7 +92,7 @@
   future <- !retrospective & !is.na(onset_lo_day) & onset_lo_day > obs_offset
   n_future <- sum(future & !bad)
   if (n_future > 0) {
-    message(n_future, " case(s) with onset after the cut-off excluded")
+    cli::cli_inform("{n_future} case(s) with onset after the cut-off excluded")
   }
 
   # Follow-up runs to the end of the cut-off day, or to the end of the last day
@@ -156,8 +155,8 @@
   # `n` is the number of cases a row stands for
   clash <- intersect(setdiff(names(linelist), used), c(names(cases), "n"))
   if (length(clash) > 0) {
-    stop("The line list has columns the model uses: ", toString(clash), ".",
-      call. = FALSE
+    cli::cli_abort(
+      "The line list has columns the model uses: {toString(clash)}."
     )
   }
   carried <- setdiff(names(linelist), used)
@@ -183,20 +182,20 @@
     obs_time <- linelist[[obs_time]]
   }
   obs_time <- tryCatch(as.Date(obs_time), error = function(e) {
-    stop("`obs_time` (", toString(obs_time), ") is neither a date nor the ",
-      "name of a `linelist` column.",
-      call. = FALSE
-    )
+    cli::cli_abort(paste0(
+      "`obs_time` ({toString(obs_time)}) is neither a date nor the name of a ",
+      "`linelist` column."
+    ))
   })
   if (!length(obs_time) %in% c(1, n)) {
-    stop("`obs_time` must be one date, one per row of `linelist`, or the name ",
-      "of a `linelist` column holding them.",
-      call. = FALSE
-    )
+    cli::cli_abort(paste0(
+      "`obs_time` must be one date, one per row of `linelist`, or the name ",
+      "of a `linelist` column holding them."
+    ))
   }
   if (anyNA(obs_time)) {
-    stop("`obs_time` must be a valid date, or NULL for a retrospective fit.",
-      call. = FALSE
+    cli::cli_abort(
+      "`obs_time` must be a valid date, or NULL for a retrospective fit."
     )
   }
   rep_len(obs_time, n)
