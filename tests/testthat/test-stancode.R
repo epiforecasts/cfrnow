@@ -4,31 +4,34 @@
 
 stancode_for <- function(cure, family = brms::lognormal(), formula = mu ~ 1,
                          ...) {
-  epidist::epidist(cure,
+  code <- epidist::epidist(cure,
     formula = formula, family = family, fn = brms::make_stancode, ...
   )
+  return(code)
 }
 
 # primarycensored's own functions are in the code too, so look only at the
 # cure lpmf cfrnow generates
 cure_lpmf <- function(code) {
-  regmatches(code, regexpr(
+  lpmf <- regmatches(code, regexpr(
     "(?s)real cfrnow_lognormal_lpmf.*?\n}", code,
     perl = TRUE
   ))
+  return(lpmf)
 }
 
 lognormal_cure <- function(n = 100, obs_time = NULL, ...) {
-  as_epidist_cure_model(
+  cure <- as_epidist_cure_model(
     simulate_linelist(n = n, cfr = 0.4, mean = 12.49, sd = 6.66),
     obs_time = obs_time, ...
   )
+  return(cure)
 }
 
 test_that("a death-only lognormal fit generates the cure lpmf", {
   code <- stancode_for(lognormal_cure())
-  expect_true(grepl("cfrnow_lognormal_lpmf", code))
-  expect_true(grepl("primarycensored", code))
+  expect_true(grepl("cfrnow_lognormal_lpmf", code, fixed = TRUE))
+  expect_true(grepl("primarycensored", code, fixed = TRUE))
   # the death-only template floors its unresolved-case survival on the log
   # scale too, not just the two-outcome one
   expect_true(grepl("log1m_exp", code, fixed = TRUE))
@@ -46,7 +49,7 @@ test_that("a gamma fit generates a gamma cure lpmf", {
     )
   )
   code <- stancode_for(cure, stats::Gamma(link = "log"))
-  expect_true(grepl("cfrnow_gamma_lpmf", code))
+  expect_true(grepl("cfrnow_gamma_lpmf", code, fixed = TRUE))
   expect_error(
     stancode_for(cure, stats::Gamma()), "log link"
   )
@@ -64,9 +67,12 @@ test_that("a two-outcome fit generates recovery branches with its own family", {
   cure <- as_epidist_cure_model(ll, recovery_family = brms::lognormal())
   expect_true(attr(cure, "use_recovery"))
   code <- stancode_for(cure, stats::Gamma(link = "log"))
-  expect_true(grepl("outcome == 2", code)) # timed-recovery branch present
-  expect_true(grepl("rmu", code)) # recovery params are r-prefixed
-  expect_true(grepl("rsigma", code)) # with the lognormal's own dpars
+  # timed-recovery branch present
+  expect_true(grepl("outcome == 2", code, fixed = TRUE))
+  # recovery params are r-prefixed
+  expect_true(grepl("rmu", code, fixed = TRUE))
+  # with the lognormal's own dpars
+  expect_true(grepl("rsigma", code, fixed = TRUE))
 })
 
 test_that("the recovery delay defaults to the death delay's family", {
@@ -128,7 +134,7 @@ test_that("an intercept-free prob formula generates cleanly", {
   cb$grp <- "y"
   cure <- as_epidist_cure_model(rbind(ca, cb))
   code <- stancode_for(cure, formula = brms::bf(mu ~ 1, prob ~ 0 + grp))
-  expect_true(grepl("b_prob", code))
+  expect_true(grepl("b_prob", code, fixed = TRUE))
 })
 
 test_that("user priors replace the defaults, including fixed delays", {
@@ -188,7 +194,9 @@ test_that("the generated model is valid Stan with reduce_sum threading", {
   )
   for (cure in list(
     lognormal_cure(),
-    as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5, loss = "shared")
+    as_epidist_cure_model(
+      ll, obs_time = max(ll$onset_date) - 5, loss = "shared"
+    )
   )) {
     code <- stancode_for(
       cure,
@@ -230,9 +238,10 @@ test_that("loss adds loss parameters and the mixture to the lpmf", {
   )
   d <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
   code_for <- function(loss) {
-    stancode_for(
+    code <- stancode_for(
       as_epidist_cure_model(d, loss = loss), stats::Gamma(link = "log")
     )
+    return(code)
   }
 
   plain <- code_for("none")
@@ -254,7 +263,8 @@ test_that("loss adds loss parameters and the mixture to the lpmf", {
   expect_false(grepl("log(prob) + log(", one_sided, fixed = TRUE))
 
   # both halves: two parameters, and a warning that the data cannot split them
-  expect_warning(both <- code_for("both"), "cannot tell apart")
+  expect_warning(code_for("both"), "cannot tell apart")
+  both <- suppressWarnings(code_for("both"))
   expect_true(grepl("real dloss, real rloss", both, fixed = TRUE))
 })
 
@@ -269,11 +279,11 @@ test_that("the primarycensored Stan functions need no C++ header", {
 
 test_that("identical cases are aggregated into weighted patterns", {
   cure <- lognormal_cure(n = 300, obs_time = as.Date("2026-02-01"))
-  cure$grp <- rep(c("a", "b"), length.out = nrow(cure))
+  cure$grp <- rep_len(c("a", "b"), nrow(cure))
   transform <- function(formula) {
-    family <- epidist::epidist_family(cure, brms::lognormal())
-    formula <- epidist::epidist_formula(cure, family, formula)
-    epidist::epidist_transform_data_model(cure, family, formula)
+    fam <- epidist::epidist_family(cure, brms::lognormal())
+    formula <- epidist::epidist_formula(cure, fam, formula)
+    return(epidist::epidist_transform_data_model(cure, fam, formula))
   }
   agg <- transform(brms::bf(mu ~ 1, prob ~ grp))
   expect_lt(nrow(agg), nrow(cure))
@@ -337,9 +347,11 @@ test_that("the cure lpmf has the expected structure for each model", {
   d <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
   has <- function(code, lines) {
     for (line in lines) expect_true(grepl(line, code, fixed = TRUE), line)
+    return(invisible(code))
   }
   lacks <- function(code, lines) {
     for (line in lines) expect_false(grepl(line, code, fixed = TRUE), line)
+    return(invisible(code))
   }
 
   death_only <- stancode_for(lognormal_cure())
@@ -353,7 +365,8 @@ test_that("the cure lpmf has the expected structure for each model", {
 
   two <- stancode_for(
     as_epidist_cure_model(d,
-      recovery_family = brms::lognormal(), max_delay = c(death = 60, recovery = 90)
+      recovery_family = brms::lognormal(),
+      max_delay = c(death = 60, recovery = 90)
     ),
     stats::Gamma(link = "log")
   )
@@ -368,14 +381,14 @@ test_that("the cure lpmf has the expected structure for each model", {
   ))
   lacks(two, "loss")
 
-  expect_warning(
-    both <- stancode_for(
-      as_epidist_cure_model(d,
-        loss = "both", recovery_family = brms::lognormal()
-      ),
-      stats::Gamma(link = "log")
-    ),
-    "cannot tell apart"
+  both_cure <- function() {
+    return(as_epidist_cure_model(d,
+      loss = "both", recovery_family = brms::lognormal()
+    ))
+  }
+  expect_warning(both_cure(), "cannot tell apart")
+  both <- stancode_for(
+    suppressWarnings(both_cure()), stats::Gamma(link = "log")
   )
   has(both, c(
     "real rmu, real rsigma, real dloss, real rloss, data real outcome,",

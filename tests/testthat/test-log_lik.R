@@ -5,23 +5,25 @@
 # A minimal `brmsprep` with fixed dpar draws (one value per draw), as the
 # family's methods see it.
 fake_prep <- function(data, dpars, meta) {
-  structure(list(
+  prep <- structure(list(
     family = list(cfrnow = meta), data = data, dpars = dpars,
     ndraws = length(dpars[[1]])
   ), class = "brmsprep")
+  return(prep)
 }
 
 cure_meta <- function(family = "lognormal", use_recovery = FALSE,
                       loss = "none", delay_max = Inf, recovery_max = Inf,
                       primary = "uniform") {
   parts <- .loss_parts(loss)
-  list(
+  meta <- list(
     family = family, use_recovery = use_recovery,
     recovery_family = if (use_recovery) "lognormal" else NA_character_,
     delay_max = delay_max, recovery_max = recovery_max,
     loss_parts = parts, loss_dpars = unique(setdiff(unlist(parts), "0")),
     primary = primary
   )
+  return(meta)
 }
 
 cure_data <- function(y, outcome, pwindow, swindow, n) {
@@ -29,38 +31,44 @@ cure_data <- function(y, outcome, pwindow, swindow, n) {
     Y = y, vreal1 = outcome, vreal2 = pwindow, vreal3 = swindow,
     weights = n
   )
-  lapply(d, rep_len, length(y))
+  return(lapply(d, rep_len, length(y)))
 }
 
 loglik_rows <- function(prep) {
-  vapply(
-    seq_along(prep$data$Y), function(i) .cfr_log_lik(i, prep),
-    numeric(prep$ndraws)
+  ll <- vapply(
+    seq_along(prep$data$Y), .cfr_log_lik,
+    numeric(prep$ndraws),
+    prep = prep
   )
+  return(ll)
 }
 
 # primarycensored's R functions recycle the parameters to the length of `x`,
 # so the reference evaluates one draw at a time.
 by_draw <- function(fun, ...) {
   pars <- list(...)
-  vapply(seq_along(pars[[1]]), function(s) {
-    do.call(fun, lapply(pars, `[`, s))
+  values <- vapply(seq_along(pars[[1]]), function(s) {
+    return(do.call(fun, lapply(pars, `[`, s)))
   }, numeric(1))
+  return(values)
 }
 
 ref_pmf <- function(y, pdist, pwindow, D = Inf, ...) {
-  by_draw(function(...) {
-    primarycensored::dprimarycensored(
-      y, pdist,
-      pwindow = pwindow, swindow = 1, D = D, ...
-    )
+  pmf <- by_draw(function(...) {
+    return(primarycensored::dprimarycensored(
+      y, pdist, pwindow = pwindow, swindow = 1, D = D, ...
+    ))
   }, ...)
+  return(pmf)
 }
 
 ref_cdf <- function(y, pdist, pwindow, D = Inf, ...) {
-  by_draw(function(...) {
-    primarycensored::pprimarycensored(y, pdist, pwindow = pwindow, D = D, ...)
+  cdf <- by_draw(function(...) {
+    return(primarycensored::pprimarycensored(
+      y, pdist, pwindow = pwindow, D = D, ...
+    ))
   }, ...)
+  return(cdf)
 }
 
 test_that("the death-only log_lik matches an R reference", {
@@ -77,10 +85,10 @@ test_that("the death-only log_lik matches an R reference", {
   ll <- loglik_rows(prep)
   expect_identical(dim(ll), c(2L, 5L))
   pmf <- function(y, pw) {
-    ref_pmf(y, stats::plnorm, pw, meanlog = mu, sdlog = sigma)
+    return(ref_pmf(y, stats::plnorm, pw, meanlog = mu, sdlog = sigma))
   }
   cdf <- function(y, pw) {
-    ref_cdf(y, stats::plnorm, pw, meanlog = mu, sdlog = sigma)
+    return(ref_cdf(y, stats::plnorm, pw, meanlog = mu, sdlog = sigma))
   }
   expect_equal(ll[, 1], 2 * (log(prob) + log(pmf(4, 1))), tolerance = 1e-10)
   expect_equal(ll[, 2], log(prob) + log(pmf(9, 3)), tolerance = 1e-10)
@@ -130,16 +138,16 @@ test_that("an exponential growth primary enters the log_lik", {
   )
   ll <- loglik_rows(prep)
   pmf <- by_draw(function(meanlog, sdlog, r) {
-    primarycensored::dprimarycensored(4, stats::plnorm,
+    return(primarycensored::dprimarycensored(4, stats::plnorm,
       pwindow = 1, swindow = 1, dprimary = primarycensored::dexpgrowth,
       dprimary_args = list(r = r), meanlog = meanlog, sdlog = sdlog
-    )
+    ))
   }, mu, sigma, pgrowth)
   cdf <- by_draw(function(meanlog, sdlog, r) {
-    primarycensored::pprimarycensored(12, stats::plnorm,
+    return(primarycensored::pprimarycensored(12, stats::plnorm,
       pwindow = 1, dprimary = primarycensored::dexpgrowth,
       dprimary_args = list(r = r), meanlog = meanlog, sdlog = sdlog
-    )
+    ))
   }, mu, sigma, pgrowth)
   expect_equal(ll[, 1], log(prob) + log(pmf), tolerance = 1e-10)
   expect_equal(ll[, 2], log1p(-prob * cdf), tolerance = 1e-10)
@@ -166,10 +174,10 @@ test_that("the two-outcome log_lik with loss matches an R reference", {
   )
   ll <- loglik_rows(prep)
   pmf <- function(y, ml, sl) {
-    ref_pmf(y, stats::plnorm, 1, meanlog = ml, sdlog = sl)
+    return(ref_pmf(y, stats::plnorm, 1, meanlog = ml, sdlog = sl))
   }
   surv <- function(y, ml, sl) {
-    1 - ref_cdf(y, stats::plnorm, 1, meanlog = ml, sdlog = sl)
+    return(1 - ref_cdf(y, stats::plnorm, 1, meanlog = ml, sdlog = sl))
   }
   kept <- log1p(-loss)
   expect_equal(
@@ -182,9 +190,9 @@ test_that("the two-outcome log_lik with loss matches an R reference", {
   )
   expect_equal(ll[, 3], kept + log1p(-prob), tolerance = 1e-10)
   unresolved <- function(y) {
-    log(loss + (1 - loss) * (
+    return(log(loss + (1 - loss) * (
       prob * surv(y, mu, sigma) + (1 - prob) * surv(y, rmu, rsigma)
-    ))
+    )))
   }
   expect_equal(ll[, 4], 4 * unresolved(40), tolerance = 1e-10)
   expect_equal(ll[, 5], unresolved(2), tolerance = 1e-10)
@@ -207,7 +215,10 @@ expect_loglik_matches_stan <- function(fit) {
   expect_identical(dim(ll), c(brms::ndraws(fit), nrow(fit$data)))
   draws <- posterior::as_draws_df(fit, variable = c("lp__", "lprior"))
   expect_lt(max(abs(rowSums(ll) - (draws$lp__ - draws$lprior))), 1e-6)
-  expect_error(brms::posterior_predict(fit), "pp_check_cfr()", fixed = TRUE)
+  return(expect_error(
+    brms::posterior_predict(fit), "pp_check_cfr()",
+    fixed = TRUE
+  ))
 }
 
 test_that("log_lik of a death-only fit sums to its Stan likelihood", {

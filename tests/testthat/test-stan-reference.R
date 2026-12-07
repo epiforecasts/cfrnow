@@ -13,11 +13,11 @@ cure_functions <- function(template, holes) {
     cmdstanr::write_stan_file(code),
     compile_standalone = TRUE, quiet = TRUE
   )
-  model$functions
+  return(model$functions)
 }
 
 lognormal_holes <- function() {
-  list(
+  holes <- list(
     family = "lognormal",
     death_pars = "real mu, real sigma",
     death_id = primarycensored::pcd_stan_dist_id("lognormal", "delay"),
@@ -26,21 +26,24 @@ lognormal_holes <- function() {
     primary_pars = "",
     death_upper = "positive_infinity()"
   )
+  return(holes)
 }
 
 ref_pmf <- function(y, pwindow, swindow, meanlog, sdlog) {
-  primarycensored::dprimarycensored(
+  pmf <- primarycensored::dprimarycensored(
     y, stats::plnorm,
     pwindow = pwindow, swindow = swindow, D = Inf,
     meanlog = meanlog, sdlog = sdlog
   )
+  return(pmf)
 }
 
 ref_cdf <- function(y, pwindow, meanlog, sdlog) {
-  primarycensored::pprimarycensored(
+  cdf <- primarycensored::pprimarycensored(
     y, stats::plnorm,
     pwindow = pwindow, D = Inf, meanlog = meanlog, sdlog = sdlog
   )
+  return(cdf)
 }
 
 test_that("the death-only lpmf matches an R reference", {
@@ -57,9 +60,9 @@ test_that("the death-only lpmf matches an R reference", {
     y <- cases$y[i]
     pw <- cases$pwindow[i]
     lpmf <- function(outcome) {
-      fns$cfrnow_lognormal_lpmf(
+      return(fns$cfrnow_lognormal_lpmf(
         y, mu, sigma, prob, outcome, pw, 1, numeric(0)
-      )
+      ))
     }
     expect_equal(
       lpmf(1),
@@ -96,9 +99,9 @@ test_that("the two-outcome lpmf with loss matches an R reference", {
   loss <- 0.15
   for (y in c(1, 6, 14, 40)) {
     lpmf <- function(outcome) {
-      fns$cfrnow_lognormal_lpmf(
+      return(fns$cfrnow_lognormal_lpmf(
         y, mu, sigma, prob, rmu, rsigma, loss, outcome, 1, 1, numeric(0)
-      )
+      ))
     }
     kept <- log1p(-loss)
     expect_equal(
