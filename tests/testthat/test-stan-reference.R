@@ -23,6 +23,7 @@ lognormal_holes <- function() {
     death_id = primarycensored::pcd_stan_dist_id("lognormal", "delay"),
     death_reparam = "mu, sigma",
     primary = epidist::epidist_primary_stancode("uniform"),
+    primary_pars = "",
     death_upper = "positive_infinity()"
   )
 }
