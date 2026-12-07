@@ -3,7 +3,7 @@ test_that("a retrospective fit matches the naive proportion", {
   set.seed(11)
   ll <- simulate_linelist(n = 1500, cfr = 0.4, delay = LogNormal(2.4, 0.5))
   d <- as_epidist_cure_model(ll, obs_time = NULL) # every case resolved
-  s <- summarise_cfr(fit_quick(d, prior = otd))
+  s <- cfrnow_summary(fit_quick(d, prior = otd))
   # with every case resolved the cure model reduces to deaths / cases
   expect_equal(
     s$q50[s$quantity == "prob"], attr(s, "naive_cfr"),
@@ -19,12 +19,13 @@ test_that("real-time correction lifts above naive and covers truth", {
     delay = LogNormal(2.4, 0.5)
   )
   d <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 2)
-  s <- summarise_cfr(fit_quick(d, prior = otd))
+  fit <- fit_quick(d, prior = otd)
+  s <- cfrnow_summary(fit)
   cfr <- s[s$quantity == "prob", ]
   expect_gt(cfr[["q50"]], attr(s, "naive_cfr")) # corrected > naive
   expect_lt(cfr[["q2.5"]], 0.6) # 95% CrI covers the truth
   expect_gt(cfr[["q97.5"]], 0.6)
-  expect_true(all(s$rhat < 1.05))
+  expect_lt(epidist::epidist_diagnostics(fit)$max_rhat, 1.05)
 })
 
 test_that("the default priors fit without a user prior", {
@@ -33,7 +34,7 @@ test_that("the default priors fit without a user prior", {
   ll <- simulate_linelist(n = 500, cfr = 0.4, delay = LogNormal(2.4, 0.5))
   d <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
   fit <- fit_quick(d)
-  s <- summarise_cfr(fit)
+  s <- cfrnow_summary(fit)
   expect_lt(s[s$quantity == "prob", "q2.5"], 0.4)
   expect_gt(s[s$quantity == "prob", "q97.5"], 0.4)
   expect_equal(attr(s, "cfr_prior_sd"), 1 / sqrt(12), tolerance = 0.03)
@@ -47,7 +48,7 @@ test_that("a gamma delay recovers the CFR and delay moments", {
     delay = Gamma(mean = 8, sd = 4)
   )
   d <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 2)
-  s <- summarise_cfr(fit_quick(d,
+  s <- cfrnow_summary(fit_quick(d,
     family = stats::Gamma(link = "log"),
     prior = mean_shape_prior(2.08, 0.46, 1.39, 0.25)
   ))
@@ -64,7 +65,7 @@ test_that("a weibull delay recovers the CFR and delay moments", {
     delay = Weibull(shape = 1.5, scale = 13)
   )
   d <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 2)
-  s <- summarise_cfr(fit_quick(d,
+  s <- cfrnow_summary(fit_quick(d,
     family = brms::weibull(),
     prior = mean_shape_prior(2.46, 0.35, 0.4, 0.27)
   ))
@@ -95,7 +96,7 @@ test_that("a Weibull recovery delay compiles and gives sensible moments", {
   )
   # differs from the gamma death delay
   expect_equal(fit$family$cfrnow$recovery_family, "weibull")
-  s <- summarise_cfr(fit)
+  s <- cfrnow_summary(fit)
   # onset-to-recovery ~21 (heavy censoring)
   rm <- s[s$quantity == "recovery_mean", ]
   expect_gt(rm[["q50"]], 17)
@@ -107,12 +108,13 @@ test_that("a fixed delay runs the Ghani/Nishiura estimator", {
   set.seed(4)
   ll <- simulate_linelist(n = 1500, cfr = 0.5, delay = LogNormal(2.4, 0.5))
   d <- as_epidist_cure_model(ll, obs_time = NULL)
-  s <- summarise_cfr(fit_quick(d,
+  s <- cfrnow_summary(fit_quick(d,
     prior = intercept_prior("constant(2.41)") +
       intercept_prior("constant(-0.67)", "sigma")
   ))
   # the delay is held constant
-  expect_true(is.na(s[s$quantity == "delay_mean", "rhat"]))
+  delay <- s[s$quantity == "delay_mean", ]
+  expect_equal(delay$q2.5, delay$q97.5)
   expect_lt(s[s$quantity == "prob", "q2.5"], 0.5)
   expect_gt(s[s$quantity == "prob", "q97.5"], 0.5)
 })
@@ -150,7 +152,7 @@ test_that("a two-outcome fit times recoveries with their own family", {
       lognormal_prior(2.9, 0.3, -0.69, 0.4, prefix = "r")
   )
   expect_equal(fit$family$cfrnow$recovery_family, "lognormal")
-  s <- summarise_cfr(fit)
+  s <- cfrnow_summary(fit)
   rm <- s[s$quantity == "recovery_mean", ] # true 21
   expect_lt(rm[["q2.5"]], 21)
   expect_gt(rm[["q97.5"]], 21)
@@ -168,10 +170,10 @@ test_that("a young outbreak is flagged low-information", {
     prior = intercept_prior("constant(2.41)") +
       intercept_prior("constant(-0.67)", "sigma")
   )
-  expect_true(attr(summarise_cfr(fit), "cfr_low_information"))
+  expect_true(attr(cfrnow_summary(fit), "cfr_low_information"))
 })
 
-test_that("summarise_cfr() reports each stratum, strata columns first", {
+test_that("cfrnow_summary() reports each stratum, strata columns first", {
   skip_if_no_cmdstan()
   set.seed(22)
   a <- simulate_linelist(n = 800, cfr = 0.25, delay = LogNormal(2.4, 0.5))
@@ -179,7 +181,7 @@ test_that("summarise_cfr() reports each stratum, strata columns first", {
   a$site <- "A"
   b$site <- "B"
   cure <- as_epidist_cure_model(rbind(a, b))
-  s <- summarise_cfr(fit_quick(cure,
+  s <- cfrnow_summary(fit_quick(cure,
     prior = otd, formula = brms::bf(mu ~ site, prob ~ 0 + site)
   ))
   expect_identical(names(s)[1:2], c("site", "quantity"))
@@ -244,7 +246,7 @@ test_that("loss recovers the loss probability and the delays", {
       lognormal_prior(2.6, 0.2, -0.92, 0.375, prefix = "r"),
     iter = 1000
   )
-  s <- summarise_cfr(fit)
+  s <- cfrnow_summary(fit)
   q <- function(x) s[s$quantity == x, c("q2.5", "q97.5")]
 
   expect_true("loss" %in% s$quantity)
@@ -256,7 +258,7 @@ test_that("loss recovers the loss probability and the delays", {
   expect_gt(q("prob")$q97.5, 0.4)
   expect_lt(q("delay_mean")$q2.5, exp(2.0 + 0.5^2 / 2))
   expect_gt(q("delay_mean")$q97.5, exp(2.0 + 0.5^2 / 2))
-  expect_true(all(s$rhat < 1.05))
+  expect_lt(epidist::epidist_diagnostics(fit)$max_rhat, 1.05)
 })
 
 test_that("cases unresolved far beyond the delays still sample", {
@@ -279,10 +281,12 @@ test_that("cases unresolved far beyond the delays still sample", {
       mean_shape_prior(2.48, 0.5, 2.2, 0.33, prefix = "r"),
     iter = 1000
   )
-  s <- summarise_cfr(fit)
+  s <- cfrnow_summary(fit)
   # without the log-scale survival these cases stall the chain at its start
-  expect_true(all(s$rhat < 1.05))
-  expect_true(all(s$ess_bulk > 100))
+  expect_lt(epidist::epidist_diagnostics(fit)$max_rhat, 1.05)
+  expect_gt(min(posterior::summarise_draws(fit, "ess_bulk")$ess_bulk,
+    na.rm = TRUE
+  ), 100)
   expect_gt(s[s$quantity == "loss", "q50"], 0.02)
 })
 
@@ -303,7 +307,7 @@ test_that("an outcome-specific loss recovers a recovery-only loss", {
   one_sided <- fit_quick(as_epidist_cure_model(d, loss = "recovery"),
     prior = prior, iter = 1000
   )
-  s <- summarise_cfr(one_sided)
+  s <- cfrnow_summary(one_sided)
   expect_true("loss_recovery" %in% s$quantity)
   expect_false("loss_death" %in% s$quantity)
   expect_lt(s[s$quantity == "prob", "q2.5"], 0.4)
@@ -315,7 +319,7 @@ test_that("an outcome-specific loss recovers a recovery-only loss", {
   shared <- fit_quick(as_epidist_cure_model(d, loss = "shared"),
     prior = prior, iter = 1000
   )
-  expect_gt(summarise_cfr(shared)[1, "q2.5"], 0.4)
+  expect_gt(cfrnow_summary(shared)[1, "q2.5"], 0.4)
 })
 
 test_that("a cure fit compiles with primarycensored's C++ header", {
@@ -342,7 +346,7 @@ test_that("a cure fit compiles with primarycensored's C++ header", {
       prior = otd, backend = backend, chains = 1, iter = 800,
       refresh = 0, seed = 1
     )
-    s <- summarise_cfr(fit)
+    s <- cfrnow_summary(fit)
     s$q50[s$quantity == "prob"]
   }, numeric(1))
   expect_true(all(abs(cfr - 0.4) < 0.15))

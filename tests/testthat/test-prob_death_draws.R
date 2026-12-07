@@ -1,7 +1,7 @@
-test_that("posterior_prob_death rejects objects that are not cfrnow fits", {
-  expect_error(posterior_prob_death(1), "cfrnow model")
+test_that("cfrnow_prob_death_draws rejects objects that are not cfrnow fits", {
+  expect_error(cfrnow_prob_death_draws(1), "cfrnow model")
   expect_error(
-    posterior_prob_death(structure(list(), class = "brmsfit")),
+    cfrnow_prob_death_draws(structure(list(), class = "brmsfit")),
     "cfrnow model"
   )
 })
@@ -51,7 +51,7 @@ test_that(".pi_death allows a censored case to have been lost", {
   expect_equal(far[, 1], rep(0.4 * 0.1 / (0.4 * 0.1 + 0.6 * 0.3), 2))
 })
 
-test_that("posterior_prob_death gives 0/1 draws matching outcome on a fully resolved fit", {
+test_that("cfrnow_prob_death_draws gives 0/1 draws matching outcome on a fully resolved fit", {
   skip_if_no_cmdstan()
 
   set.seed(1)
@@ -63,7 +63,7 @@ test_that("posterior_prob_death gives 0/1 draws matching outcome on a fully reso
     refresh = 0, seed = 1
   )
 
-  pi <- posterior_prob_death(fit)
+  pi <- cfrnow_prob_death_draws(fit)
   cases <- .cfr_info(fit)$cases
   # one row per case and draw, with the case's columns first
   expect_s3_class(pi, "tbl_df")
@@ -81,7 +81,7 @@ test_that("posterior_prob_death gives 0/1 draws matching outcome on a fully reso
   )
 })
 
-test_that("posterior_prob_death gives an unresolved case's pi near prob or 0/1", {
+test_that("cfrnow_prob_death_draws gives an unresolved case's pi near prob or 0/1", {
   skip_if_no_cmdstan()
 
   set.seed(2)
@@ -95,7 +95,7 @@ test_that("posterior_prob_death gives an unresolved case's pi near prob or 0/1",
     refresh = 0, seed = 1
   )
 
-  pi <- posterior_prob_death(fit)
+  pi <- cfrnow_prob_death_draws(fit)
   cases <- .cfr_info(fit)$cases
   # rows run over draws within each case
   pi_mat <- matrix(pi$pi, ncol = nrow(cases))

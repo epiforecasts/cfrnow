@@ -10,13 +10,14 @@ S3method(epidist_model_prior,epidist_cure_model)
 S3method(epidist_stancode,epidist_cure_model)
 S3method(epidist_transform_data_model,epidist_cure_model)
 export(as_epidist_cure_model)
+export(cfrnow_cfr_draws)
+export(cfrnow_incidence_draws)
+export(cfrnow_prob_death_draws)
+export(cfrnow_summary)
 export(is_epidist_cure_model)
 export(new_epidist_cure_model)
-export(posterior_cumulative_incidence)
-export(posterior_prob_death)
 export(pp_check_cfr)
 export(simulate_linelist)
-export(summarise_cfr)
 importFrom(distspec,
   get_distribution,
   get_parameters,

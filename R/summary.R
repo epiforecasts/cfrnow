@@ -10,7 +10,7 @@ naive_cfr <- function(n_deaths, n_cases) {
 #' Correct the ascertained CFR for outcome-dependent ascertainment
 #'
 #' Shifts the logit-scale CFR draws by `-log(r)`; `r` = 1 leaves the CFR
-#' unchanged. See [summarise_cfr()] Details for the rationale.
+#' unchanged. See [cfrnow_summary()] Details for the rationale.
 #' @param logit_cfr Logit-scale CFR draws.
 #' @param ascertainment_ratio Ratio `r` of the ascertainment probability of
 #'   fatal to non-fatal cases.
@@ -20,14 +20,16 @@ naive_cfr <- function(n_deaths, n_cases) {
   stats::plogis(logit_cfr - log(ascertainment_ratio))
 }
 
-# Draws of each quantity in each stratum, as a draws_df with one column per
-# quantity and stratum, named `quantity[row]`.
-.cfr_quantities <- function(object, newdata, ascertainment_ratio = 1) {
+# Draws of each quantity in each stratum: a named list of ndraws x nstrata
+# matrices, using the posterior draws `ids` (NULL for all).
+.cfr_quantities <- function(object, newdata, ascertainment_ratio = 1,
+                            ids = NULL) {
   info <- .cfr_info(object)
   nd <- .with_addition_terms(newdata)
   linpred <- function(dpar, transform = TRUE) {
     brms::posterior_linpred(
-      object, newdata = nd, dpar = dpar, transform = transform
+      object,
+      newdata = nd, dpar = dpar, transform = transform, draw_ids = ids
     )
   }
   out <- list(
@@ -35,14 +37,16 @@ naive_cfr <- function(n_deaths, n_cases) {
       linpred("prob", transform = FALSE), ascertainment_ratio
     )
   )
-  delays <- as.data.frame(epidist::delay_summary_draws(object, newdata = nd))
+  delays <- as.data.frame(
+    epidist::delay_summary_draws(object, newdata = nd, draw_ids = ids)
+  )
   as_matrix <- function(x) matrix(x, ncol = nrow(newdata))
   delays <- delays[order(delays$.row, delays$.draw), ]
   out$delay_mean <- as_matrix(delays$mean)
   out$delay_sd <- as_matrix(delays$sd)
   if (isTRUE(info$use_recovery)) {
     rfam <- info$recovery_family
-    rdpars <- brms::brmsfamily(rfam)$dpars
+    rdpars <- epidist::epidist_family_dist(rfam)$dpars
     pars <- lapply(stats::setNames(rdpars, rdpars), function(dp) {
       as.vector(linpred(paste0("r", dp)))
     })
@@ -56,23 +60,72 @@ naive_cfr <- function(n_deaths, n_cases) {
     nm <- c(loss = "loss", dloss = "loss_death", rloss = "loss_recovery")[dpar]
     out[[nm]] <- linpred(dpar)
   }
-  cols <- unlist(lapply(names(out), function(q) {
-    m <- out[[q]]
-    colnames(m) <- paste0(q, "[", seq_len(ncol(m)), "]")
-    list(m)
-  }), recursive = FALSE)
-  res <- as.data.frame(do.call(cbind, cols), check.names = FALSE)
-  dr <- posterior::as_draws_df(object)
-  res$.chain <- dr$.chain
-  res$.iteration <- dr$.iteration
-  res$.draw <- dr$.draw
-  posterior::as_draws_df(res)
+  return(out)
+}
+
+.check_ascertainment_ratio <- function(ascertainment_ratio) {
+  ok <- checkmate::test_number(ascertainment_ratio, finite = TRUE) &&
+    ascertainment_ratio > 0
+  if (!ok) {
+    cli::cli_abort(
+      "{.arg ascertainment_ratio} must be a single positive number."
+    )
+  }
+  return(invisible(ascertainment_ratio))
+}
+
+#' Posterior draws of the CFR and delays of a cure model
+#'
+#' Gives posterior draws of the corrected CFR (`prob`), the mean and standard
+#' deviation of the onset-to-death delay (`delay_mean`, `delay_sd`), those of
+#' the recovery delay for a two-outcome fit (`recovery_mean`, `recovery_sd`),
+#' and the probability of being lost to follow-up for a fit with `loss`
+#' (`loss`, or `loss_death` and `loss_recovery`), in each stratum.
+#' [cfrnow_summary()] summarises them.
+#'
+#' @inheritParams cfrnow_summary
+#' @inheritParams cfrnow_prob_death_draws
+#' @return A `tibble` with one row per stratum, quantity and draw: the strata
+#'   columns first, then `.row` (the stratum), `.chain`, `.iteration`,
+#'   `.draw`, `quantity` and `value`.
+#' @family postprocess
+#' @export
+#' @examples
+#' \dontrun{
+#' ll <- simulate_linelist(
+#'   n = 500, cfr = 0.4, delay = distspec::LogNormal(2.4, 0.5)
+#' )
+#' cure <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
+#' fit <- epidist::epidist(cure, chains = 2, cores = 2)
+#' cfrnow_cfr_draws(fit, ndraws = 100)
+#' }
+cfrnow_cfr_draws <- function(object, newdata = NULL, ndraws = NULL,
+                             ascertainment_ratio = 1) {
+  .cfr_info(object)
+  .check_ascertainment_ratio(ascertainment_ratio)
+  ids <- .cfr_draw_ids(object, ndraws)
+  strata <- as.data.frame(newdata %||% .covariate_patterns(object))
+  qs <- .cfr_quantities(object, strata, ascertainment_ratio, ids)
+  draws <- .cfr_draw_index(object, ids)
+  nd <- nrow(draws)
+  out <- lapply(names(qs), function(q) {
+    row <- rep(seq_len(nrow(strata)), each = nd)
+    tibble::tibble(
+      strata[row, , drop = FALSE],
+      .row = row,
+      draws[rep(seq_len(nd), times = nrow(strata)), ],
+      quantity = q,
+      value = as.vector(qs[[q]])
+    )
+  })
+  return(do.call(rbind, out))
 }
 
 #' Summarise a mixture-cure CFR fit
 #'
 #' Reports the corrected CFR and the onset-to-death delay (mean and sd, in days)
-#' as posterior quantiles with convergence diagnostics (`rhat`, `ess_bulk`). A
+#' as posterior means and quantiles, from [cfrnow_cfr_draws()].
+#' Check convergence with [epidist::epidist_diagnostics()]. A
 #' fit with `loss` also reports the estimated probability of being lost
 #' to follow-up, as `loss`, or as `loss_death` and `loss_recovery` when the two
 #' outcomes have their own. The
@@ -103,7 +156,6 @@ naive_cfr <- function(n_deaths, n_cases) {
 #'
 #' The delay summaries come from [epidist::delay_summary_draws()] in each
 #' stratum, and those of the recovery delay from [epidist::add_summaries()].
-#' Use [epidist::delay_summary_draws()] directly for the draws themselves.
 #'
 #' @param object A cfrnow model fitted with [epidist::epidist()].
 #' @param newdata A data frame of strata, with the variables of the model's
@@ -123,7 +175,7 @@ naive_cfr <- function(n_deaths, n_cases) {
 #'   It carries `naive_cfr`, `n_cases`, `n_deaths`, `cfr_prior_sd`,
 #'   `cfr_low_information` and `ascertainment_ratio` attributes.
 #'   `cfr_low_information` is `NA` when there is more than one stratum.
-#' @family fit
+#' @family postprocess
 #' @examples
 #' \dontrun{
 #' ll <- simulate_linelist(
@@ -131,42 +183,28 @@ naive_cfr <- function(n_deaths, n_cases) {
 #' )
 #' cure <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
 #' fit <- epidist::epidist(cure, chains = 1)
-#' summarise_cfr(fit)
+#' cfrnow_summary(fit)
 #' # fatal cases twice as likely to be ascertained as non-fatal ones
-#' summarise_cfr(fit, ascertainment_ratio = 2)
+#' cfrnow_summary(fit, ascertainment_ratio = 2)
 #' }
 #' @export
-summarise_cfr <- function(object, newdata = NULL,
-                          probs = c(0.025, 0.5, 0.975),
-                          info_tol = 0.9, ascertainment_ratio = 1) {
+cfrnow_summary <- function(object, newdata = NULL,
+                           probs = c(0.025, 0.5, 0.975),
+                           info_tol = 0.9, ascertainment_ratio = 1) {
   .cfr_info(object)
-  if (!is.numeric(ascertainment_ratio) || length(ascertainment_ratio) != 1 ||
-        !is.finite(ascertainment_ratio) || ascertainment_ratio <= 0) {
-    stop("`ascertainment_ratio` must be a single positive number.",
-      call. = FALSE
-    )
-  }
+  .check_ascertainment_ratio(ascertainment_ratio)
   strata <- as.data.frame(newdata %||% .covariate_patterns(object))
   qs <- .cfr_quantities(object, strata, ascertainment_ratio)
   qcols <- paste0("q", probs * 100)
-  sm <- posterior::summarise_draws(
-    qs,
-    mean = mean,
-    stats::setNames(lapply(probs, function(p) {
-      function(x) stats::quantile(x, p, names = FALSE)
-    }), qcols),
-    rhat = posterior::rhat, ess_bulk = posterior::ess_bulk
-  )
-  sm <- as.data.frame(sm)
-  quantity <- sub("\\[[0-9]+\\]$", "", sm$variable)
-  stratum <- as.integer(sub("^.*\\[([0-9]+)\\]$", "\\1", sm$variable))
-  order_rows <- order(match(quantity, unique(quantity)), stratum)
-  sm <- sm[order_rows, ]
-  out <- cbind(
-    strata[stratum[order_rows], , drop = FALSE],
-    quantity = quantity[order_rows],
-    sm[setdiff(names(sm), "variable")]
-  )
+  out <- do.call(rbind, lapply(names(qs), function(q) {
+    m <- qs[[q]]
+    quantiles <- t(apply(m, 2, stats::quantile, probs = probs, names = FALSE))
+    colnames(quantiles) <- qcols
+    cbind(
+      strata, quantity = q, mean = colMeans(m),
+      as.data.frame(quantiles)
+    )
+  }))
   rownames(out) <- NULL
 
   # Weak identification is a single-CFR diagnostic: undo the shift and measure
@@ -176,7 +214,7 @@ summarise_cfr <- function(object, newdata = NULL,
   low_info <- NA
   if (nrow(strata) == 1) {
     prob_obs <- stats::plogis(
-      stats::qlogis(posterior::extract_variable(qs, "prob[1]")) +
+      stats::qlogis(qs$prob[, 1]) +
         log(ascertainment_ratio)
     )
     low_info <- !is.na(prior_sd) && stats::sd(prob_obs) > info_tol * prior_sd
@@ -189,13 +227,13 @@ summarise_cfr <- function(object, newdata = NULL,
   attr(out, "cfr_prior_sd") <- prior_sd
   attr(out, "cfr_low_information") <- low_info
   attr(out, "ascertainment_ratio") <- ascertainment_ratio
-  out
+  return(out)
 }
 
 #' Prior sd of `prob` implied by a logit-scale Normal prior on its intercept
 #'
 #' Integrates the (0, 1)-scale sd from the `prob` intercept prior so
-#' [summarise_cfr()] can flag when the posterior is barely tighter than the
+#' [cfrnow_summary()] can flag when the posterior is barely tighter than the
 #' prior. Returns `NA` when the prior is not a `normal(mean, sd)` on the prob
 #' intercept.
 #' @param prior A `brmsprior`.

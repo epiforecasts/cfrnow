@@ -110,11 +110,11 @@ library(brms)
 onset_to_death <- prior(normal(2.41, 0.2), class = "Intercept") +
   prior(normal(-0.67, 0.3), class = "Intercept", dpar = "sigma")
 fit <- epidist::epidist(cure, prior = onset_to_death)
-summarise_cfr(fit)
-#>     quantity   mean   q2.5    q50  q97.5  rhat ess_bulk
-#> 1       prob  0.560  0.505  0.560  0.615 1.001     3100
-#> 2 delay_mean 12.700 11.600 12.700 13.900 1.000     3300
-#> 3   delay_sd  7.100  6.200  7.000  8.200 1.000     3000
+cfrnow_summary(fit)
+#>     quantity   mean   q2.5    q50  q97.5
+#> 1       prob  0.560  0.505  0.560  0.615
+#> 2 delay_mean 12.700 11.600 12.700 13.900
+#> 3   delay_sd  7.100  6.200  7.000  8.200
 ```
 
 Swap the family, fix the delay with `constant()` priors (the
@@ -151,8 +151,8 @@ fit (it reduces to the naive ratio with the delay as a nuisance).
 Your line list needs `onset_date` and `death_date` (`NA` for cases that
 have not died). Optional `onset_lower`/`onset_upper` widen the onset
 censoring, and a `recovery_date` column switches on the two-outcome fit
-that also times recoveries. `summarise_cfr()` reports `rhat`/`ess_bulk`
-(and `recovery_mean`/`_sd` when recoveries are used) and flags
+that also times recoveries. `cfrnow_summary()` reports
+`recovery_mean`/`_sd` when recoveries are used, and flags
 `cfr_low_information` when the CFR posterior has barely moved from its
 prior, which is expected early on, when the estimate is prior-driven.
 

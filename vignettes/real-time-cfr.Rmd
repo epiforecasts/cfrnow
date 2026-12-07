@@ -38,7 +38,7 @@ The case fatality ratio often changes during an outbreak, as the population affe
 This vignette looks at two estimates of the CFR for each week of onset:
 
 - `prob`, the probability of death that the fitted model gives a case from that week, estimated by `epidist::epidist()`;
-- the predicted fatal fraction, the fraction of that week's cases expected to die given what has been observed about them so far, built from `posterior_prob_death()`.
+- the predicted fatal fraction, the fraction of that week's cases expected to die given what has been observed about them so far, built from `cfrnow_prob_death_draws()`.
 
 We compare them on a simulated outbreak whose CFR rises late.
 One model has a constant `prob`; in the other, `prob` follows a random walk over onset weeks.
@@ -118,7 +118,7 @@ fit_random_walk <- fit(early, random_walk)
 
 A cfrnow fit is a brms model, which brms tools work on.
 `brms::posterior_epred(fit, dpar = "prob")` gives the draws of `prob` for every case.
-`posterior_prob_death()` gives the draws of each case's probability of death.
+`cfrnow_prob_death_draws()` gives the draws of each case's probability of death.
 A recorded death counts as 1.
 A case still unresolved at the cut-off has its `prob` updated by the time passed since symptom onset: the longer ago symptoms began, the lower its probability.
 
@@ -137,7 +137,7 @@ weekly_estimates <- function(fit, cure) {
     week = rep(cases$week, each = nrow(prob)), prob = as.vector(prob)
   )[, .(prob = mean(prob)), by = .(draw, week)]
   # one row per case and draw, with the case's columns first
-  pi <- as.data.table(posterior_prob_death(fit))
+  pi <- as.data.table(cfrnow_prob_death_draws(fit))
   nowcast <- pi[, .(nowcast = mean(rbinom(.N, 1, pi))),
     by = .(draw = .draw, week)
   ]
@@ -237,7 +237,7 @@ More follow-up has narrowed it, to `r interval("late", "random walk", "prob", 11
 ## Other settings
 
 In other settings only the data preparation and the `epidist::epidist()` call change.
-The code for the weekly estimates stays the same, because `posterior_prob_death()` reads the fit's own settings:
+The code for the weekly estimates stays the same, because `cfrnow_prob_death_draws()` reads the fit's own settings:
 
 - With recorded recoveries (a `recovery_date` column), an unresolved case's probability is updated with both delays.
   It moves towards 0 or 1 sooner, which makes the recent weeks lean less on `prob`.

@@ -22,10 +22,11 @@ reference:
   - epidist_delay_family.cfrnow_family
 - title: Summarise and check
   contents:
-  - summarise_cfr
+  - cfrnow_summary
+  - cfrnow_cfr_draws
   - pp_check_cfr
-  - posterior_prob_death
-  - posterior_cumulative_incidence
+  - cfrnow_prob_death_draws
+  - cfrnow_incidence_draws
 - title: Simulation
   contents:
   - simulate_linelist

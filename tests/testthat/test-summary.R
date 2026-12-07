@@ -23,17 +23,17 @@ test_that(".ascertainment_adjust shifts the CFR the documented way", {
   )
 })
 
-test_that("summarise_cfr() rejects an invalid ascertainment_ratio", {
+test_that("cfrnow_summary() rejects an invalid ascertainment_ratio", {
   stub <- structure(list(family = list(cfrnow = list())), class = "brmsfit")
   for (bad in list(0, -1, NA_real_, Inf, c(1, 2), "1")) {
     expect_error(
-      summarise_cfr(stub, ascertainment_ratio = bad),
+      cfrnow_summary(stub, ascertainment_ratio = bad),
       "positive number"
     )
   }
 })
 
-test_that("summarise_cfr() applies the ascertainment correction to a real fit", {
+test_that("cfrnow_summary() applies the ascertainment correction to a real fit", {
   skip_if_no_cmdstan()
 
   set.seed(1)
@@ -45,15 +45,15 @@ test_that("summarise_cfr() applies the ascertainment correction to a real fit", 
     refresh = 0, seed = 1
   )
 
-  base <- summarise_cfr(fit)
-  down <- summarise_cfr(fit, ascertainment_ratio = 2)
-  up <- summarise_cfr(fit, ascertainment_ratio = 0.5)
+  base <- cfrnow_summary(fit)
+  down <- cfrnow_summary(fit, ascertainment_ratio = 2)
+  up <- cfrnow_summary(fit, ascertainment_ratio = 0.5)
 
   cfr_med <- function(s) s[s$quantity == "prob", "q50"]
   expect_lt(cfr_med(down), cfr_med(base))
   expect_gt(cfr_med(up), cfr_med(base))
   # the default leaves the CFR untouched
-  expect_equal(cfr_med(summarise_cfr(fit, ascertainment_ratio = 1)), cfr_med(base))
+  expect_equal(cfr_med(cfrnow_summary(fit, ascertainment_ratio = 1)), cfr_med(base))
   expect_equal(attr(down, "ascertainment_ratio"), 2)
 
   # the weak-identification flag reflects the fit, not the ascertainment lens
@@ -62,7 +62,7 @@ test_that("summarise_cfr() applies the ascertainment correction to a real fit", 
     attr(base, "cfr_low_information")
   )
   # epidist's delay summaries work without naming the family, and match
-  # summarise_cfr() for an intercept-only delay
+  # cfrnow_summary() for an intercept-only delay
   delays <- epidist::delay_summary_draws(fit)
   expect_true(all(c("mean", "sd") %in% names(delays)))
   delay_mean <- base[base$quantity == "delay_mean", "q50"]
@@ -71,11 +71,11 @@ test_that("summarise_cfr() applies the ascertainment correction to a real fit", 
 
 test_that("post-processing rejects an object that is not a cfrnow fit", {
   msg <- "must be a cfrnow model"
-  expect_error(summarise_cfr(data.frame()), msg)
+  expect_error(cfrnow_summary(data.frame()), msg)
   # the object is checked before the other arguments
-  expect_error(summarise_cfr(data.frame(), ascertainment_ratio = -1), msg)
-  expect_error(posterior_prob_death(data.frame()), msg)
-  expect_error(posterior_cumulative_incidence(data.frame()), msg)
+  expect_error(cfrnow_summary(data.frame(), ascertainment_ratio = -1), msg)
+  expect_error(cfrnow_prob_death_draws(data.frame()), msg)
+  expect_error(cfrnow_incidence_draws(data.frame()), msg)
   expect_error(pp_check_cfr(data.frame()), msg)
 })
 

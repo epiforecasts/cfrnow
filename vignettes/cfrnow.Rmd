@@ -75,7 +75,7 @@ For a lognormal delay, the `Intercept` is the meanlog and the `sigma` intercept 
 `prob` is on the logit scale, and its prior matters because `prob` is weakly identified early on.
 Here `normal(-0.75, 0.48)` matches a `Beta(6.6, 13.4)`, with mean 0.33.
 Any prior you leave out takes the cfrnow default (see `?epidist_model_prior.epidist_cure_model`).
-`summarise_cfr()` reports the corrected CFR and the delay moments (days) with convergence diagnostics.
+`cfrnow_summary()` reports the corrected CFR and the delay moments (days). `epidist::epidist_diagnostics()` checks convergence.
 
 ```{r fit, eval = FALSE}
 onset_to_death <- brms::prior(normal(2.41, 0.2), class = "Intercept") +
@@ -84,11 +84,11 @@ fit <- epidist::epidist(cure,
   prior = onset_to_death +
     brms::prior(normal(-0.75, 0.48), class = "Intercept", dpar = "prob")
 )
-summarise_cfr(fit)
+cfrnow_summary(fit)
 ```
 
 The corrected `prob` sits above the naive ratio and, with enough resolved deaths,
-covers the true 0.55. `summarise_cfr()` also carries a `cfr_low_information` attribute,
+covers the true 0.55. `cfrnow_summary()` also carries a `cfr_low_information` attribute,
 `TRUE` when the CFR posterior has barely moved from its prior, which is expected
 very early in an outbreak, when the estimate is prior-driven.
 
@@ -209,7 +209,7 @@ epidist::epidist(cure,
 ## Recovery timing
 
 If the line list has a `recovery_date` column, the cure model is the two-outcome mixture-cure model that also times recoveries.
-`summarise_cfr()` reports them as `recovery_mean`/`recovery_sd`.
+`cfrnow_summary()` reports them as `recovery_mean`/`recovery_sd`.
 The recovery delay takes the death delay's family unless `as_epidist_cure_model()` is given a `recovery_family`.
 Its parameters are the death delay's with an `r` prefix, such as `rmu` and `rsigma`.
 

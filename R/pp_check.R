@@ -102,7 +102,7 @@
   fam <- info$family
   scale_dpar <- .scale_dpar(fam)
 
-  total <- posterior::ndraws(object)
+  total <- brms::ndraws(object)
   ids <- if (ndraws >= total) {
     seq_len(total)
   } else {

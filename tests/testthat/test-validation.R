@@ -64,10 +64,10 @@ test_that("a line list needs onset_date and death_date columns", {
 })
 
 test_that("post-processing rejects objects that are not cfrnow fits", {
-  expect_error(summarise_cfr(1), "cfrnow model")
-  expect_error(posterior_prob_death(1), "cfrnow model")
+  expect_error(cfrnow_summary(1), "cfrnow model")
+  expect_error(cfrnow_prob_death_draws(1), "cfrnow model")
   stub <- structure(list(family = brms::lognormal()), class = "brmsfit")
-  expect_error(summarise_cfr(stub), "cfrnow model")
+  expect_error(cfrnow_summary(stub), "cfrnow model")
 })
 
 test_that("as_epidist_cure_model rejects data outside a bounded delay", {

@@ -1,5 +1,5 @@
-test_that("posterior_cumulative_incidence rejects objects that are not cfrnow fits", {
-  expect_error(posterior_cumulative_incidence(1), "cfrnow model")
+test_that("cfrnow_incidence_draws rejects objects that are not cfrnow fits", {
+  expect_error(cfrnow_incidence_draws(1), "cfrnow model")
 })
 
 test_that(".daily_hazards divides each day's incidence by the cases at risk", {
@@ -45,7 +45,7 @@ test_that(".with_addition_terms fills only the missing response variables", {
   expect_true(all(c("y", "swindow") %in% names(nd)))
 })
 
-test_that("posterior_cumulative_incidence is consistent with prob and the hazards", {
+test_that("cfrnow_incidence_draws is consistent with prob and the hazards", {
   skip_if_no_cmdstan()
 
   set.seed(3)
@@ -65,7 +65,7 @@ test_that("posterior_cumulative_incidence is consistent with prob and the hazard
   groups <- data.frame(group = c("a", "b"))
   times <- 0:60
 
-  ci <- posterior_cumulative_incidence(fit, groups, times = times)
+  ci <- cfrnow_incidence_draws(fit, groups, times = times)
   # newdata's columns first, then epidist's draw columns
   expect_identical(names(ci), c(
     "group", ".row", ".chain", ".iteration", ".draw", "time", "outcome",
@@ -93,7 +93,7 @@ test_that("posterior_cumulative_incidence is consistent with prob and the hazard
   )
 
   # the cause-specific hazards rebuild the cumulative incidence day by day
-  h <- posterior_cumulative_incidence(fit, groups,
+  h <- cfrnow_incidence_draws(fit, groups,
     times = 0:9, type = "hazard"
   )
   pick <- function(x, out, t) x$value[x$outcome == out & x$time == t]
@@ -107,16 +107,16 @@ test_that("posterior_cumulative_incidence is consistent with prob and the hazard
 
   # by default, one curve per distinct covariate pattern in the fitted data
   expect_equal(
-    sort(unique(posterior_cumulative_incidence(fit, times = 5)$.row)), 1:2
+    sort(unique(cfrnow_incidence_draws(fit, times = 5)$.row)), 1:2
   )
 
   # covariates only, no response columns, is enough for newdata
   expect_no_error(
-    posterior_cumulative_incidence(fit, data.frame(group = "a"), times = 5)
+    cfrnow_incidence_draws(fit, data.frame(group = "a"), times = 5)
   )
 })
 
-test_that("posterior_cumulative_incidence returns death only without recorded recoveries", {
+test_that("cfrnow_incidence_draws returns death only without recorded recoveries", {
   skip_if_no_cmdstan()
 
   set.seed(4)
@@ -128,8 +128,8 @@ test_that("posterior_cumulative_incidence returns death only without recorded re
     refresh = 0, seed = 1
   )
   nd <- fit$data[1, ]
-  cs <- posterior_cumulative_incidence(fit, nd, times = 0:5, type = "hazard")
-  sub <- posterior_cumulative_incidence(fit, nd,
+  cs <- cfrnow_incidence_draws(fit, nd, times = 0:5, type = "hazard")
+  sub <- cfrnow_incidence_draws(fit, nd,
     times = 0:5,
     type = "subdistribution_hazard"
   )

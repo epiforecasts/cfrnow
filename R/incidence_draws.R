@@ -37,6 +37,7 @@
 #'   cause-specific hazard or `"subdistribution_hazard"`.
 #' @param pwindow Width of the onset window, in days, that the delays are
 #'   censored over. Defaults to a single day.
+#' @inheritParams cfrnow_prob_death_draws
 #' @return A `tibble` with one row per posterior draw, row of `newdata`, time
 #'   and outcome, following the conventions of
 #'   [epidist::delay_parameter_draws()]. The covariates in `newdata` come first,
@@ -57,11 +58,11 @@
 #' groups <- data.frame(group = c("a", "b"))
 #'
 #' # cumulative incidence of death by day 7, 14 and 28 in each group
-#' ci <- posterior_cumulative_incidence(fit, groups, times = c(7, 14, 28))
+#' ci <- cfrnow_incidence_draws(fit, groups, times = c(7, 14, 28))
 #' aggregate(value ~ group + time, ci, stats::median)
 #'
 #' # cause-specific hazard ratio of death, group b vs a, over time
-#' h <- posterior_cumulative_incidence(fit, groups,
+#' h <- cfrnow_incidence_draws(fit, groups,
 #'   times = 0:28,
 #'   type = "hazard"
 #' )
@@ -70,17 +71,17 @@
 #' a$hr <- b$value / a$value
 #' aggregate(hr ~ time, a, stats::median)
 #' }
-#' @family fit
+#' @family postprocess
 #' @export
-posterior_cumulative_incidence <- function(object, newdata = NULL,
-                                           times = NULL,
-                                           type = c(
-                                             "cumulative_incidence",
-                                             "hazard",
-                                             "subdistribution_hazard"
-                                           ),
-                                           pwindow = 1) {
+cfrnow_incidence_draws <- function(object, newdata = NULL, ndraws = NULL,
+                                   times = NULL,
+                                   type = c(
+                                     "cumulative_incidence", "hazard",
+                                     "subdistribution_hazard"
+                                   ),
+                                   pwindow = 1) {
   info <- .cfr_info(object)
+  ids <- .cfr_draw_ids(object, ndraws)
   type <- match.arg(type)
   newdata <- .with_addition_terms(newdata %||% .covariate_patterns(object))
   # the model's own columns are placeholders, so only covariates are returned
@@ -93,7 +94,7 @@ posterior_cumulative_incidence <- function(object, newdata = NULL,
   lp <- function(dpar) {
     brms::posterior_linpred(object,
       newdata = newdata, dpar = dpar,
-      transform = TRUE
+      transform = TRUE, draw_ids = ids
     )
   }
   # a hazard on day t needs the cumulative incidence at t + 1 as well
@@ -122,7 +123,7 @@ posterior_cumulative_incidence <- function(object, newdata = NULL,
   }
 
   # draws vary fastest, then rows of newdata, then times
-  draws <- epidist::epidist_draw_index(object)
+  draws <- .cfr_draw_index(object, ids)
   nd <- nrow(draws)
   nrows <- nrow(newdata)
   draw <- rep(seq_len(nd), times = nrows * length(times))
@@ -137,7 +138,7 @@ posterior_cumulative_incidence <- function(object, newdata = NULL,
       value = as.vector(values[[name]])
     )
   })
-  do.call(rbind, out)
+  return(do.call(rbind, out))
 }
 
 # Distinct covariate patterns among the fitted cases, from

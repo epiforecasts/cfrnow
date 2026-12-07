@@ -99,16 +99,16 @@ fit_partial <- fit_site(brms::bf(mu ~ 1, prob ~ (1 | site)))
 
 ## Reading the estimates
 
-For the complete-pool fit, `summarise_cfr()` reports a single `prob` row:
+For the complete-pool fit, `cfrnow_summary()` reports a single `prob` row:
 
 ```{r summary-pool}
-summarise_cfr(fit_pool)
+cfrnow_summary(fit_pool)
 ```
 
 For a grouped fit it reports one row per site and quantity, with the site in the first column:
 
 ```{r summary-grouped}
-summarise_cfr(fit_sep)
+cfrnow_summary(fit_sep)
 ```
 
 Collect those per-site CFR rows from the two grouped fits for the figure below;
@@ -116,7 +116,7 @@ the complete-pool fit supplies the shared mean.
 
 ```{r extract}
 cfr_rows <- function(fit, approach) {
-  s <- summarise_cfr(fit)
+  s <- cfrnow_summary(fit)
   r <- s[s$quantity == "prob", ]
   data.frame(
     approach = approach,
@@ -129,7 +129,7 @@ est <- rbind(cfr_rows(fit_sep, "no pool"), cfr_rows(fit_partial, "partial pool")
 est <- merge(est, sites[, c("site", "n", "cfr")], by = "site")
 names(est)[names(est) == "cfr"] <- "truth"
 
-s_pool <- summarise_cfr(fit_pool)
+s_pool <- cfrnow_summary(fit_pool)
 pool_mean <- s_pool$q50[s_pool$quantity == "prob"]
 ```
 

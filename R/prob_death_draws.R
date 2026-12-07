@@ -50,19 +50,25 @@
 #' `formula`, since the per-case parameters come from `posterior_linpred()`.
 #'
 #' @param object A cfrnow model fitted with [epidist::epidist()].
-#' @return A `tibble` with one row per case the fit kept and posterior draw,
-#'   following the conventions of [epidist::delay_parameter_draws()]. The
-#'   case's columns from [as_epidist_cure_model()] come first, then `.row`
-#'   (the case), `.chain`, `.iteration` and `.draw`, then `pi`, the
-#'   probability of death. Rows run over draws within each case.
+#' @param newdata Cases to give the probability of death for, as returned by
+#'   [as_epidist_cure_model()], with the variables of the model's formulas.
+#'   `NULL`, the default, uses the cases the model was fitted to.
+#' @param ndraws Number of posterior draws, or `NULL`, the default, for all of
+#'   them. A subset has `NA` chain and iteration, as in
+#'   [epidist::delay_parameter_draws()].
+#' @return A `tibble` with one row per case and posterior draw, following the
+#'   conventions of [epidist::delay_parameter_draws()]. The case's columns
+#'   come first, then `.row` (the case), `.chain`, `.iteration` and `.draw`,
+#'   then `pi`, the probability of death. Rows run over draws within each
+#'   case.
 #' @examples
 #' \dontrun{
 #' ll <- simulate_linelist(
 #'   n = 500, cfr = 0.4, delay = distspec::LogNormal(2.4, 0.5)
 #' )
 #' cure <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
-#' fit <- epidist::epidist(cure, chains = 1)
-#' pi <- posterior_prob_death(fit)
+#' fit <- epidist::epidist(cure, chains = 2, cores = 2)
+#' pi <- cfrnow_prob_death_draws(fit)
 #'
 #' # real-time CFR by onset week: draw each case's outcome from its pi, then
 #' # take the fatal fraction of the cases in each week
@@ -71,17 +77,30 @@
 #' by_week <- aggregate(fatal ~ .draw + week, pi, mean)
 #' aggregate(fatal ~ week, by_week, quantile, probs = c(0.025, 0.5, 0.975))
 #' }
-#' @family fit
+#' @family postprocess
 #' @export
-posterior_prob_death <- function(object) {
+cfrnow_prob_death_draws <- function(object, newdata = NULL, ndraws = NULL) {
   info <- .cfr_info(object)
-  d <- info$cases
+  ids <- .cfr_draw_ids(object, ndraws)
   fam <- info$family
   scale_dpar <- .scale_dpar(fam)
-  # Work on the fitted patterns of cases, then expand to cases at the end.
-  pat <- object$data
+  # Work on the fitted patterns of cases and expand to cases at the end, or
+  # on the cases in `newdata` directly.
+  if (is.null(newdata)) {
+    d <- info$cases
+    pat <- object$data
+    case_row <- info$row
+  } else {
+    d <- as.data.frame(newdata)
+    pat <- .with_addition_terms(d)
+    case_row <- seq_len(nrow(d))
+  }
   lp <- function(dpar) {
-    brms::posterior_linpred(object, dpar = dpar, transform = TRUE)
+    brms::posterior_linpred(
+      object,
+      newdata = if (is.null(newdata)) NULL else pat,
+      dpar = dpar, transform = TRUE, draw_ids = ids
+    )
   }
   prob <- lp("prob")
   # Only a censored pattern needs its survivor functions; .pi_death() sets
@@ -95,7 +114,7 @@ posterior_prob_death <- function(object) {
         delay_max = delay_max
       )
     }
-    s
+    return(s)
   }
   s_d <- survivor(fam, "mu", scale_dpar, info$delay_max %||% Inf)
 
@@ -111,15 +130,40 @@ posterior_prob_death <- function(object) {
   pi_death <- .pi_death(prob, s_d, s_r, pat$outcome,
     loss_d = .ppc_loss(info, "death", lp),
     loss_r = loss_r
-  )[, info$row, drop = FALSE]
+  )[, case_row, drop = FALSE]
 
-  # posterior_linpred() returns draws in chain order, as epidist numbers them.
   nd <- nrow(pi_death)
   case <- rep(seq_len(nrow(d)), each = nd)
   out <- tibble::as_tibble(as.data.frame(d)[case, , drop = FALSE])
   out$.row <- case
-  draws <- epidist::epidist_draw_index(object)
+  draws <- .cfr_draw_index(object, ids)
   out[names(draws)] <- draws[rep(seq_len(nd), times = nrow(d)), ]
   out$pi <- as.vector(pi_death)
-  out
+  return(out)
+}
+
+# Posterior draws to use: all of them (NULL) or a sorted random subset of
+# `ndraws`, shared by every quantity computed from them.
+.cfr_draw_ids <- function(object, ndraws = NULL) {
+  total <- brms::ndraws(object)
+  if (is.null(ndraws)) {
+    return(NULL)
+  }
+  checkmate::assert_count(ndraws, positive = TRUE)
+  if (ndraws >= total) {
+    return(NULL)
+  }
+  return(sort(sample.int(total, ndraws)))
+}
+
+# Chain, iteration and draw of the draws in use, as epidist numbers them: a
+# subset has no chain or iteration.
+.cfr_draw_index <- function(object, ids = NULL) {
+  index <- epidist::epidist_draw_index(object)
+  if (is.null(ids)) {
+    return(index)
+  }
+  return(tibble::tibble(
+    .chain = NA_integer_, .iteration = NA_integer_, .draw = seq_along(ids)
+  ))
 }

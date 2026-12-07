@@ -62,10 +62,4 @@ pp_check_cfr(fit, type = "counts")
 pp_check_cfr(fit, type = "delay")
 }
 }
-\seealso{
-Other fit:
-\code{\link[=posterior_cumulative_incidence]{posterior_cumulative_incidence()}},
-\code{\link[=posterior_prob_death]{posterior_prob_death()}},
-\code{\link[=summarise_cfr]{summarise_cfr()}}
-}
 \concept{fit}
