@@ -78,3 +78,24 @@ test_that("post-processing rejects an object that is not a cfrnow fit", {
   expect_error(posterior_cumulative_incidence(data.frame()), msg)
   expect_error(pp_check_cfr(data.frame()), msg)
 })
+
+test_that("cfrnow_cfr_draws() and cfrnow_summary() leave diagnostics to epidist", {
+  skip_if_no_cmdstan()
+
+  set.seed(6)
+  ll <- simulate_linelist(n = 200, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+  fit <- epidist::epidist(as_epidist_cure_model(ll),
+    prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
+    backend = "cmdstanr", chains = 1, iter = 300, warmup = 150,
+    refresh = 0, seed = 1
+  )
+  draws <- cfrnow_cfr_draws(fit, ndraws = 25)
+  expect_s3_class(draws, "tbl_df")
+  expect_true(all(c(".draw", "quantity", "value") %in% names(draws)))
+  expect_identical(length(unique(draws$.draw)), 25L)
+  expect_setequal(unique(draws$quantity), c("prob", "delay_mean", "delay_sd"))
+
+  s <- cfrnow_summary(fit)
+  expect_false(any(c("rhat", "ess_bulk") %in% names(s)))
+  expect_identical(s$quantity, c("prob", "delay_mean", "delay_sd"))
+})

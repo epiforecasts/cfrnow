@@ -136,3 +136,17 @@ test_that("posterior_cumulative_incidence returns death only without recorded re
   expect_equal(unique(cs$outcome), "death")
   expect_equal(cs$value, sub$value)
 })
+
+test_that("cfrnow_incidence_draws() takes ndraws", {
+  skip_if_no_cmdstan()
+
+  set.seed(7)
+  ll <- simulate_linelist(n = 200, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+  fit <- epidist::epidist(as_epidist_cure_model(ll),
+    prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
+    backend = "cmdstanr", chains = 1, iter = 300, warmup = 150,
+    refresh = 0, seed = 1
+  )
+  inc <- cfrnow_incidence_draws(fit, times = 0:5, ndraws = 15)
+  expect_identical(length(unique(inc$.draw)), 15L)
+})

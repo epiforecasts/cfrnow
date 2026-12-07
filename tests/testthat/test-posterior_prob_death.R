@@ -119,3 +119,29 @@ test_that("posterior_prob_death gives an unresolved case's pi near prob or 0/1",
   dist_oldest <- abs(rowMeans(prob_draws) - rowMeans(pi_mat[, oldest, drop = FALSE]))
   expect_lt(mean(dist_newest), mean(dist_oldest))
 })
+
+test_that("cfrnow_prob_death_draws() takes ndraws and newdata", {
+  skip_if_no_cmdstan()
+
+  set.seed(5)
+  ll <- simulate_linelist(n = 200, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+  cutoff <- max(ll$onset_date) - 5
+  cure <- as_epidist_cure_model(ll, obs_time = cutoff)
+  fit <- epidist::epidist(cure,
+    prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
+    backend = "cmdstanr", chains = 1, iter = 300, warmup = 150,
+    refresh = 0, seed = 1
+  )
+
+  pi <- cfrnow_prob_death_draws(fit, ndraws = 20)
+  expect_identical(length(unique(pi$.draw)), 20L)
+  expect_identical(nrow(pi), nrow(cure) * 20L)
+
+  # newdata gives one row per draw for each of its cases
+  new_cases <- cure[c(1, 2, 3), ]
+  pn <- cfrnow_prob_death_draws(fit, newdata = new_cases, ndraws = 10)
+  expect_identical(nrow(pn), 30L)
+  expect_identical(sort(unique(pn$.row)), 1:3)
+  dead <- pn$outcome == .CURE_DEATH
+  expect_true(all(pn$pi[dead] == 1))
+})
