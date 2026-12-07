@@ -73,8 +73,7 @@ aggregate(fatal ~ week, by_week, quantile, probs = c(0.025, 0.5, 0.975))
 }
 \seealso{
 Other postprocess:
-\code{\link[=cfrnow_cfr_draws]{cfrnow_cfr_draws()}},
-\code{\link[=cfrnow_incidence_draws]{cfrnow_incidence_draws()}},
-\code{\link[=cfrnow_summary]{cfrnow_summary()}}
+\code{\link[=posterior_cumulative_incidence]{posterior_cumulative_incidence()}},
+\code{\link[=summarise_cfr]{summarise_cfr()}}
 }
 \concept{postprocess}

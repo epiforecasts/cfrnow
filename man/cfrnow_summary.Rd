@@ -89,8 +89,7 @@ cfrnow_summary(fit, ascertainment_ratio = 2)
 }
 \seealso{
 Other postprocess:
-\code{\link[=cfrnow_cfr_draws]{cfrnow_cfr_draws()}},
-\code{\link[=cfrnow_incidence_draws]{cfrnow_incidence_draws()}},
-\code{\link[=cfrnow_prob_death_draws]{cfrnow_prob_death_draws()}}
+\code{\link[=posterior_cumulative_incidence]{posterior_cumulative_incidence()}},
+\code{\link[=posterior_prob_death]{posterior_prob_death()}}
 }
 \concept{postprocess}

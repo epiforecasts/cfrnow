@@ -230,7 +230,7 @@
 #' pp_check_cfr(fit, type = "counts")
 #' pp_check_cfr(fit, type = "delay")
 #' }
-#' @family fit
+#' @family diagnostics
 #' @export
 pp_check_cfr <- function(object, type = c("counts", "delay"), ndraws = 100) {
   .cfr_info(object)

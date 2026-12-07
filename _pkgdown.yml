@@ -1,8 +1,11 @@
 url: https://epiforecasts.io/cfrnow/
 
 template:
-  bootstrap: 5
+  package: enwtheme
   math-rendering: mathjax
+
+development:
+  mode: auto
 
 navbar:
   structure:
@@ -33,21 +36,19 @@ articles:
   - faq
 
 reference:
-- title: Prepare and fit
+- title: Data preparation and model
+  desc: Preparing a line list for the cure model and specifying the model
   contents:
-  - as_epidist_cure_model
-  - new_epidist_cure_model
-  - is_epidist_cure_model
-  - epidist_newdata.epidist_cure_model
-  - epidist_model_prior.epidist_cure_model
-  - epidist_delay_family.cfrnow_family
-- title: Summarise and check
+  - has_concept("cure_model")
+- title: Post-processing
+  desc: Functions for summarising the CFR and outcome probabilities from a fit
   contents:
-  - cfrnow_summary
-  - cfrnow_cfr_draws
-  - pp_check_cfr
-  - cfrnow_prob_death_draws
-  - cfrnow_incidence_draws
+  - has_concept("postprocess")
+- title: Diagnostics
+  desc: Functions for checking a fit
+  contents:
+  - has_concept("diagnostics")
 - title: Simulation
+  desc: Tools for simulating line lists
   contents:
-  - simulate_linelist
+  - has_concept("simulate")

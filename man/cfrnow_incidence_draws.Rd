@@ -100,8 +100,7 @@ aggregate(hr ~ time, a, stats::median)
 }
 \seealso{
 Other postprocess:
-\code{\link[=cfrnow_cfr_draws]{cfrnow_cfr_draws()}},
-\code{\link[=cfrnow_prob_death_draws]{cfrnow_prob_death_draws()}},
-\code{\link[=cfrnow_summary]{cfrnow_summary()}}
+\code{\link[=posterior_prob_death]{posterior_prob_death()}},
+\code{\link[=summarise_cfr]{summarise_cfr()}}
 }
 \concept{postprocess}

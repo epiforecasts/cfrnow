@@ -62,4 +62,4 @@ pp_check_cfr(fit, type = "counts")
 pp_check_cfr(fit, type = "delay")
 }
 }
-\concept{fit}
+\concept{diagnostics}
