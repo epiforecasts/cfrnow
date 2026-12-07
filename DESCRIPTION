@@ -11,11 +11,11 @@ Description: Estimates a real-time case fatality ratio (CFR) from
     interval-censored onset-to-death delay; cases still alive at the
     observation cut-off are right-censored, which corrects the downward
     bias of the naive deaths / cases ratio in real time. The delay is
-    co-estimated with the censored delay distributions of 'primarycensored'
-    (Abbott et al. 2026) <doi:10.5281/zenodo.13632839>, which adjust for
-    interval censoring of both onset and death, building on Park et al.
-    (2024) <doi:10.1101/2024.01.12.24301247> and Charniga et al. (2024)
-    <doi:10.1371/journal.pcbi.1012520>.
+    co-estimated with the censored delay distributions of
+    'primarycensored' (Abbott et al. 2026) <doi:10.5281/zenodo.13632839>,
+    which adjust for interval censoring of both onset and death, building
+    on Park et al.  (2024) <doi:10.1101/2024.01.12.24301247> and Charniga
+    et al. (2024) <doi:10.1371/journal.pcbi.1012520>.
 License: MIT + file LICENSE
 URL: https://epiforecasts.io/cfrnow/,
     https://github.com/epiforecasts/cfrnow
@@ -49,12 +49,8 @@ VignetteBuilder:
 Remotes:
     epinowcast/epidist,
     epinowcast/primarycensored
-Additional_repositories:
-    https://stan-dev.r-universe.dev
-Config/Needs/website:
-    r-lib/pkgdown,
-    epinowcast/enwtheme
-Config/testthat/edition: 3
+Additional_repositories:https://stan-dev.r-universe.dev
+Config/Needs/website:r-lib/pkgdown, epinowcast/enwtheme
 Config/roxygen2/version: 8.1.0
 Config/testthat/edition: 3
 Encoding: UTF-8

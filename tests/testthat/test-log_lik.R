@@ -56,7 +56,8 @@ by_draw <- function(fun, ...) {
 ref_pmf <- function(y, pdist, pwindow, D = Inf, ...) {
   pmf <- by_draw(function(...) {
     return(primarycensored::dprimarycensored(
-      y, pdist, pwindow = pwindow, swindow = 1, D = D, ...
+      y, pdist,
+      pwindow = pwindow, swindow = 1, D = D, ...
     ))
   }, ...)
   return(pmf)
@@ -65,7 +66,8 @@ ref_pmf <- function(y, pdist, pwindow, D = Inf, ...) {
 ref_cdf <- function(y, pdist, pwindow, D = Inf, ...) {
   cdf <- by_draw(function(...) {
     return(primarycensored::pprimarycensored(
-      y, pdist, pwindow = pwindow, D = D, ...
+      y, pdist,
+      pwindow = pwindow, D = D, ...
     ))
   }, ...)
   return(cdf)

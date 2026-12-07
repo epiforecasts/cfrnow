@@ -30,7 +30,8 @@ schematic <- ggplot(cases, aes(y = case)) +
     data = unresolved, aes(x = end + 7, label = "?"), size = 4
   ) +
   annotate(
-    "text", x = cutoff, y = 4.45, label = "cut-off",
+    "text",
+    x = cutoff, y = 4.45, label = "cut-off",
     hjust = -0.1, size = 3.5
   ) +
   geom_point(aes(x = onset), shape = 21, fill = "white", size = 3) +
@@ -42,7 +43,8 @@ schematic <- ggplot(cases, aes(y = case)) +
   scale_shape_manual(values = c(Death = 4, Recovery = 17)) +
   scale_colour_epidist() +
   scale_x_continuous(
-    "Day of the outbreak", limits = c(0, cutoff + 8),
+    "Day of the outbreak",
+    limits = c(0, cutoff + 8),
     breaks = seq(0, cutoff, by = 10)
   ) +
   labs(y = NULL, colour = NULL, shape = NULL) +

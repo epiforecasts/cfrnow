@@ -181,7 +181,8 @@ test_that("a bounded recorded delay is rejected even when loss is modelled", {
 
 test_that(".prob_prior_sd is exact and leaves the random seed alone", {
   prior <- brms::prior_string(
-    "normal(0, 1.7)", class = "Intercept", dpar = "prob"
+    "normal(0, 1.7)",
+    class = "Intercept", dpar = "prob"
   )
   set.seed(1)
   before <- .Random.seed

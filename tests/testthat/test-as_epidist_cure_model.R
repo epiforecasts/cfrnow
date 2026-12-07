@@ -428,7 +428,8 @@ test_that("an obs_time vector of the wrong length is rejected", {
   )
   expect_error(
     as_epidist_cure_model(
-      ll, obs_time = as.Date(c("2026-01-10", "2026-01-30"))
+      ll,
+      obs_time = as.Date(c("2026-01-10", "2026-01-30"))
     ),
     "one date, one per row"
   )

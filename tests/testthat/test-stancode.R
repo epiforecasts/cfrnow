@@ -195,7 +195,8 @@ test_that("the generated model is valid Stan with reduce_sum threading", {
   for (cure in list(
     lognormal_cure(),
     as_epidist_cure_model(
-      ll, obs_time = max(ll$onset_date) - 5, loss = "shared"
+      ll,
+      obs_time = max(ll$onset_date) - 5, loss = "shared"
     )
   )) {
     code <- stancode_for(
