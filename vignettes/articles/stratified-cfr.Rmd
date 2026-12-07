@@ -42,7 +42,7 @@ Table: (\#tab:pooling)The three pooling models compared in this article.
 - For the large centres, the no-pool and partial-pool models give close estimates.
 - The complete-pool model's CFR is 0.47 (95% credible interval 0.43 to 0.51).
 - For the small centres, the partial-pool model pulls the estimates towards this shared mean.
-- The CFR and delay for each centre come from `summarise_cfr()` and `delay_summary_draws()`.
+- The CFR and delay for each centre come from `cfrnow_summary()` and `delay_summary_draws()`.
 
 ## What might I need to know before starting
 
@@ -57,7 +57,6 @@ The [epidist Ebola vignette](https://epidist.epinowcast.org/articles/ebola.html)
 library(cfrnow)
 library(epidist)
 library(brms)
-library(distspec)
 library(dplyr)
 library(tidyr)
 library(purrr)
@@ -81,14 +80,14 @@ sites <- tibble(
   n = c(450, 250, 20, 15, 15, 18),
   cfr = c(0.45, 0.50, 0.30, 0.65, 0.35, 0.60)
 )
-death_delay <- LogNormal(mean = 11, sd = 6.5)
-recovery_delay <- LogNormal(mean = 16, sd = 8)
+delay_mean <- c(death = 11, recovery = 16)
+delay_sd <- c(death = 6.5, recovery = 8)
 
 ll <- sites |>
   mutate(cases = map2(n, cfr, \(n, cfr) {
     simulate_linelist(
-      n = n, cfr = cfr, delay = death_delay,
-      recovery = recovery_delay, onset_days = 45
+      n = n, cfr = cfr, mean = delay_mean, sd = delay_sd,
+      onset_days = 45
     )
   })) |>
   select(site, cases) |>
@@ -125,29 +124,29 @@ fit_partial <- fit_site(bf(mu ~ 1, prob ~ (1 | site)))
 # Comparing the estimates
 
 This section compares each model's CFR by centre with the truth.
-For the complete-pool model, `summarise_cfr()` gives one CFR.
+For the complete-pool model, `cfrnow_summary()` gives one CFR.
 
 
 ``` r
-pool <- summarise_cfr(fit_pool)
+pool <- cfrnow_summary(fit_pool)
 pool
-#>        quantity       mean       q2.5        q50      q97.5      rhat ess_bulk
-#> 1          prob  0.4683482  0.4291891  0.4682973  0.5063791 1.0002566 2116.645
-#> 2    delay_mean 10.2682346  9.5827209 10.2418836 11.0533768 1.0003836 2078.878
-#> 3      delay_sd  5.8023257  5.0037966  5.7560095  6.8218278 0.9999936 2056.009
-#> 4 recovery_mean 16.7045238 15.7382231 16.6891368 17.8535005 0.9999124 2030.291
-#> 5   recovery_sd  9.1069576  7.9526599  9.0710256 10.4385822 1.0005423 2036.295
+#>        quantity       mean       q2.5        q50      q97.5
+#> 1          prob  0.4683482  0.4291891  0.4682973  0.5063791
+#> 2    delay_mean 10.2682346  9.5827209 10.2418836 11.0533768
+#> 3      delay_sd  5.8023257  5.0037966  5.7560095  6.8218278
+#> 4 recovery_mean 16.7045238 15.7382231 16.6891368 17.8535005
+#> 5   recovery_sd  9.1069576  7.9526599  9.0710256 10.4385822
 pool_cfr <- filter(pool, quantity == "prob")
 ```
 
 The complete-pool model's CFR is 0.47 (95% credible interval 0.43 to 0.51).
 
-For the no-pool and partial-pool models, `summarise_cfr()` gives one row per centre and quantity, with the centre first.
+For the no-pool and partial-pool models, `cfrnow_summary()` gives one row per centre and quantity, with the centre first.
 
 
 ``` r
 site_cfr <- list("no pool" = fit_sep, "partial pool" = fit_partial) |>
-  map(\(fit) filter(summarise_cfr(fit), quantity == "prob")) |>
+  map(\(fit) filter(cfrnow_summary(fit), quantity == "prob")) |>
   list_rbind(names_to = "approach")
 ```
 

@@ -17,7 +17,7 @@ The CFR often changes during an outbreak, as the population affected, the pathog
 Here we look at two estimates of the CFR for each week of onset:
 
 - `prob`, the cure model's probability of death for a case from that week;
-- the *predicted fatal fraction*, the fraction of that week's cases expected to die given what has been seen by the cut-off, from `posterior_prob_death()`.
+- the *predicted fatal fraction*, the fraction of that week's cases expected to die given what has been seen by the cut-off, from `cfrnow_prob_death_draws()`.
 
 We compare two models for `prob` (Table \@ref(tab:models)).
 
@@ -147,7 +147,7 @@ fit_random_walk <- fit(early, random_walk)
 This section turns each fit into weekly estimates of `prob` and the predicted fatal fraction.
 A cfrnow fit is a brms model, so `tidybayes` works on it.
 `add_linpred_draws(fit, dpar = "prob", transform = TRUE)` adds draws of `prob` for every case.
-`posterior_prob_death()` gives draws of each case's probability of death, with the case's columns first.
+`cfrnow_prob_death_draws()` gives draws of each case's probability of death, with the case's columns first.
 A recorded death counts as 1.
 For a case still unresolved at the cut-off, the longer ago its symptoms began, the lower its probability.
 
@@ -164,7 +164,7 @@ weekly_estimates <- function(fit, cure) {
     add_linpred_draws(fit, dpar = "prob", transform = TRUE) |>
     ungroup() |>
     summarise(prob = mean(prob), .by = c(.draw, week))
-  nowcast <- posterior_prob_death(fit) |>
+  nowcast <- cfrnow_prob_death_draws(fit) |>
     mutate(fatal = rbinom(n(), 1, pi)) |>
     summarise(nowcast = mean(fatal), .by = c(.draw, week))
   prob |>
@@ -251,7 +251,7 @@ Their cases are largely unresolved, which keeps their probabilities close to `pr
   It pulls the prediction for week 11 down to 0.34 (0.29 to 0.42).
 - The random walk's `prob` for week 11 is 0.45 (0.34 to 0.57).
   With few resolved cases in that week, it stays close to week 10, with a wide interval.
-  The prediction for week 11 is 0.42 (0.33 to 0.53).
+  The prediction for week 11 is 0.42 (0.33 to 0.54).
 
 # Estimates six weeks after the last onset
 
@@ -289,7 +289,7 @@ The random-walk model's predicted fatal fraction for week 11 is 0.52 (0.52 to 0.
 It is close to the realised fraction in every week, with almost no uncertainty.
 Deaths divided by cases has caught up with it.
 `prob` keeps an interval, because it estimates the underlying CFR.
-More follow-up has narrowed it, to 0.51 (0.43 to 0.59) for week 11.
+More follow-up has narrowed it, to 0.51 (0.44 to 0.59) for week 11.
 
 # Interpreting the two estimates
 
@@ -302,5 +302,5 @@ For the latest weeks it rests on the model's `prob` for those weeks.
 
 ::: {.alert .alert-primary}
 With recorded recoveries, loss to follow-up or per-case cut-offs, only the data preparation and the `epidist()` call change.
-`posterior_prob_death()` reads the fit's settings, so the weekly estimates work as before.
+`cfrnow_prob_death_draws()` reads the fit's settings, so the weekly estimates work as before.
 :::
