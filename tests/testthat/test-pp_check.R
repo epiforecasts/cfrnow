@@ -1,23 +1,30 @@
 test_that("pp_check_cfr rejects objects that are not cfrnow fits", {
-  expect_error(pp_check_cfr(1), "must come from fit_cfr")
+  expect_error(pp_check_cfr(1), "cfrnow model")
   expect_error(
     pp_check_cfr(structure(list(), class = "brmsfit")),
-    "must come from fit_cfr"
+    "cfrnow model"
   )
 })
 
-test_that(".cfr_horizon builds each case's horizon from its own cut-off", {
-  onset <- as.Date(c("2026-01-01", "2026-01-05"))
+test_that("pp_check() dispatches a cfrnow fit to pp_check_cfr() before brms", {
+  local_mocked_bindings(pp_check_cfr = function(object, ...) list(...))
+  family <- structure(
+    list(cfrnow = list()),
+    class = c("cfrnow_family", "customfamily", "brmsfamily", "family")
+  )
+  fit <- structure(
+    list(family = family),
+    class = c("epidist_fit", "brmsfit")
+  )
+  expect_identical(brms::pp_check(fit, type = "delay"), list(type = "delay"))
 
-  # per-case cut-offs: each case's horizon runs to its own, not the other's
-  obs_time <- as.Date(c("2026-01-10", "2026-01-30"))
-  expect_equal(.cfr_horizon(obs_time, onset), c(10, 26))
-
-  # a single shared cut-off still broadcasts to every case
-  expect_equal(.cfr_horizon(as.Date("2026-01-10"), onset), c(10, 6))
-
-  # NA (retrospective) means no truncation
-  expect_equal(.cfr_horizon(as.Date(c(NA, NA)), onset), c(Inf, Inf))
+  # an epidist fit of another model goes on to brms's method
+  other <- structure(
+    list(family = brms::lognormal()),
+    class = c("epidist_fit", "brmsfit")
+  )
+  called <- tryCatch(brms::pp_check(other), error = function(e) "brms")
+  expect_false(identical(called, list()))
 })
 
 test_that(".cfr_ppc_stats counts deaths and replays truncation", {
@@ -26,17 +33,19 @@ test_that(".cfr_ppc_stats counts deaths and replays truncation", {
   n <- 50
   loc <- matrix(2.4, nd, n) # meanlog
   sc <- matrix(0.5, nd, n) # sdlog
-  obs <- list(deaths = 30L, recoveries = NA_integer_, death_delays = c(5, 8, 12))
+  obs <- list(
+    deaths = 30L, recoveries = NA_integer_, death_delays = c(5, 8, 12)
+  )
 
   # every case fatal, no truncation: each draw yields n observed deaths
   all_fatal <- .cfr_ppc_stats(
     matrix(1, nd, n), loc, sc, rep(Inf, n), "lognormal",
     FALSE, NULL, NULL, NULL, obs
   )
-  expect_equal(nrow(all_fatal$counts), nd)
+  expect_identical(nrow(all_fatal$counts), as.integer(nd))
   expect_true(all(all_fatal$counts$n == n))
-  expect_equal(all_fatal$observed_counts$n, 30L)
-  expect_equal(nrow(all_fatal$observed_delays), 3L)
+  expect_identical(all_fatal$observed_counts$n, 30L)
+  expect_identical(nrow(all_fatal$observed_delays), 3L)
 
   # no fatal cases: no observed deaths anywhere
   none_fatal <- .cfr_ppc_stats(
@@ -44,7 +53,7 @@ test_that(".cfr_ppc_stats counts deaths and replays truncation", {
     FALSE, NULL, NULL, NULL, obs
   )
   expect_true(all(none_fatal$counts$n == 0))
-  expect_equal(nrow(none_fatal$delays), 0L)
+  expect_identical(nrow(none_fatal$delays), 0L)
 
   # a one-day horizon truncates almost every (long-delay) death away
   truncated <- .cfr_ppc_stats(
@@ -73,7 +82,7 @@ test_that(".cfr_ppc_stats draws weibull delays from a weibull, not a gamma", {
 
   observed_sd <- stats::sd(reps$delays$delay)
   expect_equal(observed_sd, weibull_sd, tolerance = 0.1)
-  expect_true(abs(observed_sd - gamma_sd) > 0.3)
+  expect_gt(abs(observed_sd - gamma_sd), 0.3)
 })
 
 test_that(".cfr_ppc_stats handles gamma delays and the recovery branch", {
@@ -94,7 +103,9 @@ test_that(".cfr_ppc_stats handles gamma delays and the recovery branch", {
     list(deaths = 20L, recoveries = 10L, death_delays = 1:4)
   )
   expect_setequal(unique(two_outcome$counts$outcome), c("deaths", "recoveries"))
-  expect_setequal(two_outcome$observed_counts$outcome, c("deaths", "recoveries"))
+  expect_setequal(
+    two_outcome$observed_counts$outcome, c("deaths", "recoveries")
+  )
 })
 
 test_that(".cfr_ppc_stats draws each family from its own mu-form", {
@@ -107,7 +118,7 @@ test_that(".cfr_ppc_stats draws each family from its own mu-form", {
       family, FALSE, NULL, NULL, NULL,
       list(deaths = 1L, recoveries = NA_integer_, death_delays = 1)
     )
-    c(mean(reps$delays$delay), stats::sd(reps$delays$delay))
+    return(c(mean(reps$delays$delay), stats::sd(reps$delays$delay)))
   }
   # gamma and weibull take mu as the delay's mean; lognormal takes the meanlog.
   # The sd is what tells the families apart: all three share the mean here, so
@@ -150,29 +161,49 @@ test_that("the ppc plot helpers return ggplots", {
   expect_s3_class(.cfr_ppc_delay_plot(reps), "ggplot")
 })
 
-test_that("pp_check_cfr returns ggplots and reproduces the death count", {
-  testthat::skip_if_not_installed("cmdstanr")
-  testthat::skip_if_not_installed("ggplot2")
-  testthat::skip_if(
-    is.null(tryCatch(cmdstanr::cmdstan_version(), error = function(e) NULL)),
-    "cmdstan not installed"
+test_that("the ppc plots use epidist's theme and palette", {
+  skip_if_not_installed("ggplot2")
+  set.seed(3)
+  reps <- .cfr_ppc_stats(
+    matrix(0.4, 20, 50), matrix(2.4, 20, 50), matrix(0.5, 20, 50),
+    rep(30, 50), "lognormal", FALSE, NULL, NULL, NULL,
+    list(deaths = 15L, recoveries = NA_integer_, death_delays = c(5, 8, 12, 15))
   )
+  counts <- .cfr_ppc_counts_plot(reps)
+  delay <- .cfr_ppc_delay_plot(reps)
+  theme <- epidist::theme_epidist()
+  expect_identical(counts$theme$legend.position, theme$legend.position)
+  expect_identical(delay$theme$legend.position, theme$legend.position)
+  expect_identical(
+    counts$layers[[1]]$aes_params$fill, epidist::epidist_palette()[1]
+  )
+  expect_identical(
+    delay$layers[[1]]$aes_params$colour, epidist::epidist_palette()[1]
+  )
+})
+
+test_that("pp_check_cfr returns ggplots and reproduces the death count", {
+  skip_if_no_cmdstan()
+  testthat::skip_if_not_installed("ggplot2")
 
   set.seed(1)
-  ll <- simulate_linelist(n = 300, cfr = 0.4, delay = LogNormal(2.4, 0.5))
-  d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
-  fit <- fit_cfr(d,
-    delay = LogNormal(meanlog = Normal(2.4, 0.2), sdlog = Normal(0.5, 0.15)),
+  ll <- simulate_linelist(n = 300, cfr = 0.4, mean = 12.49, sd = 6.66)
+  d <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
+  fit <- epidist::epidist(as_epidist_cure_model(d),
+    prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
     backend = "cmdstanr", chains = 1, iter = 400, warmup = 200,
     refresh = 0, seed = 1
   )
 
   # the cut-off is recorded, one per case, so the check can replay the
   # real-time truncation
-  expect_false(anyNA(fit$cfrnow$obs_time))
-  expect_length(fit$cfrnow$obs_time, nrow(fit$data))
+  info <- .cfr_info(fit)
+  expect_false(anyNA(info$cases$obs_time))
+  expect_length(info$cases$obs_time, sum(fit$data$n))
   expect_s3_class(pp_check_cfr(fit, "counts", ndraws = 50), "ggplot")
   expect_s3_class(pp_check_cfr(fit, "delay", ndraws = 50), "ggplot")
+  # epidist_fit is the first class, so brms's generic reaches the cfrnow check
+  expect_s3_class(brms::pp_check(fit, type = "delay", ndraws = 50), "ggplot")
 
   # the observed death count should sit inside the posterior-predictive spread
   reps <- .cfr_replicate(fit, 200)
@@ -182,20 +213,16 @@ test_that("pp_check_cfr returns ggplots and reproduces the death count", {
   expect_lte(obs, stats::quantile(pd, 0.99))
 })
 
-test_that("fit_cfr and pp_check_cfr replay a per-site cut-off", {
-  testthat::skip_if_not_installed("cmdstanr")
+test_that("the fit and pp_check_cfr replay a per-site cut-off", {
+  skip_if_no_cmdstan()
   testthat::skip_if_not_installed("ggplot2")
-  testthat::skip_if(
-    is.null(tryCatch(cmdstanr::cmdstan_version(), error = function(e) NULL)),
-    "cmdstan not installed"
-  )
 
   set.seed(40)
   ll <- rbind(
-    cbind(simulate_linelist(n = 150, cfr = 0.4, delay = LogNormal(2.4, 0.5)),
+    cbind(simulate_linelist(n = 150, cfr = 0.4, mean = 12.49, sd = 6.66),
       site = "A"
     ),
-    cbind(simulate_linelist(n = 150, cfr = 0.4, delay = LogNormal(2.4, 0.5)),
+    cbind(simulate_linelist(n = 150, cfr = 0.4, mean = 12.49, sd = 6.66),
       site = "B"
     )
   )
@@ -204,39 +231,35 @@ test_that("fit_cfr and pp_check_cfr replay a per-site cut-off", {
   ll$site_cutoff[ll$site == "A"] <- max(ll$onset_date) - 15
   ll$site_cutoff[ll$site == "B"] <- max(ll$onset_date) - 5
 
-  d <- prepare_cfr_data(ll, obs_time = "site_cutoff")
-  fit <- fit_cfr(d,
-    delay = LogNormal(meanlog = Normal(2.4, 0.2), sdlog = Normal(0.5, 0.15)),
+  d <- as_epidist_cure_model(ll, obs_time = "site_cutoff")
+  fit <- epidist::epidist(as_epidist_cure_model(d),
+    prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
     backend = "cmdstanr", chains = 1, iter = 400, warmup = 200,
     refresh = 0, seed = 1
   )
 
   # each fitted case kept its own site's cut-off, not the later of the two
-  expect_equal(length(unique(fit$cfrnow$obs_time)), 2L)
+  expect_length(unique(.cfr_info(fit)$cases$obs_time), 2L)
   expect_s3_class(pp_check_cfr(fit, "counts", ndraws = 50), "ggplot")
 })
 
 test_that("pp_check_cfr works when a formula covariate has missing values", {
-  testthat::skip_if_not_installed("cmdstanr")
+  skip_if_no_cmdstan()
   testthat::skip_if_not_installed("ggplot2")
-  testthat::skip_if(
-    is.null(tryCatch(cmdstanr::cmdstan_version(), error = function(e) NULL)),
-    "cmdstan not installed"
-  )
 
   set.seed(30)
-  ll <- simulate_linelist(n = 200, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+  ll <- simulate_linelist(n = 200, cfr = 0.4, mean = 12.49, sd = 6.66)
   ll$age_group <- sample(c("young", "old"), nrow(ll), replace = TRUE)
   ll$age_group[c(5, 40)] <- NA
-  d <- prepare_cfr_data(ll,
-    obs_time = max(ll$onset_date) - 5, covariates = "age_group"
+  d <- as_epidist_cure_model(ll,
+    obs_time = max(ll$onset_date) - 5
   )
 
   # brms drops the NA-covariate rows during fitting; pp_check_cfr() must still
   # be able to replay the real-time truncation on the rows it kept
-  fit <- suppressWarnings(fit_cfr(d,
-    delay = LogNormal(meanlog = Normal(2.4, 0.2), sdlog = Normal(0.5, 0.15)),
-    formula = brms::bf(mu ~ 1, cfr ~ age_group),
+  fit <- suppressWarnings(epidist::epidist(as_epidist_cure_model(d),
+    prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
+    formula = brms::bf(mu ~ 1, prob ~ age_group),
     backend = "cmdstanr", chains = 1, iter = 400, warmup = 200,
     refresh = 0, seed = 1
   ))
@@ -257,7 +280,7 @@ test_that("replicates work when the delay runs far past a tight bound", {
     list(deaths = 1L, recoveries = NA_integer_, death_delays = 1),
     mx = 6
   )
-  expect_equal(nrow(far$delays), nd * n)
+  expect_identical(nrow(far$delays), as.integer(nd * n))
   expect_lte(max(far$delays$delay), 5)
 
   # and they follow the distribution the likelihood gives them
@@ -271,16 +294,14 @@ test_that("replicates work when the delay runs far past a tight bound", {
 })
 
 test_that("replicates follow each case only as long as the data did", {
-  testthat::skip_if_not_installed("cmdstanr")
-  testthat::skip_if(
-    is.null(tryCatch(cmdstanr::cmdstan_version(), error = function(e) NULL)),
-    "cmdstan not installed"
-  )
+  skip_if_no_cmdstan()
 
   set.seed(42)
   ll <- simulate_linelist(
-    n = 400, cfr = 0.4, delay = LogNormal(2.0, 0.5),
-    recovery = LogNormal(2.6, 0.4)
+    n = 400,
+    cfr = 0.4,
+    mean = c(death = 8.37, recovery = 14.59),
+    sd = c(death = 4.46, recovery = 6.08)
   )
   # 40% of cases stop being followed two days after onset, so their outcome
   # never arrives
@@ -289,12 +310,12 @@ test_that("replicates follow each case only as long as the data did", {
   ll$seen[early] <- ll$onset_date[early] + 2
   ll$death_date[early] <- NA
   ll$recovery_date[early] <- NA
-  d <- prepare_cfr_data(ll,
+  d <- as_epidist_cure_model(ll,
     obs_time = max(ll$onset_date) - 5, last_contact_date = "seen"
   )
-  fit <- fit_cfr(d,
-    delay = LogNormal(Normal(2.0, 0.2), Normal(0.5, 0.15)),
-    recovery_delay = LogNormal(Normal(2.6, 0.2), Normal(0.4, 0.15)),
+  fit <- epidist::epidist(as_epidist_cure_model(d),
+    prior = lognormal_prior(2.0, 0.2, -0.69, 0.3) +
+      lognormal_prior(2.6, 0.2, -0.92, 0.375, prefix = "r"),
     backend = "cmdstanr", chains = 1, iter = 500, warmup = 250,
     refresh = 0, seed = 42
   )

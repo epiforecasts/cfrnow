@@ -1,0 +1,41 @@
+# ------------------------------------------------
+# CITATION.cff file created with {cffr} R package
+# See also: https://docs.ropensci.org/cffr/
+# ------------------------------------------------
+
+cff-version: 1.2.0
+message: 'To cite package "cfrnow" in publications use:'
+type: software
+license: MIT
+title: 'cfrnow: Real-Time Case Fatality Ratio via a Mixture-Cure Survival Model'
+version: 0.4.1.9000
+abstract: Estimates a real-time case fatality ratio (CFR) from line-list data using
+  a Bayesian mixture-cure survival model, registered as an 'epidist' model type so
+  the CFR and the onset-to-death delay both take 'brms' formulas. Each case is fatal
+  with probability equal to the CFR and, when fatal, dies at an interval-censored
+  onset-to-death delay; cases still alive at the observation cut-off are right-censored,
+  which corrects the downward bias of the naive deaths / cases ratio in real time.
+  The delay is co-estimated with the censored delay distributions of 'primarycensored'
+  (Abbott et al. 2026) <https://doi.org/10.5281/zenodo.13632839>, which adjust for
+  interval censoring of both onset and death, building on Park et al. (2024) <https://doi.org/10.1101/2024.01.12.24301247>
+  and Charniga et al. (2024) <https://doi.org/10.1371/journal.pcbi.1012520>.
+authors:
+- family-names: Funk
+  given-names: Sebastian
+  email: sebastian.funk@lshtm.ac.uk
+preferred-citation:
+  type: manual
+  title: 'cfrnow: Real-Time Case Fatality Ratio via a Mixture-Cure Survival Model'
+  authors:
+  - family-names: Funk
+    given-names: Sebastian
+    email: sebastian.funk@lshtm.ac.uk
+  year: '2026'
+  url: https://github.com/epiforecasts/cfrnow
+repository: https://epiforecasts.r-universe.dev/cfrnow
+repository-code: https://github.com/epiforecasts/cfrnow
+url: https://epiforecasts.io/cfrnow/
+contact:
+- family-names: Funk
+  given-names: Sebastian
+  email: sebastian.funk@lshtm.ac.uk

@@ -1,0 +1,143 @@
+name: check-cmdstan
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+# The Stan programs are generated from R, so a change under `R/**` can
+# break the syntax of every model without touching a `.stan` file. Both
+# paths therefore trigger the check.
+on:
+  push:
+    paths:
+      - '**.stan'
+      - 'R/**'
+    branches:
+      - main
+      - develop
+  schedule:
+    - cron: '5 4 * * 1'
+  pull_request:
+    paths:
+      - '**.stan'
+      - 'R/**'
+    branches:
+      - main
+      - develop
+  merge_group:
+  workflow_dispatch:
+
+jobs:
+  check-cmdstan:
+    if: "! contains(github.event.head_commit.message, '[ci skip]')"
+    runs-on: ubuntu-latest
+
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - name: cmdstan env vars
+        run: |
+          echo "CMDSTAN_PATH=${HOME}/.cmdstan" >> $GITHUB_ENV
+        shell: bash
+
+      - uses: actions/checkout@v7
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+          extra-repositories: 'https://epinowcast.r-universe.dev https://mrc-ide.r-universe.dev https://stan-dev.r-universe.dev'
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: |
+            local::.
+            any::testthat
+
+      - name: Install cmdstanr
+        run: |
+          install.packages(
+            "cmdstanr",
+            repos = c("https://stan-dev.r-universe.dev", getOption("repos"))
+          )
+        shell: Rscript {0}
+
+      - name: Install cmdstan
+        uses: epinowcast/actions/install-cmdstan@v1
+        with:
+          cmdstan-version: 'latest'
+          num-cores: 2
+
+      - name: Check model syntax
+        run: |
+          check <- function(data, ...) {
+            stancode <- epidist::epidist(
+              data = data, fn = brms::make_stancode, ...
+            )
+            mod <- cmdstanr::cmdstan_model(
+              stan_file = cmdstanr::write_stan_file(stancode), compile = FALSE
+            )
+            message <- capture.output(
+              mod$check_syntax(pedantic = FALSE),
+              type = "message"
+            )
+            stopifnot(
+              length(message) != 0 &&
+              all(message == "Stan program is syntactically correct")
+            )
+          }
+          set.seed(1)
+          ll <- cfrnow::simulate_linelist(
+            n = 100, cfr = 0.4, delay = distspec::LogNormal(2.4, 0.5),
+            recovery = distspec::LogNormal(2.6, 0.4)
+          )
+          cutoff <- max(ll$onset_date) - 5
+          deaths <- ll[, c("onset_date", "death_date")]
+          check(cfrnow::as_epidist_cure_model(deaths, obs_time = cutoff))
+          check(
+            cfrnow::as_epidist_cure_model(
+              ll, obs_time = cutoff, recovery_family = brms::weibull(),
+              loss = "shared", delay_max = 60
+            ),
+            family = epidist::Gamma(link = "log")
+          )
+        shell: Rscript {0}
+
+      - name: Test compiled Stan functions
+        run: testthat::test_local(filter = "stan", stop_on_failure = TRUE)
+        shell: Rscript {0}
+
+      - name: Create issue on failure
+        if: failure() && github.event_name == 'schedule'
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const title = 'Stan syntax check failed on scheduled run';
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'stan-check-failure'
+            });
+            if (issues.length === 0) {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title: title,
+                body: [
+                  'The weekly `check-cmdstan` workflow failed.',
+                  '',
+                  'This likely means an upstream dependency ' +
+                  '(e.g. primarycensored) changed its Stan ' +
+                  'function signatures.',
+                  '',
+                  `Run: ${context.serverUrl}/${context.repo.owner}` +
+                  `/${context.repo.repo}/actions/runs` +
+                  `/${context.runId}`,
+                  '',
+                  'This was opened by a bot. Please ping ' +
+                  '@sbfnk for any questions.'
+                ].join('\n'),
+                labels: ['stan-check-failure']
+              });
+            }

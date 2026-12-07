@@ -8,154 +8,202 @@ test_that("as_epidist_cure_model needs the model columns", {
   )
 })
 
-test_that("as_epidist_cure_model builds cure rows from prepare_cfr_data output", {
+test_that("as_epidist_cure_model builds cure rows from a line list", {
   ll <- data.frame(
     onset_date = as.Date("2026-01-01") + c(0, 1, 2),
     death_date = as.Date(c("2026-01-05", "2026-01-20", NA))
   )
-  d <- prepare_cfr_data(ll, obs_time = as.Date("2026-01-10"))
-  cure <- as_epidist_cure_model(d)
+  cure <- as_epidist_cure_model(ll, obs_time = as.Date("2026-01-10"))
   expect_s3_class(cure, "epidist_cure_model")
-  expect_equal(sum(cure$outcome == 1), d$n_deaths) # 1 observed death
-  expect_equal(sum(cure$outcome == 0), d$n_cens) # future death + survivor
-  expect_equal(nrow(cure), d$n_cases)
+  expect_false(attr(cure, "use_recovery"))
+  # one observed death; the later death and the survivor are unresolved
+  expect_identical(cure$outcome, c(1, 0, 0))
+  expect_error(
+    as_epidist_cure_model(cure, obs_time = as.Date("2026-01-10")),
+    "apply to a line list"
+  )
 })
 
-test_that("recovery dates produce timed-recovery rows flagged for two outcomes", {
+test_that("recovery dates give timed-recovery rows flagged as two-outcome", {
   ll <- data.frame(
     onset_date = as.Date("2026-01-01") + c(0, 1, 2),
     death_date = as.Date(c("2026-01-05", NA, NA)),
     recovery_date = as.Date(c(NA, "2026-01-08", NA))
   )
-  d <- prepare_cfr_data(ll, obs_time = as.Date("2026-01-10"))
-  cure <- as_epidist_cure_model(d)
+  cure <- as_epidist_cure_model(ll, obs_time = as.Date("2026-01-10"))
   expect_true(attr(cure, "use_recovery"))
-  expect_equal(sum(cure$outcome == 2), d$n_recovery) # timed recovery row
-  expect_equal(sum(cure$outcome == 1), d$n_deaths)
+  expect_identical(cure$outcome, c(1, 2, 0))
 })
 
-test_that("naive_cfr is deaths/cases, and NA when there are no cases", {
+test_that("naive_cfr is deaths over cases, and NA when there are no cases", {
   expect_equal(naive_cfr(3, 10), 0.3)
   expect_true(is.na(naive_cfr(0, 0)))
 })
 
 test_that(".prob_prior_sd reads a normal prob prior and is NA otherwise", {
   expect_true(is.na(.prob_prior_sd(brms::set_prior("beta(1, 1)", class = "b"))))
-  s <- .prob_prior_sd(.prob_prior_to_brms(Beta(1, 1)))
-  expect_true(is.finite(s) && s > 0 && s < 0.5) # (0,1)-scale prior sd
-})
-
-test_that(".delay_family_prior maps fixed params to constant priors", {
-  p <- .delay_family_prior(LogNormal(meanlog = 2.41, sdlog = 0.51))$prior
-  expect_true(all(grepl("^constant\\(", p$prior)))
-  loc <- as.numeric(sub("constant\\(([^)]+)\\)", "\\1", p$prior[p$dpar == ""]))
-  expect_equal(loc, 2.41, tolerance = 1e-6) # meanlog is identity-linked
-})
-
-test_that(".delay_family_prior maps Normal() params to normal priors and family", {
-  dd <- .delay_family_prior(LogNormal(
-    meanlog = Normal(2.4, 0.2),
-    sdlog = Normal(0.5, 0.15)
-  ))
-  expect_equal(dd$family$family, "lognormal")
-  expect_true(any(grepl("normal\\(2.4", dd$prior$prior)))
-  expect_error(.delay_family_prior(5), "distspec")
-})
-
-test_that(".prob_prior_to_brms turns a Beta into a logit-normal of matching sd", {
-  p <- .prob_prior_to_brms(Beta(1, 1)) # uniform: sd = 1/sqrt(12)
-  expect_equal(.prob_prior_sd(p), 1 / sqrt(12), tolerance = 0.03)
-  expect_error(.prob_prior_to_brms(Gamma(1, 1)), "Beta")
+  s <- .prob_prior_sd(
+    brms::prior_string("normal(0, 1.7)", class = "Intercept", dpar = "prob")
+  )
+  # the prior sd on the probability scale
+  expect_true(is.finite(s))
+  expect_gt(s, 0)
+  expect_lt(s, 0.5)
 })
 
 test_that("simulate_linelist requires a delay", {
-  expect_error(simulate_linelist(n = 5), "supply a `delay`")
+  expect_error(simulate_linelist(n = 5), "mean")
 })
 
-test_that("prepare_cfr_data requires onset_date and death_date columns", {
+test_that("a line list needs onset_date and death_date columns", {
   expect_error(
-    prepare_cfr_data(data.frame(death_date = as.Date("2026-01-05"))),
+    as_epidist_cure_model(data.frame(death_date = as.Date("2026-01-05"))),
     "onset_date"
   )
   expect_error(
-    prepare_cfr_data(data.frame(onset_date = as.Date("2026-01-01"))),
+    as_epidist_cure_model(data.frame(onset_date = as.Date("2026-01-01"))),
     "death_date"
   )
 })
 
-test_that("summary.cfrnow_fit rejects objects not from fit_cfr", {
-  expect_error(summary.cfrnow_fit(1), "fit_cfr")
+test_that("post-processing rejects objects that are not cfrnow fits", {
+  expect_error(cfrnow_summary(1), "cfrnow model")
+  expect_error(cfrnow_prob_death_draws(1), "cfrnow model")
+  stub <- structure(list(family = brms::lognormal()), class = "brmsfit")
+  expect_error(cfrnow_summary(stub), "cfrnow model")
 })
 
-test_that(".assert_within_max rejects data outside a bounded delay", {
-  cure <- as_epidist_cure_model(data.frame(
+test_that("as_epidist_cure_model rejects data outside a bounded delay", {
+  cases <- data.frame(
     y = c(5L, 40L, 10L, 90L),
     outcome = c(.CURE_DEATH, .CURE_DEATH, .CURE_RECOVERY, .CURE_CENSORED),
     pwindow = 1, swindow = 1
-  ))
-  expect_true(.assert_within_max(cure, Inf, Inf))
-  expect_error(.assert_within_max(cure, 30, Inf), "1 death\\(s\\)")
-  expect_error(.assert_within_max(cure, Inf, 5), "1 recovery\\(ies\\)")
+  )
+  expect_s3_class(as_epidist_cure_model(cases), "epidist_cure_model")
+  expect_error(
+    as_epidist_cure_model(cases, max_delay = c(death = 30)),
+    "1 death(s)",
+    fixed = TRUE
+  )
+  expect_error(
+    as_epidist_cure_model(cases, max_delay = c(recovery = 5)),
+    "1 recovery(ies)",
+    fixed = TRUE
+  )
 
   # a delay whose secondary window closes past the bound is rejected too: the
   # 40-day death needs a max of 41, and a wider secondary window needs more
-  expect_true(.assert_within_max(cure, 41, 95))
-  expect_error(.assert_within_max(cure, 40, 95), "1 death\\(s\\)")
-  wide <- cure
-  wide$swindow <- 2
-  expect_error(.assert_within_max(wide, 41, 95), "1 death\\(s\\)")
-
-  # a censored case beyond every bound cannot resolve in a two-outcome fit
-  expect_error(.assert_within_max(cure, 60, 60), "still unresolved")
-  # death-only: an unresolved case is simply a survivor, whatever its follow-up
-  attr(cure, "use_recovery") <- FALSE
-  expect_true(.assert_within_max(cure, 60, NULL))
-})
-
-test_that(".assert_loss_identified needs unresolved cases and timed recoveries", {
-  shared <- .loss_spec(Beta(1, 1))
-  both <- .loss_spec(list(death = Beta(1, 9), recovery = Beta(1, 3)))
-  one_sided <- .loss_spec(list(death = 0, recovery = Beta(1, 1)))
-
-  resolved <- as_epidist_cure_model(data.frame(
-    y = c(5L, 0L), outcome = c(.CURE_DEATH, .CURE_RESOLVED),
-    pwindow = 1, swindow = 1
-  ))
+  expect_s3_class(
+    as_epidist_cure_model(cases, max_delay = c(death = 41, recovery = 95)),
+    "epidist_cure_model"
+  )
   expect_error(
-    .assert_loss_identified(resolved, TRUE, shared), "still unresolved"
+    as_epidist_cure_model(cases, max_delay = c(death = 40, recovery = 95)),
+    "1 death(s)",
+    fixed = TRUE
+  )
+  wide <- cases
+  wide$swindow <- 2
+  expect_error(
+    as_epidist_cure_model(wide, max_delay = c(death = 41, recovery = 95)),
+    "1 death(s)",
+    fixed = TRUE
   )
 
-  censored <- as_epidist_cure_model(data.frame(
-    y = c(5L, 20L), outcome = c(.CURE_DEATH, .CURE_CENSORED),
+  # a censored case beyond every bound cannot resolve in a two-outcome fit
+  expect_error(
+    as_epidist_cure_model(cases, max_delay = c(death = 60, recovery = 60)),
+    "still unresolved"
+  )
+  # death-only: an unresolved case is simply a survivor, whatever its follow-up
+  death_only <- cases[cases$outcome != .CURE_RECOVERY, ]
+  expect_s3_class(
+    as_epidist_cure_model(death_only, max_delay = c(death = 60)),
+    "epidist_cure_model"
+  )
+})
+
+test_that("loss needs unresolved cases and timed recoveries", {
+  resolved <- data.frame(
+    y = c(5L, 0L, 8L), outcome = c(.CURE_DEATH, .CURE_RESOLVED, .CURE_RECOVERY),
     pwindow = 1, swindow = 1
-  ))
-  expect_true(.assert_loss_identified(censored, TRUE, shared))
-  expect_true(.assert_loss_identified(censored, TRUE, one_sided))
+  )
+  expect_error(
+    as_epidist_cure_model(resolved, loss = "shared"), "still unresolved"
+  )
+
+  censored <- data.frame(
+    y = c(5L, 20L, 8L),
+    outcome = c(.CURE_DEATH, .CURE_CENSORED, .CURE_RECOVERY),
+    pwindow = 1, swindow = 1
+  )
+  shared <- as_epidist_cure_model(censored, loss = "shared")
+  expect_identical(attr(shared, "loss_dpars"), "loss")
+  one_sided <- as_epidist_cure_model(censored, loss = "recovery")
+  expect_identical(attr(one_sided, "loss_dpars"), "rloss")
+  expect_identical(attr(one_sided, "loss_parts")$death, "0")
 
   expect_error(
-    .assert_loss_identified(censored, FALSE, shared), "timed by a `recovery_delay`"
+    as_epidist_cure_model(censored[1:2, ], loss = "shared"),
+    "recorded recoveries"
   )
   # both halves estimated: the data cannot say which outcome goes missing
   expect_warning(
-    .assert_loss_identified(censored, TRUE, both), "cannot tell apart"
+    as_epidist_cure_model(censored, loss = "both"), "cannot tell apart"
   )
+  expect_error(as_epidist_cure_model(censored, loss = "some"), "should be one")
 })
 
 test_that("a bounded recorded delay is rejected even when loss is modelled", {
-  cure <- as_epidist_cure_model(data.frame(
-    y = c(5L, 40L, 90L),
-    outcome = c(.CURE_DEATH, .CURE_DEATH, .CURE_CENSORED),
+  cases <- data.frame(
+    y = c(5L, 40L, 90L, 8L),
+    outcome = c(.CURE_DEATH, .CURE_DEATH, .CURE_CENSORED, .CURE_RECOVERY),
     pwindow = 1, swindow = 1
-  ))
+  )
   # being lost explains a case that outlives the bound with no outcome, but
   # never a death recorded past it
   expect_error(
-    .assert_within_max(cure, 30, Inf, unresolved = FALSE), "1 death\\(s\\)"
+    as_epidist_cure_model(cases, loss = "shared", max_delay = c(death = 30)),
+    "1 death(s)",
+    fixed = TRUE
   )
-  expect_true(.assert_within_max(cure, 41, Inf, unresolved = FALSE))
-  attr(cure, "use_recovery") <- TRUE
   expect_error(
-    .assert_within_max(cure, 41, 41, unresolved = TRUE), "still unresolved"
+    as_epidist_cure_model(cases, max_delay = c(death = 41, recovery = 41)),
+    "still unresolved"
   )
-  expect_true(.assert_within_max(cure, 41, 41, unresolved = FALSE))
+  expect_s3_class(
+    as_epidist_cure_model(cases,
+      loss = "shared", max_delay = c(death = 41, recovery = 41)
+    ),
+    "epidist_cure_model"
+  )
+})
+
+test_that(".prob_prior_sd is exact and leaves the random seed alone", {
+  prior <- brms::prior_string(
+    "normal(0, 1.7)",
+    class = "Intercept", dpar = "prob"
+  )
+  set.seed(1)
+  before <- .Random.seed
+  s1 <- .prob_prior_sd(prior)
+  expect_identical(.Random.seed, before)
+  expect_identical(.prob_prior_sd(prior), s1)
+})
+
+test_that("assert_epidist() rejects bad windows and counts", {
+  d <- data.frame(y = 5L, outcome = 1, pwindow = 1, swindow = 1, n = 1L)
+  d <- structure(d, class = c("epidist_cure_model", "data.frame"))
+  expect_null(assert_epidist(d))
+  bad <- d
+  bad$pwindow <- -1
+  expect_error(assert_epidist(bad))
+  bad <- d
+  bad$n <- NA
+  expect_error(assert_epidist(bad))
+})
+
+test_that("as_epidist_cure_model() validates its result", {
+  d <- data.frame(y = c(5L, -1L), outcome = 1, pwindow = 1, swindow = 1)
+  expect_error(as_epidist_cure_model(d))
 })

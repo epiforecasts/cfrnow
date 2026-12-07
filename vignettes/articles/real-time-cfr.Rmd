@@ -1,0 +1,306 @@
+---
+title: "Real-time CFR over time"
+description: "Estimate a CFR that changes during an outbreak"
+output:
+  bookdown::html_vignette2:
+    fig_caption: yes
+    code_folding: show
+pkgdown:
+  as_is: true
+---
+
+
+
+# Introduction
+
+The CFR often changes during an outbreak, as the population affected, the pathogen or the care available changes.
+Here we look at two estimates of the CFR for each week of onset:
+
+- `prob`, the cure model's probability of death for a case from that week;
+- the *predicted fatal fraction*, the fraction of that week's cases expected to die given what has been seen by the cut-off, from `cfrnow_prob_death_draws()`.
+
+We compare two models for `prob` (Table \@ref(tab:models)).
+
+
+
+Table: (\#tab:models)The two models for prob compared in this article.
+
+|Model       |prob formula                        |prob by week                                  |Latest weeks                      |
+|:-----------|:-----------------------------------|:---------------------------------------------|:---------------------------------|
+|Constant    |`prob ~ 1`                          |One CFR for every week                        |Get the average over the outbreak |
+|Random walk |`prob ~ s(week_factor, bs = "mrf")` |Each week's CFR stays close to its neighbours |Borrow from the weeks before them |
+
+
+
+## What are we going to do in this article
+
+1. Simulate an outbreak whose CFR rises from 0.25 to 0.5 in week 8.
+2. Fit the constant and random-walk models one week after the last onset.
+3. Turn the fits into weekly estimates of `prob` and the predicted fatal fraction.
+4. Refit the random walk six weeks after the last onset.
+
+## What you will learn
+
+- One week after the last onset, deaths divided by cases is 0.19 in the last week, against a realised fraction of 0.52.
+- The constant model's `prob` averages over the rise, so it pulls the prediction for the last week down to 0.34 (90% credible interval 0.29 to 0.42).
+- The random walk lets `prob` follow the rise, so the prediction for the last week is 0.42 (0.33 to 0.54).
+- Six weeks after the last onset, the predicted fatal fraction matches the realised fraction in every week, while `prob` keeps its uncertainty.
+
+## What might I need to know before starting
+
+Read `vignette("cfrnow")` first.
+The [model schematic](https://epiforecasts.io/cfrnow/articles/model.html#overview) shows why unresolved cases inform the CFR.
+
+## Packages used in this article
+
+
+``` r
+library(cfrnow)
+library(epidist)
+library(brms)
+library(dplyr)
+library(tidyr)
+library(purrr)
+library(ggplot2)
+library(tidybayes)
+```
+
+# Simulating an outbreak with a rising CFR
+
+We simulate an outbreak whose true CFR steps up part-way through.
+Onsets are spread over twelve weeks.
+The true CFR is 0.25 up to week 7 and 0.5 from week 8.
+The onset-to-death delay is lognormal with a mean of about 13 days.
+The simulation has deaths only, no loss to follow-up and one cut-off for all cases.
+
+
+``` r
+set.seed(20260930)
+n <- 1000
+onset_start <- as.Date("2026-01-01")
+true_cfr <- function(week) if_else(week >= 8, 0.5, 0.25)
+
+cases <- tibble(onset_day = sample.int(12 * 7, n, replace = TRUE) - 1) |>
+  mutate(
+    onset_date = onset_start + onset_day,
+    week = onset_day %/% 7,
+    fatal = runif(n) < true_cfr(week),
+    delay = floor(runif(n) + rlnorm(n, 2.41, 0.51)),
+    death_date = if_else(fatal, onset_date + delay, as.Date(NA))
+  )
+ll <- select(cases, onset_date, death_date)
+```
+
+<details><summary>Click to expand for code to summarise the truth by week</summary>
+
+
+``` r
+truth <- cases |>
+  summarise(realised = mean(fatal), .by = week) |>
+  mutate(true_cfr = true_cfr(week)) |>
+  arrange(week)
+```
+
+</details>
+
+# Fitting a constant and a random-walk model
+
+This section fits the two models in Table \@ref(tab:models) one week after the last onset.
+`as_epidist_cure_model()` classifies each case at the cut-off and returns one row per case, to which we add the onset week.
+In the random-walk model, each week's `prob` (on the logit scale) stays close to the weeks either side of it.
+The data decide how close.
+brms fits this as a Markov random field smooth (`bs = "mrf"`) whose neighbour list links each week to the next.
+
+
+``` r
+weeks <- 0:11
+prepare <- function(cut) {
+  as_epidist_cure_model(ll, obs_time = max(ll$onset_date) + cut) |>
+    mutate(
+      week = as.numeric(onset - onset_start) %/% 7,
+      week_factor = factor(week, levels = weeks)
+    )
+}
+neighbours <- weeks |>
+  map(\(w) as.character(intersect(c(w - 1, w + 1), weeks))) |>
+  set_names(weeks)
+random_walk <- bf(
+  mu ~ 1, prob ~ s(week_factor, bs = "mrf", xt = list(nb = neighbours))
+)
+# lognormal onset-to-death delay: meanlog and log(sdlog)
+onset_to_death <- prior(normal(2.4, 0.2), class = "Intercept") +
+  prior(normal(-0.69, 0.3), class = "Intercept", dpar = "sigma")
+fit <- function(cure, formula) {
+  epidist(
+    cure,
+    prior = onset_to_death, formula = formula,
+    backend = "cmdstanr", chains = 2, cores = 2, refresh = 0, seed = 1
+  )
+}
+early <- prepare(7)
+fit_constant <- fit(early, bf(mu ~ 1, prob ~ 1))
+fit_random_walk <- fit(early, random_walk)
+```
+
+# Weekly estimates from per-case draws
+
+This section turns each fit into weekly estimates of `prob` and the predicted fatal fraction.
+A cfrnow fit is a brms model, so `tidybayes` works on it.
+`add_linpred_draws(fit, dpar = "prob", transform = TRUE)` adds draws of `prob` for every case.
+`cfrnow_prob_death_draws()` gives draws of each case's probability of death, with the case's columns first.
+A recorded death counts as 1.
+For a case still unresolved at the cut-off, the longer ago its symptoms began, the lower its probability.
+
+For the predicted fatal fraction, we draw each case's outcome from its probability, once per posterior draw.
+We then take the fraction of fatal outcomes in each week.
+Its interval covers both the parameters and whether each unresolved case dies.
+
+<details><summary>Click to expand for code to build the weekly estimates</summary>
+
+
+``` r
+weekly_estimates <- function(fit, cure) {
+  prob <- cure |>
+    add_linpred_draws(fit, dpar = "prob", transform = TRUE) |>
+    ungroup() |>
+    summarise(prob = mean(prob), .by = c(.draw, week))
+  nowcast <- cfrnow_prob_death_draws(fit) |>
+    mutate(fatal = rbinom(n(), 1, pi)) |>
+    summarise(nowcast = mean(fatal), .by = c(.draw, week))
+  prob |>
+    left_join(nowcast, by = c(".draw", "week")) |>
+    pivot_longer(c(prob, nowcast), names_to = "quantity") |>
+    group_by(quantity, week) |>
+    median_qi(value, .width = 0.9) |>
+    select(quantity, week, median = value, lower = .lower, upper = .upper)
+}
+
+plot_weekly <- function(cut, cure) {
+  naive <- cure |>
+    as_tibble() |>
+    summarise(naive = mean(outcome == 1), .by = week)
+  # repeat the last week so the step also spans it
+  truth_step <- bind_rows(
+    truth, slice_tail(truth, n = 1) |> mutate(week = week + 1)
+  )
+  estimates |>
+    filter(cutoff == cut) |>
+    mutate(quantity = factor(
+      quantity,
+      levels = c("prob", "nowcast"),
+      labels = c("prob", "predicted fatal fraction")
+    )) |>
+    ggplot(aes(week)) +
+    geom_ribbon(aes(ymin = lower, ymax = upper, fill = quantity), alpha = 0.3) +
+    geom_line(aes(y = median, colour = quantity), linewidth = 0.8) +
+    geom_step(
+      data = truth_step, aes(x = week - 0.5, y = true_cfr),
+      direction = "hv", linetype = "dashed"
+    ) +
+    geom_point(data = truth, aes(y = realised), shape = 4, size = 2) +
+    geom_point(data = naive, aes(y = naive), colour = "grey50") +
+    facet_wrap(vars(model_name)) +
+    scale_colour_epidist() +
+    labs(x = "Onset week", y = "CFR", colour = NULL, fill = NULL) +
+    theme_epidist()
+}
+```
+
+</details>
+
+
+``` r
+set.seed(1)
+estimates <- bind_rows(
+  constant = weekly_estimates(fit_constant, early),
+  "random walk" = weekly_estimates(fit_random_walk, early),
+  .id = "model_name"
+) |>
+  mutate(cutoff = "early")
+```
+
+# Estimates one week after the last onset
+
+This section compares the two models with deaths divided by cases and the truth, one week after the last onset.
+
+(ref:early) Weekly CFR estimates one week after the last onset, median and 90% credible interval. Dashed: true CFR. Crosses: fraction of each week's cases that die. Grey points: deaths divided by cases at the cut-off.
+
+
+``` r
+plot_weekly("early", early)
+```
+
+<div class="figure">
+<img src="figures/real-time-cfr-early-1.png" alt="Weekly CFR estimates one week after the last onset from a constant and a random-walk model. The constant model's prob is flat. The random walk's prob rises after the step, with intervals widening towards the last week. The predicted fatal fraction matches the realised fractions up to week 7 under both models and, for the last two weeks, is pulled towards each model's prob."  />
+<p class="caption">(\#fig:early)(ref:early)</p>
+</div>
+
+
+
+Deaths divided by cases (grey) falls away in the last weeks, because most of their deaths have yet to happen (Figure \@ref(fig:early)).
+In week 11 it is 0.19, against the 0.52 of that week's cases that die.
+
+Up to week 7, the predicted fatal fraction is the same under the constant and random-walk models and has almost no uncertainty.
+Nearly every case from those weeks has died or has been followed long enough to be a near-certain survivor.
+The prediction is then the realised fraction.
+
+The two models differ most in weeks 10 and 11.
+Their cases are largely unresolved, which keeps their probabilities close to `prob`.
+
+- The constant model's `prob` of 0.34 (0.31 to 0.36) averages over the whole outbreak.
+  It pulls the prediction for week 11 down to 0.34 (0.29 to 0.42).
+- The random walk's `prob` for week 11 is 0.45 (0.34 to 0.57).
+  With few resolved cases in that week, it stays close to week 10, with a wide interval.
+  The prediction for week 11 is 0.42 (0.33 to 0.54).
+
+# Estimates six weeks after the last onset
+
+This section refits the random-walk model six weeks after the last onset.
+
+
+``` r
+late <- prepare(42)
+fit_random_walk_late <- fit(late, random_walk)
+```
+
+
+``` r
+estimates <- bind_rows(
+  estimates,
+  weekly_estimates(fit_random_walk_late, late) |>
+    mutate(model_name = "random walk", cutoff = "late")
+)
+```
+
+(ref:late) Weekly CFR estimates from the random-walk model six weeks after the last onset. Symbols as in Figure \@ref(fig:early).
+
+
+``` r
+plot_weekly("late", late)
+```
+
+<div class="figure">
+<img src="figures/real-time-cfr-late-1.png" alt="Weekly CFR estimates from the random-walk model six weeks after the last onset. The predicted fatal fraction equals the realised fraction in each week with almost no uncertainty, while prob keeps its intervals."  />
+<p class="caption">(\#fig:late)(ref:late)</p>
+</div>
+
+Five more weeks of follow-up give nearly every fatal case time to die.
+The random-walk model's predicted fatal fraction for week 11 is 0.52 (0.52 to 0.53), against a realised 0.52 (Figure \@ref(fig:late)).
+It is close to the realised fraction in every week, with almost no uncertainty.
+Deaths divided by cases has caught up with it.
+`prob` keeps an interval, because it estimates the underlying CFR.
+More follow-up has narrowed it, to 0.51 (0.44 to 0.59) for week 11.
+
+# Interpreting the two estimates
+
+This section sets out what each estimate answers.
+`prob` is the cure model's CFR for a case from that week.
+In the random-walk model, each week's value rests on that week's resolved cases and on its neighbours.
+
+The predicted fatal fraction estimates the fraction of that week's cases that die.
+For the latest weeks it rests on the model's `prob` for those weeks.
+
+::: {.alert .alert-primary}
+With recorded recoveries, loss to follow-up or per-case cut-offs, only the data preparation and the `epidist()` call change.
+`cfrnow_prob_death_draws()` reads the fit's settings, so the weekly estimates work as before.
+:::

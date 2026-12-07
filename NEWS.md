@@ -1,3 +1,55 @@
+# cfrnow (development version)
+
+## Breaking changes
+
+* Fit with `epidist::epidist(as_epidist_cure_model(d))`, like any epidist model.
+  `fit_cfr()`, its distspec priors, the `cfrnow_fit` class and its `print()` and `summary()` methods are removed.
+  `cfrnow_summary()` replaces `summary()`.
+  Priors are brms priors, with defaults from `epidist_model_prior()` and `epidist_family_prior()` (#72 @seabbs-bot).
+* `cfrnow_prob_death_draws()` and `cfrnow_incidence_draws()` return draws as a long tibble, with `.row`, `.chain`, `.iteration` and `.draw` columns (#72 @seabbs-bot).
+* `posterior_prob_death()`, `posterior_cumulative_incidence()` and `summarise_cfr()` are renamed `cfrnow_prob_death_draws()`, `cfrnow_incidence_draws()` and `cfrnow_summary()`, following epidist's and chronodist's draws functions.
+  The draws functions take `ndraws`, and `cfrnow_prob_death_draws()` takes `newdata`.
+  `cfrnow_cfr_draws()` gives the draws `cfrnow_summary()` summarises.
+  `cfrnow_summary()` no longer reports `rhat` and `ess_bulk`; use `epidist::epidist_diagnostics()` (#72 @seabbs-bot).
+* `simulate_linelist()` takes each delay's brms family, as `epidist::epidist()` does, with its `mean` and `sd`, one value or one per delay, and `max_delay`, as chronodist's `simulate_chronodist()` does.
+  distspec is no longer a dependency (#72 @seabbs-bot).
+* `prepare_cfr_data()` is removed.
+  `as_epidist_cure_model()` takes the line list, with `obs_time` and `last_contact_date`, and keeps its other columns for use in formulas (#72 @seabbs-bot).
+* `cfrnow_summary()` returns one row per stratum and quantity, with the strata columns first, as `epidist::epidist_strata()` gives them.
+  Each stratum has its own delay summaries (#72 @seabbs-bot).
+
+## New features
+
+* `as_epidist_cure_model()` takes `recovery_family`, `loss` and `max_delay`, one bound or one per delay (#72 @seabbs-bot).
+* `epidist::epidist_newdata()` builds `newdata` for a cure model (#72 @seabbs-bot).
+* `as_epidist_cure_model()` takes `primary`, the distribution of the onset within its censoring window: `"uniform"` or `"expgrowth"`, with the growth rate estimated as `pgrowth`, as in epidist's models (#72 @seabbs-bot).
+* `new_epidist_cure_model()` and `is_epidist_cure_model()` follow epidist's class constructor and check for each model (#72 @seabbs-bot).
+* `epidist::delay_summary_draws()` and other epidist post-processing work on cfrnow fits without naming the delay family (#72 @seabbs-bot).
+* Threading with `brms::threading()` now works (#72 @seabbs-bot).
+* `brms::log_lik()`, `brms::loo()` and `brms::waic()` work on cfrnow fits.
+  `brms::posterior_predict()` stops and points to `pp_check_cfr()` (#72 @seabbs-bot).
+* `pp_check()` on a cfrnow fit gives the checks of `pp_check_cfr()` (#72 @seabbs-bot).
+
+## Model and performance
+
+* Cases that share their delay, windows, outcome and covariates are fitted once, weighted by their count.
+  On 1000 simulated cases a gradient is about 7 times faster (#74 @seabbs-bot).
+* The Stan likelihood no longer uses `fmin()`, which hid NaN, and is tested against an R reference (#72 @seabbs-bot).
+* `simulate_linelist()` draws recorded delays with `primarycensored::rpcens()` (#72 @seabbs-bot).
+* The primary event Stan code comes from `epidist::epidist_primary_stancode()` and the censored delay functions from primarycensored (#72 @seabbs-bot).
+* `cfrnow_summary()` computes the delay mean and sd with `epidist::add_summaries()` (#72 @seabbs-bot).
+
+## Documentation
+
+* `pp_check_cfr()` and the vignette figures use `epidist::theme_epidist()` and `epidist::epidist_palette()` (#72 @seabbs-bot).
+* The README now follows the layout of `epidist`'s, with installation, resources and citation sections and a quickstart over the vignettes (#67 @seabbs-bot).
+* The docs follow `epidist`'s structure: getting started, the model and a FAQ as vignettes, and two case studies as articles. Pages that fit models are knitted by the render-vignettes workflow (#67 @seabbs-bot).
+* `vignette("model")` opens with a schematic of what the line list records and a table comparing cfrnow with simpler CFR estimators. Each figure in the vignettes and articles is described with its numbers (#67 @seabbs-bot).
+
+## Dependencies
+
+* epidist and primarycensored come from GitHub until their next releases (#72 @seabbs-bot).
+
 # cfrnow 0.4.1
 
 * `cfrnow` now needs `epidist` 1.0.0 and `brms` 2.23.0, both from CRAN, so it installs without the development versions of either.

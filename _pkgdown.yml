@@ -1,28 +1,57 @@
 url: https://epiforecasts.io/cfrnow/
 
 template:
-  bootstrap: 5
+  package: enwtheme
+  math-rendering: mathjax
+
+development:
+  mode: auto
+
+navbar:
+  structure:
+    left: [intro, faq, articles, reference, news]
+    right: [search, github, lightswitch]
+  components:
+    faq:
+      text: FAQ
+      href: articles/faq.html
+    articles:
+      text: Articles
+      menu:
+      - text: Stratified and partially pooled CFRs
+        href: articles/stratified-cfr.html
+      - text: Real-time CFR over time
+        href: articles/real-time-cfr.html
+      - text: The cfrnow model
+        href: articles/model.html
+      - text: How cfrnow builds on epidist
+        href: articles/building-on-epidist.html
 
 articles:
 - title: Articles
   navbar: ~
   contents:
   - cfrnow
-  - stratified-cfr
-  - real-time-cfr
+  - model
+  - articles/stratified-cfr
+  - articles/real-time-cfr
+  - articles/building-on-epidist
+  - faq
 
 reference:
-- title: Prepare and fit
+- title: Data preparation and model
+  desc: Preparing a line list for the cure model and specifying the model
   contents:
-  - prepare_cfr_data
-  - as_epidist_cure_model
-  - fit_cfr
-- title: Summarise and check
+  - has_concept("cure_model")
+- title: Post-processing
+  desc: Functions for summarising the CFR and outcome probabilities from a fit
   contents:
-  - summary.cfrnow_fit
-  - pp_check_cfr
-  - posterior_prob_death
-  - posterior_cumulative_incidence
+  - has_concept("postprocess")
+- title: Diagnostics
+  desc: Functions for checking a fit
+  contents:
+  - has_concept("diagnostics")
 - title: Simulation
+  desc: Tools for simulating line lists
   contents:
-  - simulate_linelist
+  - has_concept("simulate")
