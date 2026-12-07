@@ -1,31 +1,5 @@
-test_that("posterior_cumulative_incidence rejects objects that are not cfrnow fits", {
-  expect_error(posterior_cumulative_incidence(1), "must come from fit_cfr")
-})
-
-test_that(".delay_cdf matches primarycensored at each time", {
-  loc <- c(2.2, 2.6)
-  sc <- c(0.5, 0.4)
-  times <- c(0, 3, 10)
-  f <- .delay_cdf("lognormal", times, 1, loc, sc)
-  expect_equal(dim(f), c(2, 3))
-  for (k in seq_along(times)) {
-    expected <- primarycensored::pprimarycensored(
-      rep(times[k], 2), stats::plnorm,
-      pwindow = 1, L = -Inf, D = Inf, meanlog = loc, sdlog = sc,
-      check = FALSE
-    )
-    expect_equal(f[, k], expected)
-  }
-})
-
-test_that(".delay_cdf reaches 1 at a bounded delay's max", {
-  f <- .delay_cdf("lognormal", c(10, 15, 20), 1, 2.4, 0.5, delay_max = 15)
-  expected <- primarycensored::pprimarycensored(
-    10, stats::plnorm,
-    pwindow = 1, L = -Inf, D = 15, meanlog = 2.4, sdlog = 0.5
-  )
-  expect_equal(f[1, 1], expected)
-  expect_equal(f[1, 2:3], c(1, 1))
+test_that("cfrnow_incidence_draws rejects objects that are not cfrnow fits", {
+  expect_error(cfrnow_incidence_draws(1), "cfrnow model")
 })
 
 test_that(".daily_hazards divides each day's incidence by the cases at risk", {
@@ -71,25 +45,21 @@ test_that(".with_addition_terms fills only the missing response variables", {
   expect_true(all(c("y", "swindow") %in% names(nd)))
 })
 
-test_that("posterior_cumulative_incidence is consistent with prob and the hazards", {
-  testthat::skip_if_not_installed("cmdstanr")
-  testthat::skip_if(
-    is.null(tryCatch(cmdstanr::cmdstan_version(), error = function(e) NULL)),
-    "cmdstan not installed"
-  )
+test_that("cfrnow_incidence_draws is consistent with prob and the hazards", {
+  skip_if_no_cmdstan()
 
   set.seed(3)
   ll <- simulate_linelist(
-    n = 400, cfr = 0.4, delay = LogNormal(2.4, 0.5),
-    recovery = LogNormal(2.6, 0.4)
+    n = 400,
+    cfr = 0.4,
+    mean = c(death = 12.49, recovery = 14.59),
+    sd = c(death = 6.66, recovery = 6.08)
   )
   ll$group <- sample(c("a", "b"), nrow(ll), replace = TRUE)
-  d <- prepare_cfr_data(ll, obs_time = NULL, covariates = "group")
-  fit <- fit_cfr(d,
-    delay = LogNormal(meanlog = Normal(2.4, 0.2), sdlog = Normal(0.5, 0.15)),
-    recovery_delay = LogNormal(
-      meanlog = Normal(2.6, 0.2), sdlog = Normal(0.4, 0.15)
-    ),
+  d <- as_epidist_cure_model(ll, obs_time = NULL)
+  fit <- epidist::epidist(as_epidist_cure_model(d),
+    prior = lognormal_prior(2.4, 0.2, -0.69, 0.3) +
+      lognormal_prior(2.6, 0.2, -0.92, 0.375, prefix = "r"),
     formula = brms::bf(mu ~ 1, prob ~ group),
     backend = "cmdstanr", chains = 1, iter = 300, warmup = 150,
     refresh = 0, seed = 1
@@ -97,8 +67,12 @@ test_that("posterior_cumulative_incidence is consistent with prob and the hazard
   groups <- data.frame(group = c("a", "b"))
   times <- 0:60
 
-  ci <- posterior_cumulative_incidence(fit, groups, times = times)
-  expect_setequal(names(ci), c(".draw", "row", "time", "outcome", "value"))
+  ci <- cfrnow_incidence_draws(fit, groups, times = times)
+  # newdata's columns first, then epidist's draw columns
+  expect_identical(names(ci), c(
+    "group", ".row", ".chain", ".iteration", ".draw", "time", "outcome",
+    "value"
+  ))
   ndraws <- posterior::ndraws(fit)
   expect_equal(nrow(ci), ndraws * 2 * length(times) * 2)
 
@@ -106,7 +80,7 @@ test_that("posterior_cumulative_incidence is consistent with prob and the hazard
   recovery <- ci[ci$outcome == "recovery", ]
   # starts at 0, never decreases, and tends to prob (and 1 - prob) far out
   expect_true(all(death$value[death$time == 0] < 1e-6))
-  ordered <- death[order(death$.draw, death$row, death$time), ]
+  ordered <- death[order(death$.draw, death$.row, death$time), ]
   steps <- diff(ordered$value)[diff(ordered$time) == 1]
   expect_true(all(steps >= -1e-12))
   prob <- brms::posterior_linpred(fit,
@@ -121,7 +95,7 @@ test_that("posterior_cumulative_incidence is consistent with prob and the hazard
   )
 
   # the cause-specific hazards rebuild the cumulative incidence day by day
-  h <- posterior_cumulative_incidence(fit, groups,
+  h <- cfrnow_incidence_draws(fit, groups,
     times = 0:9, type = "hazard"
   )
   pick <- function(x, out, t) x$value[x$outcome == out & x$time == t]
@@ -135,36 +109,46 @@ test_that("posterior_cumulative_incidence is consistent with prob and the hazard
 
   # by default, one curve per distinct covariate pattern in the fitted data
   expect_equal(
-    sort(unique(posterior_cumulative_incidence(fit, times = 5)$row)), 1:2
+    sort(unique(cfrnow_incidence_draws(fit, times = 5)$.row)), 1:2
   )
 
   # covariates only, no response columns, is enough for newdata
   expect_no_error(
-    posterior_cumulative_incidence(fit, data.frame(group = "a"), times = 5)
+    cfrnow_incidence_draws(fit, data.frame(group = "a"), times = 5)
   )
 })
 
-test_that("posterior_cumulative_incidence returns death only without a recovery delay", {
-  testthat::skip_if_not_installed("cmdstanr")
-  testthat::skip_if(
-    is.null(tryCatch(cmdstanr::cmdstan_version(), error = function(e) NULL)),
-    "cmdstan not installed"
-  )
+test_that("cfrnow_incidence_draws returns death only without recorded recoveries", {
+  skip_if_no_cmdstan()
 
   set.seed(4)
-  ll <- simulate_linelist(n = 200, cfr = 0.4, delay = LogNormal(2.4, 0.5))
-  d <- prepare_cfr_data(ll, obs_time = NULL)
-  fit <- fit_cfr(d,
-    delay = LogNormal(meanlog = Normal(2.4, 0.2), sdlog = Normal(0.5, 0.15)),
+  ll <- simulate_linelist(n = 200, cfr = 0.4, mean = 12.49, sd = 6.66)
+  d <- as_epidist_cure_model(ll, obs_time = NULL)
+  fit <- epidist::epidist(as_epidist_cure_model(d),
+    prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
     backend = "cmdstanr", chains = 1, iter = 300, warmup = 150,
     refresh = 0, seed = 1
   )
   nd <- fit$data[1, ]
-  cs <- posterior_cumulative_incidence(fit, nd, times = 0:5, type = "hazard")
-  sub <- posterior_cumulative_incidence(fit, nd,
+  cs <- cfrnow_incidence_draws(fit, nd, times = 0:5, type = "hazard")
+  sub <- cfrnow_incidence_draws(fit, nd,
     times = 0:5,
     type = "subdistribution_hazard"
   )
   expect_equal(unique(cs$outcome), "death")
   expect_equal(cs$value, sub$value)
+})
+
+test_that("cfrnow_incidence_draws() takes ndraws", {
+  skip_if_no_cmdstan()
+
+  set.seed(7)
+  ll <- simulate_linelist(n = 200, cfr = 0.4, mean = 12.49, sd = 6.66)
+  fit <- epidist::epidist(as_epidist_cure_model(ll),
+    prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
+    backend = "cmdstanr", chains = 1, iter = 300, warmup = 150,
+    refresh = 0, seed = 1
+  )
+  inc <- cfrnow_incidence_draws(fit, times = 0:5, ndraws = 15)
+  expect_identical(length(unique(inc$.draw)), 15L)
 })

@@ -2,17 +2,23 @@
 % Please edit documentation in R/pp_check.R
 \name{pp_check_cfr}
 \alias{pp_check_cfr}
+\alias{pp_check.epidist_fit}
 \title{Posterior-predictive check for a cfrnow fit}
 \usage{
 pp_check_cfr(object, type = c("counts", "delay"), ndraws = 100)
+
+\method{pp_check}{epidist_fit}(object, ...)
 }
 \arguments{
-\item{object}{A \code{cfrnow_fit} from \code{\link[=fit_cfr]{fit_cfr()}}.}
+\item{object}{A cfrnow model fitted with \code{\link[epidist:epidist]{epidist::epidist()}}.}
 
 \item{type}{Which check to plot: \code{"counts"} (default) or \code{"delay"}.}
 
 \item{ndraws}{Number of posterior draws to replicate over. Defaults to 100,
 or fewer if the fit has fewer draws.}
+
+\item{...}{For a cfrnow fit, \code{type} and \code{ndraws}. For other \code{epidist}
+fits, passed on to \code{\link[brms:pp_check]{brms::pp_check()}}.}
 }
 \value{
 A \code{ggplot} object.
@@ -27,8 +33,9 @@ two-outcome fit), and the distribution of the observed onset-to-death delays.
 \details{
 The check reuses the fit's own posterior draws of the CFR and the delay, so
 it works for covariate and time-varying \code{prob ~ ...} fits as well as
-intercept-only ones. It needs the observation cut-off, which \code{\link[=fit_cfr]{fit_cfr()}}
-records when the data come from \code{\link[=prepare_cfr_data]{prepare_cfr_data()}}; each case's follow-up
+intercept-only ones. It needs the observation cut-off, which the model
+records when the data come from a line list passed to
+\code{\link[=as_epidist_cure_model]{as_epidist_cure_model()}}; each case's follow-up
 horizon is built from its own cut-off, so a per-case \code{obs_time} (e.g. one
 cut-off per reporting site) is replayed correctly. A retrospective fit
 (\code{obs_time = NULL}) has no truncation to replay, so every fatal case shows up
@@ -41,21 +48,18 @@ generative model, so it is left out.
 
 The check is stochastic: it subsamples posterior draws and simulates
 outcomes, so call \code{\link[=set.seed]{set.seed()}} beforehand for reproducible plots.
+
+\code{brms::pp_check()} on a cfrnow fit calls \code{pp_check_cfr()}.
 }
 \examples{
 \dontrun{
-ll <- simulate_linelist(n = 500, cfr = 0.4, delay = LogNormal(2.4, 0.5))
-d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
-fit <- fit_cfr(d, delay = LogNormal(Normal(2.4, 0.2), Normal(0.5, 0.15)))
+ll <- simulate_linelist(
+  n = 500, cfr = 0.4, mean = 12.49, sd = 6.64
+)
+cure <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
+fit <- epidist::epidist(cure, chains = 1)
 pp_check_cfr(fit, type = "counts")
 pp_check_cfr(fit, type = "delay")
 }
-}
-\seealso{
-Other fit:
-\code{\link[=fit_cfr]{fit_cfr()}},
-\code{\link[=posterior_cumulative_incidence]{posterior_cumulative_incidence()}},
-\code{\link[=posterior_prob_death]{posterior_prob_death()}},
-\code{\link[=summary.cfrnow_fit]{summary.cfrnow_fit()}}
 }
 \concept{fit}

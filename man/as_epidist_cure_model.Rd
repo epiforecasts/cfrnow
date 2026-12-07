@@ -2,29 +2,120 @@
 % Please edit documentation in R/cure_model.R
 \name{as_epidist_cure_model}
 \alias{as_epidist_cure_model}
-\title{Build an \code{epidist_cure_model} from a line list or \code{prepare_cfr_data()} output}
+\title{Prepare a line list for the cure model}
 \usage{
-as_epidist_cure_model(data)
+as_epidist_cure_model(
+  data,
+  obs_time = NULL,
+  last_contact_date = NULL,
+  recovery_family = NULL,
+  loss = c("none", "shared", "death", "recovery", "both"),
+  max_delay = Inf,
+  primary = c("uniform", "expgrowth")
+)
 }
 \arguments{
-\item{data}{Either the list returned by \code{\link[=prepare_cfr_data]{prepare_cfr_data()}} or a data frame
-already carrying \code{y}, \code{outcome}, \code{pwindow} and \code{swindow}.}
+\item{data}{A line list, as described in Details, or a data frame already
+carrying \code{y}, \code{outcome}, \code{pwindow} and \code{swindow}, and optionally \code{n}, the
+number of cases each row stands for (1 when absent).}
+
+\item{obs_time}{The cut-off: a single date, one date per row, or the name
+of a column of per-case dates, for data that reach the analyst at
+different times by site.
+\code{NULL}, the default, treats every case as not truncated.}
+
+\item{last_contact_date}{Optional name of a column holding the last date a
+case was known to be alive and unresolved.
+Such a case is censored there instead of at its cut-off.
+\code{NA} means followed to the cut-off.
+It is ignored for a case whose death or recovery was recorded.}
+
+\item{recovery_family}{The family of the onset-to-recovery delay, used when
+the data have recorded recoveries.
+\code{NULL}, the default, uses the family of the death delay.}
+
+\item{loss}{Which outcomes may be lost to follow-up: \code{"none"} (the default),
+\code{"shared"}, \code{"death"}, \code{"recovery"} or \code{"both"}.}
+
+\item{max_delay}{Upper bound, in days, of the delays: one value for both,
+or a vector named by delay, \code{death} and \code{recovery}, as
+\code{c(death = 60, recovery = 90)}.
+A delay left out, or \code{Inf}, the default, is unbounded.}
+
+\item{primary}{The distribution of the primary event within its censoring
+window: \code{"uniform"}, the default, or \code{"expgrowth"}, which tilts it with
+the growth rate estimated as the \code{pgrowth} distributional parameter.
+As in \code{\link[epidist:as_epidist_marginal_model]{epidist::as_epidist_marginal_model()}}.}
 }
 \value{
 A data frame of class \code{epidist_cure_model}.
 }
 \description{
-Produces the one-row-per-case data frame the model needs: \code{y} (a delay for
-deaths and recoveries, the follow-up time for survivors), an \code{outcome} code,
-and the primary (\code{pwindow}) and secondary (\code{swindow}) censoring widths. When
-the input carries timed recoveries the result is flagged for the two-outcome
-fit via a \code{use_recovery} attribute.
+Turns a line list into the data the cure model is fitted to, one row per
+case, as other \code{epidist} model constructors do.
+Fit it with \code{\link[epidist:epidist]{epidist::epidist()}}.
+}
+\details{
+The line list has one row per case with an \code{onset_date} and a
+\code{death_date} (\code{NA} for a case that has not died).
+Use the date a death was notified, so the censoring absorbs any reporting
+lag.
+An optional \code{recovery_date} records non-fatal recoveries, and optional
+\code{onset_lower} and \code{onset_upper} give an onset window where the onset is
+uncertain.
+Other columns are kept, so they can be used in formulas.
+
+Each case is classified at its cut-off, \code{obs_time}:
+\itemize{
+\item A death on or before the cut-off is an observed death, with its
+onset-to-death delay.
+\item A recovery on or before the cut-off is a recorded recovery, with its
+onset-to-recovery delay.
+Recorded recoveries give the two-outcome model, which times them with a
+second delay.
+\item Any other case is unresolved and is right-censored at its follow-up, the
+days from its onset to the cut-off.
+With \code{obs_time = NULL} every case is treated as not truncated, so an
+unresolved case is a known survivor.
+\item A case whose onset is after its cut-off is not yet known and is
+excluded with a message.
+\item A record with no onset, an inverted onset window, a death before onset
+or a recovery before onset is dropped with a warning.
+}
+
+The returned data frame has \code{y} (the delay for deaths and recoveries, the
+follow-up for unresolved cases), an \code{outcome} code, the primary
+(\code{pwindow}) and secondary (\code{swindow}) censoring windows, \code{onset},
+\code{obs_time} and \code{follow_up}.
+
+\code{loss} adds a probability that a case is lost to follow-up, so its outcome
+never reaches the line list.
+It needs recorded recoveries and cases still unresolved at the cut-off.
+\code{"shared"} gives one probability for both outcomes.
+\code{"recovery"} lets only recoveries be lost, for when every death is recorded,
+and \code{"death"} the reverse.
+\code{"both"} gives each outcome its own probability.
+The data cannot separate those two, so the priors decide the split and a
+warning is raised.
+Fix a loss probability with a \code{constant()} prior on its intercept.
+
+\code{max_delay} truncates the delays.
+Recorded delays then run from 0 to \code{max_delay - 1} days.
 }
 \examples{
-ll <- simulate_linelist(n = 100, cfr = 0.4, delay = LogNormal(2.4, 0.5))
-d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
-cure <- as_epidist_cure_model(d)
+ll <- simulate_linelist(
+  n = 100, cfr = 0.4, mean = 12.49, sd = 6.64
+)
+cure <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
 head(cure)
 table(cure$outcome)
+}
+\seealso{
+Other cure_model:
+\code{\link[=epidist_delay_family.cfrnow_family]{epidist_delay_family.cfrnow_family()}},
+\code{\link[=epidist_model_prior.epidist_cure_model]{epidist_model_prior.epidist_cure_model()}},
+\code{\link[=epidist_newdata.epidist_cure_model]{epidist_newdata.epidist_cure_model()}},
+\code{\link[=is_epidist_cure_model]{is_epidist_cure_model()}},
+\code{\link[=new_epidist_cure_model]{new_epidist_cure_model()}}
 }
 \concept{cure_model}

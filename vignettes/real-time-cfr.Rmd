@@ -37,8 +37,8 @@ interval <- function(cut, model, qty, wk) {
 The case fatality ratio often changes during an outbreak, as the population affected, the pathogen or the care available changes.
 This vignette looks at two estimates of the CFR for each week of onset:
 
-- `prob`, the probability of death that the fitted model gives a case from that week, estimated by `fit_cfr()`;
-- the predicted fatal fraction, the fraction of that week's cases expected to die given what has been observed about them so far, built from `posterior_prob_death()`.
+- `prob`, the probability of death that the fitted model gives a case from that week, estimated by `epidist::epidist()`;
+- the predicted fatal fraction, the fraction of that week's cases expected to die given what has been observed about them so far, built from `cfrnow_prob_death_draws()`.
 
 We compare them on a simulated outbreak whose CFR rises late.
 One model has a constant `prob`; in the other, `prob` follows a random walk over onset weeks.
@@ -81,16 +81,15 @@ truth <- data.table(week = week, fatal = fatal)[
 
 ## Fitting a constant and a random-walk model
 
-`prepare_cfr_data()` classifies each case at a cut-off, here one week after the last onset.
-`as_epidist_cure_model()` turns the result into one row per case, to which we add the onset week as a factor.
+`as_epidist_cure_model()` classifies each case at a cut-off, here one week after the last onset, and returns one row per case.
+We add the onset week as a factor.
 In the random-walk model, each week's `prob` (on the logit scale) stays close to the weeks either side of it, with the data deciding how close.
 brms fits this as a Markov random field smooth (`bs = "mrf"`) whose neighbour list links each week to the next.
 A week with few resolved cases follows its neighbours with a wide interval, because its own cases say little yet.
 
 ```{r fit-early, results = "hide", message = FALSE, warning = FALSE}
 prepare <- function(cut) {
-  cure <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) + cut) |>
-    as_epidist_cure_model()
+  cure <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) + cut)
   cure$week <- as.numeric(cure$onset - onset_start) %/% 7
   cure$week_factor <- factor(cure$week, levels = weeks)
   cure
@@ -101,12 +100,12 @@ names(neighbours) <- weeks
 random_walk <- brms::bf(
   mu ~ 1, prob ~ s(week_factor, bs = "mrf", xt = list(nb = neighbours))
 )
-onset_to_death <- LogNormal(
-  meanlog = Normal(2.4, 0.2), sdlog = Normal(0.5, 0.15)
-)
+# lognormal onset-to-death delay: meanlog and log(sdlog)
+onset_to_death <- brms::prior(normal(2.4, 0.2), class = "Intercept") +
+  brms::prior(normal(-0.69, 0.3), class = "Intercept", dpar = "sigma")
 fit <- function(cure, formula) {
-  fit_cfr(cure,
-    delay = onset_to_death, formula = formula,
+  epidist::epidist(cure,
+    prior = onset_to_death, formula = formula,
     backend = "cmdstanr", chains = 4, cores = 4, refresh = 0, seed = 1
   )
 }
@@ -117,9 +116,9 @@ fit_random_walk <- fit(early, random_walk)
 
 ## Weekly estimates from per-case draws
 
-A `fit_cfr()` fit is a brms model, which brms tools work on.
+A cfrnow fit is a brms model, which brms tools work on.
 `brms::posterior_epred(fit, dpar = "prob")` gives the draws of `prob` for every case.
-`posterior_prob_death()` gives the draws of each case's probability of death.
+`cfrnow_prob_death_draws()` gives the draws of each case's probability of death.
 A recorded death counts as 1.
 A case still unresolved at the cut-off has its `prob` updated by the time passed since symptom onset: the longer ago symptoms began, the lower its probability.
 
@@ -129,18 +128,20 @@ Its interval also covers whether each unresolved case dies.
 The function below returns both estimates for each onset week, as medians with 90% intervals.
 
 ```{r weekly}
-weekly_estimates <- function(fit) {
-  week <- as.numeric(fit$cfrnow$onset - onset_start) %/% 7
-  prob <- brms::posterior_epred(fit, dpar = "prob")
-  pi <- posterior::as_draws_matrix(posterior_prob_death(fit))
-  fatal <- matrix(rbinom(length(pi), 1, pi), nrow(pi))
-  draws <- data.table(
-    draw = seq_len(nrow(pi)), week = rep(week, each = nrow(pi)),
-    prob = as.vector(prob), nowcast = as.vector(fatal)
-  )
-  by_week <- draws[, .(prob = mean(prob), nowcast = mean(nowcast)),
-    by = .(draw, week)
+weekly_estimates <- function(fit, cure) {
+  cases <- as.data.frame(cure)
+  cases$n <- 1
+  prob <- brms::posterior_epred(fit, newdata = cases, dpar = "prob")
+  prob <- data.table(
+    draw = rep(seq_len(nrow(prob)), times = ncol(prob)),
+    week = rep(cases$week, each = nrow(prob)), prob = as.vector(prob)
+  )[, .(prob = mean(prob)), by = .(draw, week)]
+  # one row per case and draw, with the case's columns first
+  pi <- as.data.table(cfrnow_prob_death_draws(fit))
+  nowcast <- pi[, .(nowcast = mean(rbinom(.N, 1, pi))),
+    by = .(draw = .draw, week)
   ]
+  by_week <- merge(prob, nowcast, by = c("draw", "week"))
   melt(by_week, id.vars = c("draw", "week"), variable.name = "quantity")[
     , .(
       median = median(value), lower = quantile(value, 0.05),
@@ -151,10 +152,14 @@ weekly_estimates <- function(fit) {
 }
 set.seed(1)
 estimates <- rbind(
-  data.table(cutoff = "early", model_name = "constant",
-    weekly_estimates(fit_constant)),
-  data.table(cutoff = "early", model_name = "random walk",
-    weekly_estimates(fit_random_walk))
+  data.table(
+    cutoff = "early", model_name = "constant",
+    weekly_estimates(fit_constant, early)
+  ),
+  data.table(
+    cutoff = "early", model_name = "random walk",
+    weekly_estimates(fit_random_walk, early)
+  )
 )
 ```
 
@@ -177,8 +182,7 @@ plot_weekly <- function(cut, cure) {
     geom_point(data = truth, aes(y = realised), shape = 4, size = 2) +
     geom_point(data = naive, aes(y = naive), colour = "grey50") +
     facet_wrap(~model_name) +
-    scale_colour_brewer(palette = "Dark2") +
-    scale_fill_brewer(palette = "Dark2") +
+    epidist::scale_colour_epidist() +
     labs(
       x = "onset week", y = "CFR", colour = NULL, fill = NULL,
       caption = paste(
@@ -186,8 +190,7 @@ plot_weekly <- function(cut, cure) {
         "Grey points: deaths / cases at the cut-off."
       )
     ) +
-    theme_minimal() +
-    theme(legend.position = "bottom")
+    epidist::theme_epidist()
 }
 ```
 
@@ -220,8 +223,10 @@ late <- prepare(42)
 fit_random_walk_late <- fit(late, random_walk)
 estimates <- rbind(
   estimates,
-  data.table(cutoff = "late", model_name = "random walk",
-    weekly_estimates(fit_random_walk_late))
+  data.table(
+    cutoff = "late", model_name = "random walk",
+    weekly_estimates(fit_random_walk_late, late)
+  )
 )
 ```
 
@@ -237,12 +242,12 @@ More follow-up has narrowed it, to `r interval("late", "random walk", "prob", 11
 
 ## Other settings
 
-In other settings only the data preparation and the `fit_cfr()` call change.
-The code for the weekly estimates stays the same, because `posterior_prob_death()` reads the fit's own settings:
+In other settings only the data preparation and the `epidist::epidist()` call change.
+The code for the weekly estimates stays the same, because `cfrnow_prob_death_draws()` reads the fit's own settings:
 
-- With recorded recoveries (a `recovery_date` column and a `recovery_delay`), an unresolved case's probability is updated with both delays.
+- With recorded recoveries (a `recovery_date` column), an unresolved case's probability is updated with both delays.
   It moves towards 0 or 1 sooner, which makes the recent weeks lean less on `prob`.
-- With a `loss_prior`, a case followed well past both delays settles at a value set by each outcome's chance of being lost.
+- With `loss` set in `as_epidist_cure_model()`, a case followed well past both delays settles at a value set by each outcome's chance of being lost.
   Its outcome stays uncertain.
 - With per-case cut-offs or a `last_contact_date`, each case is updated with its own follow-up.
 

@@ -55,7 +55,7 @@ x_end <- 1430
 ybase <- 1190
 
 flip <- function(y) {
-  ybase - y
+  return(ybase - y)
 }
 
 ## one row per case: how far it has run, and how it ended
@@ -69,51 +69,50 @@ make_logo <- function(palette) {
   ## --- row parts -------------------------------------------------------------
 
   case_bar <- function(x1, x2, y) {
-    sprintf(
+    return(sprintf(
       paste0(
         '<line x1="%.0f" y1="%.0f" x2="%.0f" y2="%.0f" ',
         'stroke="%s" stroke-width="34" stroke-linecap="round"/>'
       ),
       x1, flip(y), x2, flip(y), palette$bar_col
-    )
+    ))
   }
 
   ## died: a filled marker, the only thing that counts in the numerator
   died_mark <- function(x, y) {
-    sprintf(
+    return(sprintf(
       '<circle cx="%.0f" cy="%.0f" r="42" fill="%s"/>',
       x, flip(y), palette$died_col
-    )
+    ))
   }
 
   ## recovered: an open marker, heavy enough to hold at small sizes
   recovered_mark <- function(x, y) {
-    sprintf(
+    return(sprintf(
       paste0(
         '<circle cx="%.0f" cy="%.0f" r="34" fill="%s" ',
         'stroke="%s" stroke-width="24"/>'
       ),
       x, flip(y), palette$bg, palette$recovered_col
-    )
+    ))
   }
 
   ## still open: the row simply keeps going
   open_mark <- function(x, y) {
-    sprintf(
+    return(sprintf(
       paste0(
         '<path d="M %.0f %.0f l 86 0 m -34 -34 l 34 34 l -34 34" ',
         'fill="none" stroke="%s" stroke-width="22" ',
         'stroke-linecap="round" stroke-linejoin="round"/>'
       ),
       x, flip(y), palette$open_col
-    )
+    ))
   }
 
   rows <- character()
   for (i in seq_along(run)) {
     x_stop <- x_start + run[i] * (x_end - x_start)
-    mark <- switch(
-      fate[i],
+    mark <- switch(fate[i],
       died = died_mark(x_stop, ys[i]),
       recovered = recovered_mark(x_stop, ys[i]),
       open = open_mark(x_stop, ys[i])
@@ -170,7 +169,7 @@ make_logo <- function(palette) {
     "</svg>"
   )
 
-  logo
+  return(logo)
 }
 
 writeLines(make_logo(light), file.path("man", "figures", "logo.svg"))
