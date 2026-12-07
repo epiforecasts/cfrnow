@@ -149,19 +149,6 @@ posterior_cumulative_incidence <- function(object, newdata = NULL,
   as.data.frame(strata[covariates])
 }
 
-# brms checks newdata for the variables in the response's addition terms even
-# though the linear predictors do not use them, so fill in placeholders for a
-# newdata that holds covariates only.
-.with_addition_terms <- function(newdata) {
-  placeholders <- list(
-    y = 0, outcome = .CURE_CENSORED, pwindow = 1, swindow = 1, n = 1
-  )
-  for (v in setdiff(names(placeholders), names(newdata))) {
-    newdata[[v]] <- placeholders[[v]]
-  }
-  newdata
-}
-
 # Cumulative incidence of one outcome: its probability (an ndraws x nrows
 # matrix) times its delay's distribution function at each time in `eval_times`.
 # `prefix` is "r" for the recovery delay. Returns an ndraws x nrows x

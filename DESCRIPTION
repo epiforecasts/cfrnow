@@ -32,7 +32,8 @@ Imports:
     primarycensored (>= 1.6.0.1000),
     rlang,
     stats,
-    tibble
+    tibble,
+    tidyr
 Suggests:
     cmdstanr,
     data.table,
