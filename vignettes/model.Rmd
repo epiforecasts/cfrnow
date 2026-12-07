@@ -6,10 +6,12 @@ output:
     fig_caption: yes
 pkgdown:
   as_is: true
+link-citations: true
 vignette: >
   %\VignetteIndexEntry{The cfrnow model}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
+bibliography: references.bib
 ---
 
 This vignette describes the model that `cfrnow` fits.
@@ -110,8 +112,8 @@ This sharpens the estimate of $p_i$ when recoveries are recorded reliably.
 
 This section covers how dates recorded to the day and the cut-off enter the likelihood.
 Dates are recorded to the day, so both onset and outcome are interval censored.
-`cfrnow` accounts for this with [primarycensored](https://primarycensored.epinowcast.org/) (Abbott *et al.*, 2026), as `epidist` does.
-primarycensored builds on Park *et al.* (2024) and Charniga *et al.* (2024).
+`cfrnow` accounts for this with [primarycensored](https://primarycensored.epinowcast.org/) [@primarycensored], as `epidist` does [@epidist].
+primarycensored builds on @park2024estimating and @charniga2024best.
 A case without an outcome by the cut-off is right censored at $t_i$.
 Each case can have its own cut-off, or a last date it was known to be alive.
 
@@ -132,15 +134,9 @@ Loss needs recorded recoveries (see `?as_epidist_cure_model`).
 
 # Relation to the Ghani and Nishiura estimators
 
-With deaths only, a single CFR and a known delay distribution, the model is the estimator of Ghani *et al.* (2005) and Nishiura *et al.* (2009).
+With deaths only, a single CFR and a known delay distribution, the model is the estimator of @ghani2005methods and @nishiura2009early.
 `cfrnow` with the delay fixed by `constant()` priors gives that estimator.
 `cfrnow` is more general: it estimates the delay alongside the CFR and carries its uncertainty into the CFR.
 It also takes recoveries, covariates and loss to follow-up.
 
-# References
-
-- [Abbott *et al.* (2026)](https://doi.org/10.5281/zenodo.13632839). primarycensored: Primary Event Censored Distributions.
-- [Charniga *et al.* (2024)](https://doi.org/10.1371/journal.pcbi.1012520). Best practices for estimating and reporting epidemiological delay distributions of infectious diseases.
-- [Ghani *et al.* (2005)](https://doi.org/10.1093/aje/kwi230). Methods for estimating the case fatality ratio for a novel, emerging infectious disease.
-- [Nishiura *et al.* (2009)](https://doi.org/10.1371/journal.pone.0006852). Early epidemiological assessment of the virulence of emerging infectious diseases.
-- [Park *et al.* (2024)](https://doi.org/10.1101/2024.01.12.24301247). Estimating epidemiological delay distributions for infectious diseases.
+# References {-}
