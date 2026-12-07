@@ -8,7 +8,8 @@ new_epidist_cure_model(
   data,
   recovery_family = NULL,
   loss = c("none", "shared", "death", "recovery", "both"),
-  max_delay = Inf
+  max_delay = Inf,
+  primary = c("uniform", "expgrowth")
 )
 }
 \arguments{
@@ -26,6 +27,11 @@ the data have recorded recoveries.
 or a vector named by delay, \code{death} and \code{recovery}, as
 \code{c(death = 60, recovery = 90)}.
 A delay left out, or \code{Inf}, the default, is unbounded.}
+
+\item{primary}{The distribution of the primary event within its censoring
+window: \code{"uniform"}, the default, or \code{"expgrowth"}, which tilts it with
+the growth rate estimated as the \code{pgrowth} distributional parameter.
+As in \code{\link[epidist:as_epidist_marginal_model]{epidist::as_epidist_marginal_model()}}.}
 }
 \value{
 A data frame of class \code{epidist_cure_model}.

@@ -88,6 +88,10 @@ NULL
 #'   `NULL`, the default, uses the family of the death delay.
 #' @param loss Which outcomes may be lost to follow-up: `"none"` (the default),
 #'   `"shared"`, `"death"`, `"recovery"` or `"both"`.
+#' @param primary The distribution of the primary event within its censoring
+#'   window: `"uniform"`, the default, or `"expgrowth"`, which tilts it with
+#'   the growth rate estimated as the `pgrowth` distributional parameter.
+#'   As in [epidist::as_epidist_marginal_model()].
 #' @param max_delay Upper bound, in days, of the delays: one value for both,
 #'   or a vector named by delay, `death` and `recovery`, as
 #'   `c(death = 60, recovery = 90)`.
@@ -109,7 +113,9 @@ as_epidist_cure_model <- function(data, obs_time = NULL,
                                     "none", "shared", "death", "recovery",
                                     "both"
                                   ),
-                                  max_delay = Inf) {
+                                  max_delay = Inf,
+                                  primary = c("uniform", "expgrowth")) {
+  primary <- match.arg(primary)
   if (any(c("onset_date", "death_date") %in% names(data))) {
     data <- .cure_cases(data, obs_time, last_contact_date)
     if (nrow(data) == 0) {
@@ -124,7 +130,8 @@ as_epidist_cure_model <- function(data, obs_time = NULL,
   loss <- match.arg(loss)
   data <- new_epidist_cure_model(
     data,
-    recovery_family = recovery_family, loss = loss, max_delay = max_delay
+    recovery_family = recovery_family, loss = loss, max_delay = max_delay,
+    primary = primary
   )
   assert_epidist(data)
   if (loss != "none") .assert_loss_identified(data, loss)
@@ -149,8 +156,10 @@ new_epidist_cure_model <- function(data, recovery_family = NULL,
                                      "none", "shared", "death", "recovery",
                                      "both"
                                    ),
-                                   max_delay = Inf) {
+                                   max_delay = Inf,
+                                   primary = c("uniform", "expgrowth")) {
   loss <- match.arg(loss)
+  primary <- match.arg(primary)
   data <- as.data.frame(data)
   if (is.null(data$n)) data$n <- 1L
   class(data) <- c("epidist_cure_model", "data.frame")
@@ -166,7 +175,7 @@ new_epidist_cure_model <- function(data, recovery_family = NULL,
   parts <- .loss_parts(loss)
   attr(data, "loss_parts") <- parts
   attr(data, "loss_dpars") <- unique(setdiff(unlist(parts), "0"))
-  attr(data, "primary") <- "uniform"
+  attr(data, "primary") <- primary
   return(data)
 }
 
@@ -386,10 +395,14 @@ epidist_family_model.epidist_cure_model <- function(data, family, ...) {
   }
   loss_dpars <- attr(data, "loss_dpars")
   if (length(loss_dpars) > 0) {
-    # last, as in the arguments of the cure lpmf
+    # after the delays, as in the arguments of the cure lpmf
     dpars <- c(dpars, loss_dpars)
     links <- c(links, rep("logit", length(loss_dpars)))
   }
+  # the primary event distribution's parameters come last
+  primary <- epidist::epidist_primary(.cfr_primary(data))
+  dpars <- c(dpars, primary$dpars)
+  links <- c(links, primary$links)
   fam <- brms::custom_family(
     paste0("cfrnow_", family$family),
     dpars = dpars, links = links, type = "int",
@@ -435,6 +448,7 @@ epidist_delay_family.cfrnow_family <- function(family, ...) {
     recovery_max = attr(data, "recovery_max") %||% Inf,
     loss_parts = attr(data, "loss_parts") %||% .loss_parts("none"),
     loss_dpars = attr(data, "loss_dpars") %||% character(),
+    primary = .cfr_primary(data),
     cases = cases
   )
 }
@@ -610,6 +624,21 @@ epidist_model_prior.epidist_cure_model <- function(data, formula, ...) {
   )
 }
 
+# The primary event distribution of the model data, uniform when unset.
+.cfr_primary <- function(data) {
+  return(attr(data, "primary") %||% "uniform")
+}
+
+# Declarations of the primary event distribution's parameters in the cure
+# lpmf's arguments, each followed by a comma, or empty for none.
+.primary_pars <- function(primary) {
+  dpars <- epidist::epidist_primary(primary %||% "uniform")$dpars
+  if (length(dpars) == 0) {
+    return("")
+  }
+  return(paste0(toString(paste0("real ", dpars)), ", "))
+}
+
 # A delay's upper truncation as Stan code. `max_delay` gives recorded delays
 # of 0 to `max_delay - 1` days, so the likelihood normalises over the same
 # support.
@@ -659,7 +688,8 @@ epidist_stancode.epidist_cure_model <- function(data, family, formula, ...) {
       death_pars = toString(paste0("real ", delay_dpars)),
       death_id = primarycensored::pcd_stan_dist_id(family_name, type = "delay"),
       death_reparam = family$param,
-      primary = epidist::epidist_primary_stancode("uniform"),
+      primary = epidist::epidist_primary_stancode(meta$primary %||% "uniform"),
+      primary_pars = .primary_pars(meta$primary),
       death_upper = .stan_upper(attr(data, "delay_max"))
     )
   )

@@ -39,10 +39,12 @@ NULL
   loss <- lapply(meta$loss_parts %||% .loss_parts("none"), function(part) {
     if (.loss_is_off(part)) NULL else dp(part)
   })
+  primary <- .primary_draws(meta$primary, dp)
   delay <- function(prefix, family, delay_max) {
     list(
       family = family, loc = dp(paste0(prefix, "mu")),
-      scale = dp(.scale_dpar(family, prefix)), max = delay_max %||% Inf
+      scale = dp(.scale_dpar(family, prefix)), max = delay_max %||% Inf,
+      primary = primary
     )
   }
   death <- delay("", meta$family, meta$delay_max)
@@ -73,7 +75,8 @@ NULL
 #'   follow-up time, and primary and secondary censoring windows.
 #' @param prob Draws of the probability of death.
 #' @param death,recovery Lists with the delay `family`, draws of its
-#'   natural-scale `loc` and `scale` parameters, and its `max`.
+#'   natural-scale `loc` and `scale` parameters, its `max`, and its `primary`
+#'   event distribution (`NULL` for uniform).
 #'   `recovery` is `NULL` for a death-only fit.
 #' @param loss A list with draws of the `death` and `recovery` loss
 #'   probabilities, each `NULL` when that outcome is never lost.
@@ -83,7 +86,9 @@ NULL
                          recovery = NULL, loss = list()) {
   # primarycensored's R functions recycle the parameters to the length of
   # the delay, so it is given once per draw.
-  y <- rep(y, max(lengths(c(list(prob), death, recovery, loss))))
+  y <- rep(y, max(lengths(c(
+    list(prob), death[c("loc", "scale")], recovery[c("loc", "scale")], loss
+  ))))
   kept <- function(l) if (is.null(l)) 0 else log1p(-l)
   timed <- function(d) {
     np <- .delay_native_params(d$family, d$loc, d$scale)
@@ -92,12 +97,15 @@ NULL
         x = y, pdist = np$pdist, pwindow = pwindow, swindow = swindow,
         D = d$max, check = FALSE
       ),
+      .primary_args(d$primary),
       np$args
     ))
     log(pmf)
   }
   log_cdf <- function(d) {
-    log(.pcd_cdf(d$family, y, pwindow, d$loc, d$scale, d$max))
+    log(.pcd_cdf(d$family, y, pwindow, d$loc, d$scale, d$max,
+      primary = d$primary
+    ))
   }
   # The log cdf is floored below 0 as in the Stan code, so that a cdf rounded
   # to 1 keeps the case very unlikely instead of impossible.

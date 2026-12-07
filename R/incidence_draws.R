@@ -104,14 +104,15 @@ cfrnow_incidence_draws <- function(object, newdata = NULL, ndraws = NULL,
     sort(unique(c(times, times + 1)))
   }
   prob <- lp("prob")
+  primary <- .primary_draws(info$primary, lp)
   incidence <- list(death = .cumulative_incidence(
     prob, info$family, "",
-    lp, eval_times, pwindow, info$delay_max %||% Inf
+    lp, eval_times, pwindow, info$delay_max %||% Inf, primary
   ))
   if (isTRUE(info$use_recovery)) {
     incidence$recovery <- .cumulative_incidence(
       1 - prob, info$recovery_family, "r",
-      lp, eval_times, pwindow, info$recovery_max %||% Inf
+      lp, eval_times, pwindow, info$recovery_max %||% Inf, primary
     )
   }
 
@@ -155,16 +156,21 @@ cfrnow_incidence_draws <- function(object, newdata = NULL, ndraws = NULL,
 # `prefix` is "r" for the recovery delay. Returns an ndraws x nrows x
 # length(eval_times) array.
 .cumulative_incidence <- function(prob, family, prefix, lp, eval_times, pwindow,
-                                  delay_max) {
+                                  delay_max, primary = NULL) {
   loc <- lp(paste0(prefix, "mu"))
   shape_or_sd <- lp(.scale_dpar(family, prefix))
   inc <- array(NA_real_, c(nrow(prob), ncol(prob), length(eval_times)))
   for (j in seq_len(ncol(prob))) {
+    column <- primary
+    if (!is.null(column)) {
+      column$args <- lapply(column$args, function(a) a[, j])
+    }
     inc[, j, ] <- prob[, j] * .delay_cdf(
-      family, eval_times, pwindow, loc[, j], shape_or_sd[, j], delay_max
+      family, eval_times, pwindow, loc[, j], shape_or_sd[, j], delay_max,
+      primary = column
     )
   }
-  inc
+  return(inc)
 }
 
 # Daily hazards from cumulative incidence arrays evaluated on `eval_times`: the

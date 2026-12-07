@@ -390,5 +390,5 @@ test_that("an exponential growth primary adds pgrowth to the cure lpmf", {
   grow <- cure_lpmf(stancode_for(lognormal_cure(primary = "expgrowth")))
   expect_match(grow, "real pgrowth", fixed = TRUE)
   expect_match(grow, "2, {pgrowth}", fixed = TRUE)
-  expect_false(grepl("primary_params)", grow, fixed = TRUE))
+  expect_false(grepl("1, primary_params", grow, fixed = TRUE))
 })

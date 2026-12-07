@@ -9,10 +9,12 @@
                         the delay has no max)
      <<primary>>        primarycensored primary distribution id and parameters,
                         from epidist::epidist_primary_stancode()
+     <<primary_pars>>   primary distribution parameter declarations, each
+                        followed by a comma; empty for a uniform primary
 
    outcome: 1 = observed death, 3 = resolved non-death, else = censored. */
 real cfrnow_<<family>>_lpmf(data int y, <<death_pars>>, real prob,
-                            data real outcome, data real pwindow,
+                            <<primary_pars>>data real outcome, data real pwindow,
                             data real swindow, array[] real primary_params) {
   if (outcome == 1) {
     return log(prob) + primarycensored_lpmf(

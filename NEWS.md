@@ -22,6 +22,7 @@
 
 * `as_epidist_cure_model()` takes `recovery_family`, `loss` and `max_delay`, one bound or one per delay (#72 @seabbs-bot).
 * `epidist::epidist_newdata()` builds `newdata` for a cure model (#72 @seabbs-bot).
+* `as_epidist_cure_model()` takes `primary`, the distribution of the onset within its censoring window: `"uniform"` or `"expgrowth"`, with the growth rate estimated as `pgrowth`, as in epidist's models (#72 @seabbs-bot).
 * `new_epidist_cure_model()` and `is_epidist_cure_model()` follow epidist's class constructor and check for each model (#72 @seabbs-bot).
 * `epidist::delay_summary_draws()` and other epidist post-processing work on cfrnow fits without naming the delay family (#72 @seabbs-bot).
 * Threading with `brms::threading()` now works (#72 @seabbs-bot).

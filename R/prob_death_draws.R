@@ -106,12 +106,15 @@ cfrnow_prob_death_draws <- function(object, newdata = NULL, ndraws = NULL) {
   # Only a censored pattern needs its survivor functions; .pi_death() sets
   # the resolved ones to 0 or 1.
   cens <- pat$outcome == .CURE_CENSORED
+  primary <- .primary_draws(info$primary, function(dpar) {
+    lp(dpar)[, cens, drop = FALSE]
+  })
   survivor <- function(family, mu, shape, delay_max) {
     s <- matrix(1, nrow(prob), nrow(pat))
     if (any(cens)) {
       s[, cens] <- .delay_survivor(family, pat$y[cens], pat$pwindow[cens],
         lp(mu)[, cens, drop = FALSE], lp(shape)[, cens, drop = FALSE],
-        delay_max = delay_max
+        delay_max = delay_max, primary = primary
       )
     }
     return(s)

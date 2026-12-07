@@ -381,3 +381,25 @@ test_that("a cure fit compiles with primarycensored's C++ header", {
   expect_true(all(abs(cfr - 0.4) < 0.15))
   expect_lt(diff(range(cfr)), 0.05)
 })
+
+test_that("a fit with a growing primary event runs through post-processing", {
+  skip_if_no_cmdstan()
+  set.seed(24)
+  ll <- simulate_linelist(n = 300, cfr = 0.4, mean = 12.49, sd = 6.66)
+  cure <- as_epidist_cure_model(
+    ll, obs_time = max(ll$onset_date) - 5, primary = "expgrowth"
+  )
+  fit <- fit_quick(cure,
+    prior = otd + intercept_prior("normal(0, 0.25)", "pgrowth")
+  )
+  expect_true("pgrowth" %in% fit$family$dpars)
+  s <- cfrnow_summary(fit)
+  prob <- s[s$quantity == "prob", ]
+  expect_lt(prob$q2.5, 0.4)
+  expect_gt(prob$q97.5, 0.4)
+  pi <- cfrnow_prob_death_draws(fit, ndraws = 10)
+  expect_false(anyNA(pi$pi))
+  inc <- cfrnow_incidence_draws(fit, times = 0:10, ndraws = 10)
+  expect_false(anyNA(inc$value))
+  expect_s3_class(pp_check_cfr(fit, ndraws = 10), "ggplot")
+})

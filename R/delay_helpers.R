@@ -23,26 +23,30 @@
 # `scale` are recycled to one value per row, and each row has its own
 # parameters. `delay_max` truncates the delay where the likelihood does (Inf
 # when unbounded).
-.pcd_cdf <- function(family, q, pwindow, loc, scale, delay_max = Inf) {
+.pcd_cdf <- function(family, q, pwindow, loc, scale, delay_max = Inf,
+                     primary = NULL) {
   np <- .delay_native_params(family, loc, scale)
-  do.call(primarycensored::pprimarycensored, c(
+  return(do.call(primarycensored::pprimarycensored, c(
     list(
       q = q, pdist = np$pdist, pwindow = pwindow,
       L = -Inf, D = delay_max, check = FALSE
     ),
+    .primary_args(primary),
     np$args
-  ))
+  )))
 }
 
 # Distribution function of a delay at times `q` for a single case: `loc` and
 # `scale` are length-ndraws vectors of natural-scale delay parameters (a
 # column of posterior_linpred(transform = TRUE)), and `pwindow` is that case's
 # onset window. Returns an ndraws x length(q) matrix.
-.delay_cdf <- function(family, q, pwindow, loc, scale, delay_max = Inf) {
+.delay_cdf <- function(family, q, pwindow, loc, scale, delay_max = Inf,
+                       primary = NULL) {
   nd <- length(loc)
   f <- .pcd_cdf(
     family, rep(q, each = nd), pwindow, rep(loc, length(q)),
-    rep(scale, length(q)), delay_max
+    rep(scale, length(q)), delay_max,
+    primary = .rep_primary(primary, times = length(q))
   )
   matrix(f, nd, length(q))
 }
@@ -50,11 +54,47 @@
 # Survivor function of a delay at each case's own follow-up time: `loc` and
 # `scale` are ndraws x ncases matrices, and `y` and `pwindow` are
 # length-ncases vectors, one value per case.
-.delay_survivor <- function(family, y, pwindow, loc, scale, delay_max = Inf) {
+.delay_survivor <- function(family, y, pwindow, loc, scale, delay_max = Inf,
+                            primary = NULL) {
   nd <- nrow(loc)
   s <- 1 - .pcd_cdf(
     family, rep(y, each = nd), rep(pwindow, each = nd), as.vector(loc),
-    as.vector(scale), delay_max
+    as.vector(scale), delay_max,
+    primary = .rep_primary(primary, as_vector = TRUE)
   )
   matrix(s, nd, length(y))
+}
+
+# The primary event distribution of a fit, for primarycensored's R functions:
+# NULL for a uniform primary, else a list with its density `ddist`, sampler
+# `rdist` and `args`, the draws of its parameters from `get(dpar)`.
+.primary_draws <- function(primary, get) {
+  spec <- epidist::epidist_primary(primary %||% "uniform")
+  if (length(spec$dpars) == 0) {
+    return(NULL)
+  }
+  args <- lapply(spec$dpars, get)
+  names(args) <- spec$args
+  return(list(ddist = spec$ddist, rdist = spec$rdist, args = args))
+}
+
+# The arguments primarycensored's R functions take for a primary
+# distribution: none for a uniform primary.
+.primary_args <- function(primary) {
+  if (is.null(primary)) {
+    return(list())
+  }
+  return(list(dprimary = primary$ddist, dprimary_args = primary$args))
+}
+
+# A primary's parameter draws repeated as a delay's are: `times` over, or
+# flattened from matrices.
+.rep_primary <- function(primary, times = 1, as_vector = FALSE) {
+  if (is.null(primary)) {
+    return(NULL)
+  }
+  primary$args <- lapply(primary$args, function(x) {
+    if (as_vector) as.vector(x) else rep(x, times)
+  })
+  return(primary)
 }

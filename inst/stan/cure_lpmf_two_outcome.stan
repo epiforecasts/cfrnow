@@ -13,7 +13,7 @@
 
    outcome: 1 = death, 2 = timed recovery, 3 = resolved, else = censored. */
 real cfrnow_<<family>>_lpmf(data int y, <<death_pars>>, real prob,
-                            <<recovery_pars>>, <<loss_pars>>data real outcome,
+                            <<recovery_pars>>, <<loss_pars>><<primary_pars>>data real outcome,
                             data real pwindow, data real swindow,
                             array[] real primary_params) {
   if (outcome == 1) {

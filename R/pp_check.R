@@ -9,7 +9,7 @@
 # death and recovery counts and the observed death delays.
 .cfr_ppc_stats <- function(cfr, loc, sc, h, fam, use_rec, rloc, rsc, rfam,
                            observed, mx = Inf, rmx = Inf, loss_d = NULL,
-                           loss_r = NULL) {
+                           loss_r = NULL, primary = NULL) {
   nd <- nrow(cfr)
   n <- ncol(cfr)
   # Each family's draws come from its brms mu-form: mu is the meanlog for a
@@ -18,14 +18,14 @@
   # A recorded delay is the whole number of days from the recorded onset, so a
   # bound applies to the onset offset and the delay together; .draw_recorded()
   # draws them from the joint distribution the likelihood conditions on.
-  draw_day <- function(loc_i, sc_i, family, delay_max) {
+  draw_day <- function(loc_i, sc_i, family, delay_max, k) {
     if (!family %in% c("lognormal", "gamma", "weibull")) {
       cli::cli_abort(
         "pp_check_cfr() supports lognormal, gamma and weibull delays only."
       )
     }
     d <- .delay_native_params(family, loc_i, sc_i)
-    .draw_recorded(length(loc_i), d, delay_max)
+    .draw_recorded(length(loc_i), d, delay_max, .onset_sampler(primary, k))
   }
 
   counts <- vector("list", nd)
@@ -37,7 +37,7 @@
       if (is.null(loss)) rep(TRUE, n) else stats::runif(n) >= loss[k, ]
     }
     kept_d <- kept(loss_d)
-    delay_day <- draw_day(loc[k, ], sc[k, ], fam, mx)
+    delay_day <- draw_day(loc[k, ], sc[k, ], fam, mx, k)
     obs_death <- kept_d & fatal & (delay_day <= h - 1)
 
     cts <- data.frame(
@@ -45,7 +45,7 @@
       stringsAsFactors = FALSE
     )
     if (use_rec) {
-      rec_day <- draw_day(rloc[k, ], rsc[k, ], rfam, rmx)
+      rec_day <- draw_day(rloc[k, ], rsc[k, ], rfam, rmx, k)
       obs_rec <- kept(loss_r) & !fatal & (rec_day <= h - 1)
       cts <- rbind(cts, data.frame(
         .draw = k, outcome = "recoveries", n = sum(obs_rec),
@@ -142,7 +142,8 @@
     mx = info$delay_max %||% Inf,
     rmx = info$recovery_max %||% Inf,
     loss_d = .ppc_loss(info, "death", lp),
-    loss_r = .ppc_loss(info, "recovery", lp)
+    loss_r = .ppc_loss(info, "recovery", lp),
+    primary = .primary_draws(info$primary, lp)
   )
 }
 
@@ -273,10 +274,13 @@ pp_check.epidist_fit <- function(object, ...) {
 #' @param delay_max The bound, or `Inf`.
 #' @return An integer-valued vector of `n` recorded delays (whole days).
 #' @noRd
-.draw_recorded <- function(n, d, delay_max) {
+.draw_recorded <- function(n, d, delay_max, onset = NULL) {
   pd <- function(x, args) do.call(d$pdist, c(list(x), args))
   qd <- function(u, args) do.call(d$qdist, c(list(u), args))
-  frac <- stats::runif(n)
+  # the onset's position within its day, uniform unless the primary event
+  # distribution says otherwise
+  onset <- onset %||% function(idx) stats::runif(length(idx))
+  frac <- onset(seq_len(n))
   if (is.infinite(delay_max)) {
     return(floor(frac + qd(stats::runif(n), d$args)))
   }
@@ -294,11 +298,25 @@ pp_check.epidist_fit <- function(object, ...) {
   # again would need every draw to accept at once, which never happens.
   pending <- seq_len(n)
   while (length(pending) > 0) {
-    frac[pending] <- stats::runif(length(pending))
+    frac[pending] <- onset(pending)
     accept <- stats::runif(length(pending)) * at(ceiling_mass, pending) <=
       pd(delay_max - frac[pending], args_at(pending))
     pending <- pending[!accept]
   }
   u <- stats::runif(n) * pd(delay_max - frac, d$args)
   floor(frac + qd(u, d$args))
+}
+
+# A sampler of the onset's position within its day for draw `k`, case by
+# case, from the primary event distribution: NULL for a uniform primary.
+.onset_sampler <- function(primary, k) {
+  if (is.null(primary)) {
+    return(NULL)
+  }
+  return(function(idx) {
+    vapply(idx, function(j) {
+      args <- lapply(primary$args, function(a) a[k, j])
+      do.call(primary$rdist, c(list(1, 0, 1), args))
+    }, numeric(1))
+  })
 }
