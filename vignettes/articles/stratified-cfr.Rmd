@@ -34,7 +34,7 @@ Table: (\#tab:pooling)The three pooling models compared in this article.
 2. Fit the three models in Table \@ref(tab:pooling).
 3. Compare the CFR estimates for each centre with the truth.
 4. Let the onset-to-death delay vary by centre too.
-5. Check the fit with `pp_check_cfr()`.
+5. Check the fit with `pp_check()`.
 
 ## What you will learn
 
@@ -253,7 +253,7 @@ The real-time correction relies on the tail of the delay, so we check that the f
 
 
 ``` r
-ppc_delay <- pp_check_cfr(fit_partial, type = "delay")
+ppc_delay <- pp_check(fit_partial, type = "delay")
 ppc_delay
 ```
 

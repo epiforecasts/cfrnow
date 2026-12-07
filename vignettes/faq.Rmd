@@ -313,5 +313,5 @@ The [brms threading vignette](https://paulbuerkner.com/brms/articles/brms_thread
 
 A `cfrnow` fit is a `brms` model.
 The [epidist FAQ](https://epidist.epinowcast.org/articles/faq.html) shows how to get draws, check convergence and run posterior predictive checks.
-`pp_check_cfr()` gives posterior predictive checks of the outcome counts and delays.
+`pp_check()` gives posterior predictive checks of the outcome counts and delays (see `?pp_check_cfr`).
 `posterior_prob_death()` gives each case's probability of death, and `posterior_cumulative_incidence()` the cumulative incidence of death and recovery.
