@@ -30,6 +30,8 @@ For how to write a model type, see the `epidist` article [Extending epidist](htt
 
 `cfrnow` is an `epidist` model type, as the latent and marginal models are.
 `as_epidist_cure_model()` turns a line list into a data frame of class `epidist_cure_model`.
+`new_epidist_cure_model()` and `is_epidist_cure_model()` are its class constructor and check, as for `epidist`'s models.
+Its `primary` argument sets the primary event distribution, `"uniform"` or `"expgrowth"`, as in `epidist`.
 `epidist::epidist()` then fits it as it fits its own models.
 
 ```{r fit}
@@ -37,7 +39,7 @@ library(cfrnow)
 library(epidist)
 
 linelist <- simulate_linelist(
-  n = 200, cfr = 0.4, delay = distspec::LogNormal(2.4, 0.5)
+  n = 200, cfr = 0.4, mean = 12.49, sd = 6.64
 )
 cure <- as_epidist_cure_model(
   linelist,
@@ -62,6 +64,7 @@ The CFR is the `prob` parameter, so it takes a `brms` formula like the delay par
 | `epidist_model_prior()` | Sets the default priors of `prob`, the loss probabilities and the recovery delay. |
 | `epidist_stancode()` | Gives the Stan code of the cure likelihood, built on `primarycensored`. |
 | `epidist_delay_family()` | Tells `epidist` the delay family of a fit, so its post-processing knows it. |
+| `epidist_newdata()` | Builds `newdata` for prediction, with the response columns filled in. |
 
 Table: (\#tab:hooks) The `epidist` generics `cfrnow` implements.
 
@@ -78,7 +81,8 @@ They describe the onset-to-death delay.
 - `epidist_diagnostics()` gives the sampler diagnostics.
 - `theme_epidist()` styles plots as in `epidist`.
 
-The custom family has `log_lik()` and `posterior_predict()` methods, so `loo::loo()` also works on a fit.
+The custom family has a `log_lik()` method, so `loo::loo()` also works on a fit.
+Posterior predictions of the response are not available, so `pp_check()` gives `cfrnow`'s own checks of the death counts and delays.
 
 ```{r epidist-tools}
 epidist_diagnostics(fit)
@@ -98,7 +102,7 @@ loo::loo(fit)
   Recorded recoveries add an onset-to-recovery delay with its own family and formula.
 - Loss to follow-up.
   The `loss` argument of `as_epidist_cure_model()` adds the probability that an outcome never reaches the line list.
-- Post-processing of the CFR, with `summarise_cfr()`, `posterior_prob_death()`, `posterior_cumulative_incidence()` and `pp_check_cfr()`.
+- Post-processing of the CFR, with `cfrnow_summary()`, `cfrnow_cfr_draws()`, `cfrnow_prob_death_draws()`, `cfrnow_incidence_draws()` and `pp_check()`.
 
 # primarycensored
 

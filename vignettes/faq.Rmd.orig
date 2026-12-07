@@ -36,7 +36,6 @@ If your question is not here, please open an [issue](https://github.com/epiforec
 library(cfrnow)
 library(epidist)
 library(brms)
-library(distspec)
 library(dplyr)
 library(purrr)
 library(ggplot2)
@@ -45,7 +44,7 @@ library(tidybayes)
 set.seed(1)
 ll <- simulate_linelist(
   n = 500, cfr = 0.55, onset_days = 45,
-  delay = LogNormal(mean = 12.75, sd = 7)
+  mean = 12.75, sd = 7
 )
 cure <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 3)
 
@@ -74,10 +73,10 @@ Priors you leave out keep their defaults (see `?epidist_model_prior.epidist_cure
 The [epidist FAQ](https://epidist.epinowcast.org/articles/faq.html#how-are-the-default-priors-for-epidist-chosen) explains the delay priors.
 
 Early in an outbreak few cases have resolved, so the prior on `prob` matters.
-`summarise_cfr()` flags when the CFR posterior is barely narrower than its prior.
+`cfrnow_summary()` flags when the CFR posterior is barely narrower than its prior.
 
 ```{r low-information}
-attr(summarise_cfr(fit), "cfr_low_information")
+attr(cfrnow_summary(fit), "cfr_low_information")
 ```
 
 # Which delay family should I use?
@@ -235,14 +234,14 @@ The model corrects a timing bias, not missing data.
 A death that never reaches the line list looks like a survivor and pulls the CFR down.
 This is a concern wherever case finding centres on treatment centres.
 
-If you can say how much more likely a fatal case is to be ascertained than a non-fatal one, pass that ratio as `ascertainment_ratio` to `summarise_cfr()`.
+If you can say how much more likely a fatal case is to be ascertained than a non-fatal one, pass that ratio as `ascertainment_ratio` to `cfrnow_summary()`.
 A ratio above 1 lowers the CFR and a ratio below 1 raises it.
 The ratio is assumed, not estimated, so show a range of values.
 
 ```{r ascertainment}
 ascertainment <- c(0.5, 0.75, 1, 1.5, 2) |>
   map(\(r) {
-    summarise_cfr(fit, ascertainment_ratio = r) |>
+    cfrnow_summary(fit, ascertainment_ratio = r) |>
       filter(quantity == "prob") |>
       mutate(ratio = r)
   }) |>
@@ -292,7 +291,7 @@ Or set `loss` in `as_epidist_cure_model()` to allow for outcomes that are never 
 
 # How do I get the delay for each stratum?
 
-`summarise_cfr()` gives the mean and standard deviation of the delay in each stratum.
+`cfrnow_summary()` gives the mean and standard deviation of the delay in each stratum.
 For their draws, use `delay_summary_draws()`, which gives draws of the delay parameters with its mean and standard deviation.
 The [stratified CFR article](https://epiforecasts.io/cfrnow/articles/stratified-cfr.html) does this for treatment centres.
 The recovery delay parameters are the `r`-prefixed columns of the same draws.
@@ -310,4 +309,4 @@ The [brms threading vignette](https://paulbuerkner.com/brms/articles/brms_thread
 A `cfrnow` fit is a `brms` model.
 The [epidist FAQ](https://epidist.epinowcast.org/articles/faq.html) shows how to get draws, check convergence and run posterior predictive checks.
 `pp_check()` gives posterior predictive checks of the outcome counts and delays (see `?pp_check_cfr`).
-`posterior_prob_death()` gives each case's probability of death, and `posterior_cumulative_incidence()` the cumulative incidence of death and recovery.
+`cfrnow_prob_death_draws()` gives each case's probability of death, and `cfrnow_incidence_draws()` the cumulative incidence of death and recovery.

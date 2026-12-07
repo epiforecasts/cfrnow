@@ -37,7 +37,7 @@ The [model schematic](https://epiforecasts.io/cfrnow/articles/model.html#overvie
 1. Simulate a line list part-way through an outbreak.
 2. Build the cure model at an observation cut-off with `as_epidist_cure_model()`.
 3. Fit it with `epidist()`.
-4. Summarise the CFR with `summarise_cfr()`.
+4. Summarise the CFR with `cfrnow_summary()`.
 5. Check the fit with `pp_check()`.
 
 ## What you will learn
@@ -59,14 +59,12 @@ The [model schematic](https://epiforecasts.io/cfrnow/articles/model.html#overvie
 library(cfrnow)
 library(epidist)
 library(brms)
-library(distspec)
 library(dplyr)
 library(ggplot2)
 library(tidybayes)
 ```
 
 `epidist` fits the model.
-`distspec` gives the delay distributions for `simulate_linelist()`.
 `dplyr`, `ggplot2` and `tidybayes` are for the figures.
 
 # Simulating a line list
@@ -81,7 +79,7 @@ set.seed(1)
 true_cfr <- 0.55
 ll <- simulate_linelist(
   n = 500, cfr = true_cfr, onset_days = 45,
-  delay = LogNormal(mean = 12.75, sd = 7)
+  mean = 12.75, sd = 7
 )
 head(ll)
 ```
@@ -124,10 +122,10 @@ See `vignette("faq")` for how to set one.
 # Summarising the CFR
 
 This section compares the cure model's CFR with deaths divided by cases and the truth.
-`summarise_cfr()` gives the CFR (`prob`) and the mean and standard deviation of the onset-to-death delay in days.
+`cfrnow_summary()` gives the CFR (`prob`) and the mean and standard deviation of the onset-to-death delay in days.
 
 ```{r summarise}
-cfr <- summarise_cfr(fit)
+cfr <- cfrnow_summary(fit)
 cfr
 ```
 

@@ -41,7 +41,7 @@ The CFR often changes during an outbreak, as the population affected, the pathog
 Here we look at two estimates of the CFR for each week of onset:
 
 - `prob`, the cure model's probability of death for a case from that week;
-- the *predicted fatal fraction*, the fraction of that week's cases expected to die given what has been seen by the cut-off, from `posterior_prob_death()`.
+- the *predicted fatal fraction*, the fraction of that week's cases expected to die given what has been seen by the cut-off, from `cfrnow_prob_death_draws()`.
 
 We compare two models for `prob` (Table \@ref(tab:models)).
 
@@ -177,7 +177,7 @@ fit_random_walk <- fit(early, random_walk)
 This section turns each fit into weekly estimates of `prob` and the predicted fatal fraction.
 A cfrnow fit is a brms model, so `tidybayes` works on it.
 `add_linpred_draws(fit, dpar = "prob", transform = TRUE)` adds draws of `prob` for every case.
-`posterior_prob_death()` gives draws of each case's probability of death, with the case's columns first.
+`cfrnow_prob_death_draws()` gives draws of each case's probability of death, with the case's columns first.
 A recorded death counts as 1.
 For a case still unresolved at the cut-off, the longer ago its symptoms began, the lower its probability.
 
@@ -193,7 +193,7 @@ weekly_estimates <- function(fit, cure) {
     add_linpred_draws(fit, dpar = "prob", transform = TRUE) |>
     ungroup() |>
     summarise(prob = mean(prob), .by = c(.draw, week))
-  nowcast <- posterior_prob_death(fit) |>
+  nowcast <- cfrnow_prob_death_draws(fit) |>
     mutate(fatal = rbinom(n(), 1, pi)) |>
     summarise(nowcast = mean(fatal), .by = c(.draw, week))
   prob |>
@@ -321,5 +321,5 @@ For the latest weeks it rests on the model's `prob` for those weeks.
 
 ::: {.alert .alert-primary}
 With recorded recoveries, loss to follow-up or per-case cut-offs, only the data preparation and the `epidist()` call change.
-`posterior_prob_death()` reads the fit's settings, so the weekly estimates work as before.
+`cfrnow_prob_death_draws()` reads the fit's settings, so the weekly estimates work as before.
 :::
