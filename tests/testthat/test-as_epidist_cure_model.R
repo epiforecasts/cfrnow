@@ -409,3 +409,34 @@ test_that("a missing obs_time column is named in the error", {
     "neither a date nor the name of a `linelist` column"
   )
 })
+
+test_that("new_epidist_cure_model() and is_epidist_cure_model()", {
+  ll <- simulate_linelist(n = 50, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+  cure <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date))
+  expect_true(is_epidist_cure_model(cure))
+  expect_false(is_epidist_cure_model(ll))
+
+  rows <- data.frame(y = c(5L, 10L), outcome = c(1, 0), pwindow = 1,
+    swindow = 1L, n = 1L)
+  built <- new_epidist_cure_model(rows)
+  expect_true(is_epidist_cure_model(built))
+  expect_identical(attr(built, "delay_max"), Inf)
+  expect_identical(attr(built, "primary"), "uniform")
+})
+
+test_that("max_delay takes one bound or one per delay", {
+  cases <- data.frame(
+    y = c(5L, 8L, 10L), outcome = c(1, 2, 0), pwindow = 1, swindow = 1L
+  )
+  both <- as_epidist_cure_model(cases, max_delay = 30)
+  expect_identical(attr(both, "delay_max"), 30)
+  expect_identical(attr(both, "recovery_max"), 30)
+  death <- as_epidist_cure_model(cases, max_delay = c(death = 30))
+  expect_identical(attr(death, "delay_max"), 30)
+  expect_identical(attr(death, "recovery_max"), Inf)
+  recovery <- as_epidist_cure_model(cases, max_delay = c(recovery = 40))
+  expect_identical(attr(recovery, "delay_max"), Inf)
+  expect_identical(attr(recovery, "recovery_max"), 40)
+  expect_error(as_epidist_cure_model(cases, max_delay = c(onset = 30)))
+  expect_error(as_epidist_cure_model(cases, max_delay = c(30, 40)))
+})
