@@ -55,7 +55,7 @@ test_that("cfrnow_prob_death_draws gives 0/1 draws matching outcome on a fully r
   skip_if_no_cmdstan()
 
   set.seed(1)
-  ll <- simulate_linelist(n = 300, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+  ll <- simulate_linelist(n = 300, cfr = 0.4, mean = 12.49, sd = 6.66)
   d <- as_epidist_cure_model(ll, obs_time = NULL) # every case resolved: no censoring
   fit <- epidist::epidist(as_epidist_cure_model(d),
     prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
@@ -86,7 +86,11 @@ test_that("cfrnow_prob_death_draws gives an unresolved case's pi near prob or 0/
 
   set.seed(2)
   ll <- simulate_linelist(
-    n = 600, cfr = 0.4, onset_days = 40, delay = LogNormal(2.4, 0.5)
+    n = 600,
+    cfr = 0.4,
+    onset_days = 40,
+    mean = 12.49,
+    sd = 6.66
   )
   d <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 2)
   fit <- epidist::epidist(as_epidist_cure_model(d),
@@ -124,7 +128,7 @@ test_that("cfrnow_prob_death_draws() takes ndraws and newdata", {
   skip_if_no_cmdstan()
 
   set.seed(5)
-  ll <- simulate_linelist(n = 200, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+  ll <- simulate_linelist(n = 200, cfr = 0.4, mean = 12.49, sd = 6.66)
   cutoff <- max(ll$onset_date) - 5
   cure <- as_epidist_cure_model(ll, obs_time = cutoff)
   fit <- epidist::epidist(cure,

@@ -49,7 +49,7 @@ test_that(".prob_prior_sd reads a normal prob prior and is NA otherwise", {
 })
 
 test_that("simulate_linelist requires a delay", {
-  expect_error(simulate_linelist(n = 5), "supply a `delay`")
+  expect_error(simulate_linelist(n = 5), "mean")
 })
 
 test_that("a line list needs onset_date and death_date columns", {

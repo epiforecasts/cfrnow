@@ -96,7 +96,7 @@ NULL
 #' @family cure_model
 #' @examples
 #' ll <- simulate_linelist(
-#'   n = 100, cfr = 0.4, delay = distspec::LogNormal(2.4, 0.5)
+#'   n = 100, cfr = 0.4, mean = 12.49, sd = 6.64
 #' )
 #' cure <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
 #' head(cure)
@@ -178,7 +178,7 @@ new_epidist_cure_model <- function(data, recovery_family = NULL,
 #' @export
 #' @examples
 #' ll <- simulate_linelist(
-#'   n = 100, cfr = 0.4, delay = distspec::LogNormal(2.4, 0.5)
+#'   n = 100, cfr = 0.4, mean = 12.49, sd = 6.64
 #' )
 #' is_epidist_cure_model(as_epidist_cure_model(ll))
 #' is_epidist_cure_model(ll)
@@ -610,9 +610,9 @@ epidist_model_prior.epidist_cure_model <- function(data, formula, ...) {
   )
 }
 
-# A delay's upper truncation as Stan code. distspec truncates a delay at its
-# `max`, giving recorded delays of 0 to `max - 1` days, so the likelihood
-# normalises over the same support.
+# A delay's upper truncation as Stan code. `max_delay` gives recorded delays
+# of 0 to `max_delay - 1` days, so the likelihood normalises over the same
+# support.
 .stan_upper <- function(delay_max) {
   if (is.null(delay_max) || is.infinite(delay_max)) {
     return("positive_infinity()")

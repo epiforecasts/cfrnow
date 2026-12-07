@@ -37,7 +37,7 @@ test_that("cfrnow_summary() applies the ascertainment correction to a real fit",
   skip_if_no_cmdstan()
 
   set.seed(1)
-  ll <- simulate_linelist(n = 300, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+  ll <- simulate_linelist(n = 300, cfr = 0.4, mean = 12.49, sd = 6.66)
   d <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
   fit <- epidist::epidist(as_epidist_cure_model(d),
     prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
@@ -83,7 +83,7 @@ test_that("cfrnow_cfr_draws() and cfrnow_summary() leave diagnostics to epidist"
   skip_if_no_cmdstan()
 
   set.seed(6)
-  ll <- simulate_linelist(n = 200, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+  ll <- simulate_linelist(n = 200, cfr = 0.4, mean = 12.49, sd = 6.66)
   fit <- epidist::epidist(as_epidist_cure_model(ll),
     prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
     backend = "cmdstanr", chains = 1, iter = 300, warmup = 150,

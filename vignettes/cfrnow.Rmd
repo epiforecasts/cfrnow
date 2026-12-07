@@ -32,7 +32,6 @@ list runs from onset to death, as it does throughout this vignette.
 
 ```{r setup}
 library(cfrnow)
-library(distspec) # delay distributions for simulate_linelist()
 ```
 
 ## A line list
@@ -45,8 +44,11 @@ through a growing epidemic.
 ```{r simulate}
 set.seed(1)
 ll <- simulate_linelist(
-  n = 500, cfr = 0.55, onset_days = 45,
-  delay = LogNormal(mean = 12.75, sd = 7)
+  n = 500,
+  cfr = 0.55,
+  onset_days = 45,
+  mean = 12.75,
+  sd = 7
 )
 head(ll)
 ```
@@ -102,7 +104,7 @@ two groups with different true CFRs and recovering the difference:
 
 ```{r formula, eval = FALSE}
 grp <- function(n, cfr, label) {
-  ll <- simulate_linelist(n = n, cfr = cfr, delay = LogNormal(mean = 12.75, sd = 7))
+  ll <- simulate_linelist(n = n, cfr = cfr, mean = 12.75, sd = 7)
   ll$group <- label
   ll
 }
@@ -193,7 +195,7 @@ Fixing the whole delay gives the Ghani/Nishiura estimator.
 
 ```{r family, eval = FALSE}
 cure <- as_epidist_cure_model(d)
-# gamma (distspec masks Gamma(), so name the stats one)
+# gamma
 epidist::epidist(cure,
   family = stats::Gamma(link = "log"),
   prior = brms::prior(normal(2.54, 0.43), class = "Intercept") +
@@ -215,8 +217,11 @@ Its parameters are the death delay's with an `r` prefix, such as `rmu` and `rsig
 
 ```{r recovery-fit, eval = FALSE}
 llr <- simulate_linelist(
-  n = 500, cfr = 0.55, onset_days = 45,
-  delay = LogNormal(mean = 12.75, sd = 7), recovery = LogNormal(2.9, 0.5)
+  n = 500,
+  cfr = 0.55,
+  onset_days = 45,
+  mean = c(death = 12.75, recovery = 20.59),
+  sd = c(death = 7, recovery = 10.98)
 )
 cure_r <- as_epidist_cure_model(llr, obs_time = as.Date("2026-02-20"))
 epidist::epidist(cure_r,

@@ -40,10 +40,10 @@ install.packages(
 
 This pulls in the packages `cfrnow` builds on
 ([epidist](https://epidist.epinowcast.org/),
-[brms](https://paulbuerkner.com/brms/),
-[primarycensored](https://primarycensored.epinowcast.org/) and
-[distspec](https://epiforecasts.io/distspec/)). The development version
-needs the development version of epidist from GitHub.
+[brms](https://paulbuerkner.com/brms/) and
+[primarycensored](https://primarycensored.epinowcast.org/)). The
+development version needs the development version of epidist from
+GitHub.
 
 Fitting runs through CmdStan, so you also need
 [cmdstanr](https://mc-stan.org/cmdstanr/) and a CmdStan install:
@@ -79,18 +79,16 @@ onset interval-censoring and the real-time right-truncation of `F`.
 
 ``` r
 library(cfrnow)
-library(distspec) # delays for simulate_linelist()
-#> 
-#> Attaching package: 'distspec'
-#> The following objects are masked from 'package:stats':
-#> 
-#>     Gamma, sd
 
 # your own onset_date / death_date line list, or a simulated one
 set.seed(1)
 ll <- simulate_linelist(
-  n = 400, cfr = 0.55, onset_days = 45,
-  delay = Gamma(mean = 12.75, sd = 7)
+  n = 400,
+  cfr = 0.55,
+  onset_days = 45,
+  mean = 12.75,
+  sd = 7,
+  family = stats::Gamma(link = "log")
 )
 cure <- as_epidist_cure_model(ll, obs_time = as.Date("2026-02-20"))
 table(cure$outcome) # 1 = death, 0 = unresolved
@@ -130,8 +128,13 @@ epidist::epidist(cure,
 
 # two-outcome: recorded recoveries are timed by a second delay
 llr <- simulate_linelist(
-  n = 400, cfr = 0.55, onset_days = 45,
-  delay = Gamma(mean = 12.75, sd = 7), recovery = LogNormal(2.9, 0.5)
+  n = 400,
+  cfr = 0.55,
+  onset_days = 45,
+  mean = c(death = 12.75, recovery = 20.59),
+  sd = c(death = 7, recovery = 10.98),
+  family = stats::Gamma(link = "log"),
+  recovery_family = brms::lognormal()
 )
 cure_r <- as_epidist_cure_model(llr, obs_time = as.Date("2026-02-20"))
 epidist::epidist(cure_r, prior = onset_to_death)

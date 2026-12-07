@@ -98,7 +98,7 @@ Recorded delays then run from 0 to \code{max_delay - 1} days.
 }
 \examples{
 ll <- simulate_linelist(
-  n = 100, cfr = 0.4, delay = distspec::LogNormal(2.4, 0.5)
+  n = 100, cfr = 0.4, mean = 12.49, sd = 6.64
 )
 cure <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
 head(cure)

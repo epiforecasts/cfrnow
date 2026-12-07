@@ -41,7 +41,6 @@ acts mainly on them. Site labels are synthetic.
 
 ```{r data}
 library(cfrnow)
-library(distspec) # delay distributions for simulate_linelist()
 set.seed(20260714)
 
 sites <- data.frame(
@@ -50,14 +49,15 @@ sites <- data.frame(
   cfr  = c(0.45, 0.50, 0.30, 0.65, 0.35, 0.60)
 )
 
-death_delay    <- LogNormal(mean = 11, sd = 6.5)
-recovery_delay <- LogNormal(mean = 16, sd = 8)
+# lognormal onset-to-death and onset-to-recovery delays
+delay_mean <- c(death = 11, recovery = 16)
+delay_sd <- c(death = 6.5, recovery = 8)
 
 ll <- do.call(rbind, Map(function(s, n, cfr) {
   cbind(
     simulate_linelist(
-      n = n, cfr = cfr, delay = death_delay,
-      recovery = recovery_delay, onset_days = 45
+      n = n, cfr = cfr, mean = delay_mean, sd = delay_sd,
+      onset_days = 45
     ),
     site = s
   )

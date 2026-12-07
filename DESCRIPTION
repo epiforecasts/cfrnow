@@ -27,7 +27,6 @@ Imports:
     brms (>= 2.23.0),
     checkmate,
     cli,
-    distspec (>= 0.1.0),
     epidist (>= 1.0.0.1000),
     primarycensored (>= 1.6.0.1000),
     rlang,

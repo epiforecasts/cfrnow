@@ -1,7 +1,7 @@
 test_that("a retrospective fit matches the naive proportion", {
   skip_if_no_cmdstan()
   set.seed(11)
-  ll <- simulate_linelist(n = 1500, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+  ll <- simulate_linelist(n = 1500, cfr = 0.4, mean = 12.49, sd = 6.66)
   d <- as_epidist_cure_model(ll, obs_time = NULL) # every case resolved
   s <- cfrnow_summary(fit_quick(d, prior = otd))
   # with every case resolved the cure model reduces to deaths / cases
@@ -15,8 +15,11 @@ test_that("real-time correction lifts above naive and covers truth", {
   skip_if_no_cmdstan()
   set.seed(12)
   ll <- simulate_linelist(
-    n = 2000, cfr = 0.6, onset_days = 40,
-    delay = LogNormal(2.4, 0.5)
+    n = 2000,
+    cfr = 0.6,
+    onset_days = 40,
+    mean = 12.49,
+    sd = 6.66
   )
   d <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 2)
   fit <- fit_quick(d, prior = otd)
@@ -31,7 +34,7 @@ test_that("real-time correction lifts above naive and covers truth", {
 test_that("the default priors fit without a user prior", {
   skip_if_no_cmdstan()
   set.seed(13)
-  ll <- simulate_linelist(n = 500, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+  ll <- simulate_linelist(n = 500, cfr = 0.4, mean = 12.49, sd = 6.66)
   d <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
   fit <- fit_quick(d)
   s <- cfrnow_summary(fit)
@@ -44,8 +47,12 @@ test_that("a gamma delay recovers the CFR and delay moments", {
   skip_if_no_cmdstan()
   set.seed(2)
   ll <- simulate_linelist(
-    n = 2000, cfr = 0.4, onset_days = 40,
-    delay = Gamma(mean = 8, sd = 4)
+    n = 2000,
+    cfr = 0.4,
+    onset_days = 40,
+    mean = 8,
+    sd = 4,
+    family = stats::Gamma(link = "log")
   )
   d <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 2)
   s <- cfrnow_summary(fit_quick(d,
@@ -61,8 +68,12 @@ test_that("a weibull delay recovers the CFR and delay moments", {
   skip_if_no_cmdstan()
   set.seed(3)
   ll <- simulate_linelist(
-    n = 2000, cfr = 0.4, onset_days = 40,
-    delay = Weibull(shape = 1.5, scale = 13)
+    n = 2000,
+    cfr = 0.4,
+    onset_days = 40,
+    mean = 11.74,
+    sd = 7.97,
+    family = brms::weibull()
   )
   d <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 2)
   s <- cfrnow_summary(fit_quick(d,
@@ -83,9 +94,13 @@ test_that("a Weibull recovery delay compiles and gives sensible moments", {
   skip_if_no_cmdstan()
   set.seed(5)
   ll <- simulate_linelist(
-    n = 2000, cfr = 0.4, onset_days = 40,
-    delay = Gamma(mean = 12.75, sd = 7),
-    recovery = Weibull(mean = 21, sd = 9)
+    n = 2000,
+    cfr = 0.4,
+    onset_days = 40,
+    mean = c(death = 12.75, recovery = 21),
+    sd = c(death = 7, recovery = 9),
+    family = stats::Gamma(link = "log"),
+    recovery_family = brms::weibull()
   )
   d <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 2)
   fit <- fit_quick(
@@ -106,7 +121,7 @@ test_that("a Weibull recovery delay compiles and gives sensible moments", {
 test_that("a fixed delay runs the Ghani/Nishiura estimator", {
   skip_if_no_cmdstan()
   set.seed(4)
-  ll <- simulate_linelist(n = 1500, cfr = 0.5, delay = LogNormal(2.4, 0.5))
+  ll <- simulate_linelist(n = 1500, cfr = 0.5, mean = 12.49, sd = 6.66)
   d <- as_epidist_cure_model(ll, obs_time = NULL)
   s <- cfrnow_summary(fit_quick(d,
     prior = intercept_prior("constant(2.41)") +
@@ -122,8 +137,8 @@ test_that("a fixed delay runs the Ghani/Nishiura estimator", {
 test_that("the formula interface puts covariates on the CFR", {
   skip_if_no_cmdstan()
   set.seed(20)
-  a <- simulate_linelist(n = 1200, cfr = 0.2, delay = LogNormal(2.4, 0.5))
-  b <- simulate_linelist(n = 1200, cfr = 0.6, delay = LogNormal(2.4, 0.5))
+  a <- simulate_linelist(n = 1200, cfr = 0.2, mean = 12.49, sd = 6.66)
+  b <- simulate_linelist(n = 1200, cfr = 0.6, mean = 12.49, sd = 6.66)
   da <- as_epidist_cure_model(a, obs_time = NULL)
   db <- as_epidist_cure_model(b, obs_time = NULL)
   da$grp <- "low"
@@ -140,9 +155,13 @@ test_that("a two-outcome fit times recoveries with their own family", {
   skip_if_no_cmdstan()
   set.seed(5)
   ll <- simulate_linelist(
-    n = 2000, cfr = 0.4, onset_days = 40,
-    delay = Gamma(mean = 12.75, sd = 7),
-    recovery = LogNormal(mean = 21, sd = 9)
+    n = 2000,
+    cfr = 0.4,
+    onset_days = 40,
+    mean = c(death = 12.75, recovery = 21),
+    sd = c(death = 7, recovery = 9),
+    family = stats::Gamma(link = "log"),
+    recovery_family = brms::lognormal()
   )
   d <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 2)
   fit <- fit_quick(
@@ -162,8 +181,11 @@ test_that("a young outbreak is flagged low-information", {
   skip_if_no_cmdstan()
   set.seed(10)
   ll <- simulate_linelist(
-    n = 25, cfr = 0.5, onset_days = 10,
-    delay = LogNormal(2.4, 0.5)
+    n = 25,
+    cfr = 0.5,
+    onset_days = 10,
+    mean = 12.49,
+    sd = 6.66
   )
   d <- as_epidist_cure_model(ll, obs_time = min(ll$onset_date) + 3)
   fit <- fit_quick(d,
@@ -176,8 +198,8 @@ test_that("a young outbreak is flagged low-information", {
 test_that("cfrnow_summary() reports each stratum, strata columns first", {
   skip_if_no_cmdstan()
   set.seed(22)
-  a <- simulate_linelist(n = 800, cfr = 0.25, delay = LogNormal(2.4, 0.5))
-  b <- simulate_linelist(n = 800, cfr = 0.6, delay = LogNormal(2.0, 0.5))
+  a <- simulate_linelist(n = 800, cfr = 0.25, mean = 12.49, sd = 6.66)
+  b <- simulate_linelist(n = 800, cfr = 0.6, mean = 8.37, sd = 4.46)
   a$site <- "A"
   b$site <- "B"
   cure <- as_epidist_cure_model(rbind(a, b))
@@ -200,7 +222,7 @@ test_that("cfrnow_summary() reports each stratum, strata columns first", {
 
 test_that("stored case data line up with the rows brms keeps", {
   set.seed(24)
-  ll <- simulate_linelist(n = 30, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+  ll <- simulate_linelist(n = 30, cfr = 0.4, mean = 12.49, sd = 6.66)
   ll$age_group <- rep(c("young", "old"), length.out = nrow(ll))
   d <- as_epidist_cure_model(ll,
     obs_time = max(ll$onset_date)
@@ -232,8 +254,10 @@ test_that("loss recovers the loss probability and the delays", {
   skip_if_no_cmdstan()
   set.seed(11)
   ll <- simulate_linelist(
-    n = 1500, cfr = 0.4, delay = LogNormal(2.0, 0.5),
-    recovery = LogNormal(2.6, 0.4)
+    n = 1500,
+    cfr = 0.4,
+    mean = c(death = 8.37, recovery = 14.59),
+    sd = c(death = 4.46, recovery = 6.08)
   )
   # a case lost to follow-up never has its outcome recorded
   lost <- stats::runif(nrow(ll)) < 0.2
@@ -265,8 +289,11 @@ test_that("cases unresolved far beyond the delays still sample", {
   skip_if_no_cmdstan()
   set.seed(21)
   ll <- simulate_linelist(
-    n = 400, cfr = 0.4, delay = Gamma(mean = 5, sd = 4),
-    recovery = Gamma(mean = 12, sd = 4)
+    n = 400,
+    cfr = 0.4,
+    mean = c(death = 5, recovery = 12),
+    sd = c(death = 4, recovery = 4),
+    family = stats::Gamma(link = "log")
   )
   # 30 cases whose outcome was never recorded, long after both delays run out
   never <- sample(nrow(ll), 30)
@@ -294,8 +321,10 @@ test_that("an outcome-specific loss recovers a recovery-only loss", {
   skip_if_no_cmdstan()
   set.seed(31)
   ll <- simulate_linelist(
-    n = 1500, cfr = 0.4, delay = LogNormal(2.0, 0.5),
-    recovery = LogNormal(2.6, 0.4)
+    n = 1500,
+    cfr = 0.4,
+    mean = c(death = 8.37, recovery = 14.59),
+    sd = c(death = 4.46, recovery = 6.08)
   )
   # every death is recorded; a quarter of recoveries never are
   drop <- !is.na(ll$recovery_date) & stats::runif(nrow(ll)) < 0.25
@@ -329,7 +358,7 @@ test_that("a cure fit compiles with primarycensored's C++ header", {
     "primarycensored has no pcd_stan_compile_args()"
   )
   set.seed(13)
-  ll <- simulate_linelist(n = 200, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+  ll <- simulate_linelist(n = 200, cfr = 0.4, mean = 12.49, sd = 6.66)
   cure <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
   # the cure lpmf calls functions that have a C++ version, so epidist()
   # compiles it with the header on both backends

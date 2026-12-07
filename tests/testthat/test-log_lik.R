@@ -179,7 +179,7 @@ expect_loglik_matches_stan <- function(fit) {
 test_that("log_lik of a death-only fit sums to its Stan likelihood", {
   skip_if_no_cmdstan()
   set.seed(21)
-  ll <- simulate_linelist(n = 300, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+  ll <- simulate_linelist(n = 300, cfr = 0.4, mean = 12.49, sd = 6.66)
   d <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
   fit <- fit_quick(d, prior = otd, iter = 200, sig_figs = 18)
   expect_loglik_matches_stan(fit)
@@ -191,8 +191,10 @@ test_that("log_lik of a two-outcome fit with loss sums to its likelihood", {
   skip_if_no_cmdstan()
   set.seed(22)
   ll <- simulate_linelist(
-    n = 300, cfr = 0.4, delay = LogNormal(2.0, 0.5),
-    recovery = LogNormal(2.6, 0.4)
+    n = 300,
+    cfr = 0.4,
+    mean = c(death = 8.37, recovery = 14.59),
+    sd = c(death = 4.46, recovery = 6.08)
   )
   lost <- stats::runif(nrow(ll)) < 0.2
   ll$death_date[lost] <- NA

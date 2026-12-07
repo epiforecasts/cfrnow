@@ -6,14 +6,13 @@
   `fit_cfr()`, its distspec priors, the `cfrnow_fit` class and its `print()` and `summary()` methods are removed.
   `cfrnow_summary()` replaces `summary()`.
   Priors are brms priors, with defaults from `epidist_model_prior()` and `epidist_family_prior()` (#72 @seabbs-bot).
-* distspec moves to Imports, so `library(cfrnow)` no longer attaches it.
-  Call `library(distspec)` or use `distspec::LogNormal()` in scripts that build delays.
-  It also no longer masks `stats::Gamma()` (#72 @seabbs-bot).
 * `cfrnow_prob_death_draws()` and `cfrnow_incidence_draws()` return draws as a long tibble, with `.row`, `.chain`, `.iteration` and `.draw` columns (#72 @seabbs-bot).
 * `posterior_prob_death()`, `posterior_cumulative_incidence()` and `summarise_cfr()` are renamed `cfrnow_prob_death_draws()`, `cfrnow_incidence_draws()` and `cfrnow_summary()`, following epidist's and chronodist's draws functions.
   The draws functions take `ndraws`, and `cfrnow_prob_death_draws()` takes `newdata`.
   `cfrnow_cfr_draws()` gives the draws `cfrnow_summary()` summarises.
   `cfrnow_summary()` no longer reports `rhat` and `ess_bulk`; use `epidist::epidist_diagnostics()` (#72 @seabbs-bot).
+* `simulate_linelist()` takes each delay's brms family, as `epidist::epidist()` does, with its `mean` and `sd`, one value or one per delay, and `max_delay`, as chronodist's `simulate_chronodist()` does.
+  distspec is no longer a dependency (#72 @seabbs-bot).
 * `prepare_cfr_data()` is removed.
   `as_epidist_cure_model()` takes the line list, with `obs_time` and `last_contact_date`, and keeps its other columns for use in formulas (#72 @seabbs-bot).
 * `cfrnow_summary()` returns one row per stratum and quantity, with the strata columns first, as `epidist::epidist_strata()` gives them.

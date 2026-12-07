@@ -50,8 +50,10 @@ test_that("cfrnow_incidence_draws is consistent with prob and the hazards", {
 
   set.seed(3)
   ll <- simulate_linelist(
-    n = 400, cfr = 0.4, delay = LogNormal(2.4, 0.5),
-    recovery = LogNormal(2.6, 0.4)
+    n = 400,
+    cfr = 0.4,
+    mean = c(death = 12.49, recovery = 14.59),
+    sd = c(death = 6.66, recovery = 6.08)
   )
   ll$group <- sample(c("a", "b"), nrow(ll), replace = TRUE)
   d <- as_epidist_cure_model(ll, obs_time = NULL)
@@ -120,7 +122,7 @@ test_that("cfrnow_incidence_draws returns death only without recorded recoveries
   skip_if_no_cmdstan()
 
   set.seed(4)
-  ll <- simulate_linelist(n = 200, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+  ll <- simulate_linelist(n = 200, cfr = 0.4, mean = 12.49, sd = 6.66)
   d <- as_epidist_cure_model(ll, obs_time = NULL)
   fit <- epidist::epidist(as_epidist_cure_model(d),
     prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
@@ -141,7 +143,7 @@ test_that("cfrnow_incidence_draws() takes ndraws", {
   skip_if_no_cmdstan()
 
   set.seed(7)
-  ll <- simulate_linelist(n = 200, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+  ll <- simulate_linelist(n = 200, cfr = 0.4, mean = 12.49, sd = 6.66)
   fit <- epidist::epidist(as_epidist_cure_model(ll),
     prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
     backend = "cmdstanr", chains = 1, iter = 300, warmup = 150,

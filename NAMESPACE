@@ -18,11 +18,6 @@ export(is_epidist_cure_model)
 export(new_epidist_cure_model)
 export(pp_check_cfr)
 export(simulate_linelist)
-importFrom(distspec,
-  get_distribution,
-  get_parameters,
-  natural_params
-)
 importFrom(epidist,
   assert_epidist,
   epidist_family_model,

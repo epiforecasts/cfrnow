@@ -183,7 +183,7 @@ test_that("pp_check_cfr returns ggplots and reproduces the death count", {
   testthat::skip_if_not_installed("ggplot2")
 
   set.seed(1)
-  ll <- simulate_linelist(n = 300, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+  ll <- simulate_linelist(n = 300, cfr = 0.4, mean = 12.49, sd = 6.66)
   d <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
   fit <- epidist::epidist(as_epidist_cure_model(d),
     prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
@@ -215,10 +215,10 @@ test_that("the fit and pp_check_cfr replay a per-site cut-off", {
 
   set.seed(40)
   ll <- rbind(
-    cbind(simulate_linelist(n = 150, cfr = 0.4, delay = LogNormal(2.4, 0.5)),
+    cbind(simulate_linelist(n = 150, cfr = 0.4, mean = 12.49, sd = 6.66),
       site = "A"
     ),
-    cbind(simulate_linelist(n = 150, cfr = 0.4, delay = LogNormal(2.4, 0.5)),
+    cbind(simulate_linelist(n = 150, cfr = 0.4, mean = 12.49, sd = 6.66),
       site = "B"
     )
   )
@@ -244,7 +244,7 @@ test_that("pp_check_cfr works when a formula covariate has missing values", {
   testthat::skip_if_not_installed("ggplot2")
 
   set.seed(30)
-  ll <- simulate_linelist(n = 200, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+  ll <- simulate_linelist(n = 200, cfr = 0.4, mean = 12.49, sd = 6.66)
   ll$age_group <- sample(c("young", "old"), nrow(ll), replace = TRUE)
   ll$age_group[c(5, 40)] <- NA
   d <- as_epidist_cure_model(ll,
@@ -294,8 +294,10 @@ test_that("replicates follow each case only as long as the data did", {
 
   set.seed(42)
   ll <- simulate_linelist(
-    n = 400, cfr = 0.4, delay = LogNormal(2.0, 0.5),
-    recovery = LogNormal(2.6, 0.4)
+    n = 400,
+    cfr = 0.4,
+    mean = c(death = 8.37, recovery = 14.59),
+    sd = c(death = 4.46, recovery = 6.08)
   )
   # 40% of cases stop being followed two days after onset, so their outcome
   # never arrives

@@ -20,7 +20,7 @@ cure_lpmf <- function(code) {
 
 lognormal_cure <- function(n = 100, obs_time = NULL, ...) {
   as_epidist_cure_model(
-    simulate_linelist(n = n, cfr = 0.4, delay = LogNormal(2.4, 0.5)),
+    simulate_linelist(n = n, cfr = 0.4, mean = 12.49, sd = 6.66),
     obs_time = obs_time, ...
   )
 }
@@ -37,7 +37,13 @@ test_that("a death-only lognormal fit generates the cure lpmf", {
 
 test_that("a gamma fit generates a gamma cure lpmf", {
   cure <- as_epidist_cure_model(
-    simulate_linelist(n = 100, cfr = 0.4, delay = Gamma(mean = 8, sd = 4))
+    simulate_linelist(
+      n = 100,
+      cfr = 0.4,
+      mean = 8,
+      sd = 4,
+      family = stats::Gamma(link = "log")
+    )
   )
   code <- stancode_for(cure, stats::Gamma(link = "log"))
   expect_true(grepl("cfrnow_gamma_lpmf", code))
@@ -48,8 +54,12 @@ test_that("a gamma fit generates a gamma cure lpmf", {
 
 test_that("a two-outcome fit generates recovery branches with its own family", {
   ll <- simulate_linelist(
-    n = 200, cfr = 0.4, delay = Gamma(mean = 12, sd = 6),
-    recovery = LogNormal(mean = 20, sd = 8)
+    n = 200,
+    cfr = 0.4,
+    mean = c(death = 12, recovery = 20),
+    sd = c(death = 6, recovery = 8),
+    family = stats::Gamma(link = "log"),
+    recovery_family = brms::lognormal()
   )
   cure <- as_epidist_cure_model(ll, recovery_family = brms::lognormal())
   expect_true(attr(cure, "use_recovery"))
@@ -61,8 +71,10 @@ test_that("a two-outcome fit generates recovery branches with its own family", {
 
 test_that("the recovery delay defaults to the death delay's family", {
   ll <- simulate_linelist(
-    n = 100, cfr = 0.4, delay = LogNormal(2.4, 0.5),
-    recovery = LogNormal(mean = 20, sd = 8)
+    n = 100,
+    cfr = 0.4,
+    mean = c(death = 12.49, recovery = 20),
+    sd = c(death = 6.66, recovery = 8)
   )
   cure <- as_epidist_cure_model(ll, obs_time = NULL)
   code <- stancode_for(cure)
@@ -89,8 +101,10 @@ test_that("cfrnow sets default priors through epidist_model_prior()", {
 
 test_that("the recovery delay takes its family's epidist priors", {
   ll <- simulate_linelist(
-    n = 100, cfr = 0.4, delay = LogNormal(2.4, 0.5),
-    recovery = LogNormal(mean = 20, sd = 8)
+    n = 100,
+    cfr = 0.4,
+    mean = c(death = 12.49, recovery = 20),
+    sd = c(death = 6.66, recovery = 8)
   )
   cure <- as_epidist_cure_model(ll, recovery_family = brms::lognormal())
   prior <- epidist::epidist_model_prior(cure, brms::bf(mu ~ 1))
@@ -106,8 +120,8 @@ test_that("the recovery delay takes its family's epidist priors", {
 })
 
 test_that("an intercept-free prob formula generates cleanly", {
-  a <- simulate_linelist(n = 80, cfr = 0.3, delay = LogNormal(2.4, 0.5))
-  b <- simulate_linelist(n = 80, cfr = 0.6, delay = LogNormal(2.4, 0.5))
+  a <- simulate_linelist(n = 80, cfr = 0.3, mean = 12.49, sd = 6.66)
+  b <- simulate_linelist(n = 80, cfr = 0.6, mean = 12.49, sd = 6.66)
   ca <- as_epidist_cure_model(a, obs_time = NULL)
   cb <- as_epidist_cure_model(b, obs_time = NULL)
   ca$grp <- "x"
@@ -132,9 +146,12 @@ test_that("user priors replace the defaults, including fixed delays", {
 
 test_that("survival terms are computed on the log scale", {
   cure <- as_epidist_cure_model(simulate_linelist(
-      n = 200, cfr = 0.4, delay = Gamma(mean = 6, sd = 5),
-      recovery = Gamma(mean = 12, sd = 4)
-    ),
+    n = 200,
+    cfr = 0.4,
+    mean = c(death = 6, recovery = 12),
+    sd = c(death = 5, recovery = 4),
+    family = stats::Gamma(link = "log")
+  ),
     obs_time = as.Date("2026-02-01"))
   code <- stancode_for(cure, stats::Gamma(link = "log"))
   # a long follow-up rounds the cdf to 1, where log1m() rejects the draw
@@ -145,8 +162,10 @@ test_that("survival terms are computed on the log scale", {
 
 test_that("the survival floor is a ternary, which passes NaN on", {
   ll <- simulate_linelist(
-    n = 100, cfr = 0.4, delay = LogNormal(2.4, 0.5),
-    recovery = LogNormal(mean = 20, sd = 8)
+    n = 100,
+    cfr = 0.4,
+    mean = c(death = 12.49, recovery = 20),
+    sd = c(death = 6.66, recovery = 8)
   )
   two <- as_epidist_cure_model(ll, obs_time = NULL)
   for (code in list(stancode_for(lognormal_cure()), stancode_for(two))) {
@@ -160,8 +179,10 @@ test_that("the survival floor is a ternary, which passes NaN on", {
 test_that("the generated model is valid Stan with reduce_sum threading", {
   skip_if_no_cmdstan()
   ll <- simulate_linelist(
-    n = 100, cfr = 0.4, delay = LogNormal(2.4, 0.5),
-    recovery = LogNormal(mean = 20, sd = 8)
+    n = 100,
+    cfr = 0.4,
+    mean = c(death = 12.49, recovery = 20),
+    sd = c(death = 6.66, recovery = 8)
   )
   for (cure in list(
     lognormal_cure(),
@@ -199,8 +220,11 @@ test_that("a delay max is a positive whole number of days", {
 
 test_that("loss adds loss parameters and the mixture to the lpmf", {
   ll <- simulate_linelist(
-    n = 100, cfr = 0.4, delay = Gamma(mean = 6, sd = 4),
-    recovery = Gamma(mean = 12, sd = 4)
+    n = 100,
+    cfr = 0.4,
+    mean = c(death = 6, recovery = 12),
+    sd = c(death = 4, recovery = 4),
+    family = stats::Gamma(link = "log")
   )
   d <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
   code_for <- function(loss) {
@@ -302,8 +326,11 @@ test_that("the family epidist passes to the stancode carries cfrnow's meta", {
 test_that("the cure lpmf has the expected structure for each model", {
   set.seed(11)
   ll <- simulate_linelist(
-    n = 300, cfr = 0.4, delay = Gamma(mean = 6, sd = 4),
-    recovery = Gamma(mean = 12, sd = 4)
+    n = 300,
+    cfr = 0.4,
+    mean = c(death = 6, recovery = 12),
+    sd = c(death = 4, recovery = 4),
+    family = stats::Gamma(link = "log")
   )
   d <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date) - 5)
   has <- function(code, lines) {

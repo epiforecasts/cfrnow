@@ -17,7 +17,7 @@ Check whether an object is an \code{epidist_cure_model}
 }
 \examples{
 ll <- simulate_linelist(
-  n = 100, cfr = 0.4, delay = distspec::LogNormal(2.4, 0.5)
+  n = 100, cfr = 0.4, mean = 12.49, sd = 6.64
 )
 is_epidist_cure_model(as_epidist_cure_model(ll))
 is_epidist_cure_model(ll)

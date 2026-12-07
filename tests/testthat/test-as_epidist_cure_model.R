@@ -199,7 +199,11 @@ test_that("a bounded delay simulates the recorded delays the model fits", {
   # here, which a wider bound would hide inside Monte Carlo noise
   mx <- 6
   ll <- simulate_linelist(
-    n = 200000, cfr = 1, delay = LogNormal(2.4, 0.5, max = mx)
+    n = 200000,
+    cfr = 1,
+    mean = 12.49,
+    sd = 6.66,
+    max_delay = c(death = mx)
   )
   recorded <- as.numeric(ll$death_date - ll$onset_date)
   # the bound applies to the recorded delay, so it runs from 0 to max - 1
@@ -411,7 +415,7 @@ test_that("a missing obs_time column is named in the error", {
 })
 
 test_that("new_epidist_cure_model() and is_epidist_cure_model()", {
-  ll <- simulate_linelist(n = 50, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+  ll <- simulate_linelist(n = 50, cfr = 0.4, mean = 12.49, sd = 6.66)
   cure <- as_epidist_cure_model(ll, obs_time = max(ll$onset_date))
   expect_true(is_epidist_cure_model(cure))
   expect_false(is_epidist_cure_model(ll))
@@ -442,7 +446,7 @@ test_that("max_delay takes one bound or one per delay", {
 })
 
 test_that("epidist_newdata() builds a grid with the response columns filled", {
-  ll <- simulate_linelist(n = 60, cfr = 0.4, delay = LogNormal(2.4, 0.5))
+  ll <- simulate_linelist(n = 60, cfr = 0.4, mean = 12.49, sd = 6.66)
   ll$site <- rep(c("a", "b", "c"), length.out = nrow(ll))
   cure <- as_epidist_cure_model(ll)
   one <- epidist::epidist_newdata(cure)

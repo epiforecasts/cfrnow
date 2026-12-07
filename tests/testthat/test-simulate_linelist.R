@@ -42,7 +42,9 @@ test_that("simulate_linelist() checks its delays", {
   expect_error(simulate_linelist(n = 5, mean = 8, sd = 4,
     family = brms::exponential()
   ))
-  expect_error(simulate_linelist(n = 5, mean = c(death = 8), sd = 4))
+  expect_error(simulate_linelist(
+    n = 5, mean = c(death = 8, recovery = 20), sd = 4
+  ))
   expect_error(simulate_linelist(n = 5, mean = c(onset = 8), sd = c(onset = 4)))
 })
 

@@ -7,8 +7,11 @@
 simulate_linelist(
   n = 200,
   cfr = 0.5,
-  delay,
-  recovery = NULL,
+  mean,
+  sd,
+  family = brms::lognormal(),
+  recovery_family = NULL,
+  max_delay = Inf,
   onset_start = as.Date("2026-01-01"),
   onset_days = 60
 )
@@ -18,45 +21,54 @@ simulate_linelist(
 
 \item{cfr}{True case fatality ratio.}
 
-\item{delay}{Onset-to-death delay: a distspec distribution
-(\code{\link[distspec:LogNormal]{distspec::LogNormal()}}, \code{\link[distspec:Gamma]{distspec::Gamma()}} or \code{\link[distspec:Weibull]{distspec::Weibull()}})
-with fixed parameters.}
+\item{mean, sd}{Mean and standard deviation of the delays, in days: one
+value each for the onset-to-death delay, or vectors named by delay, as
+\code{c(death = 12, recovery = 20)}, to simulate recoveries too.}
 
-\item{recovery}{Optional onset-to-recovery delay (same form as \code{delay}); when
-given, non-fatal cases get a \code{recovery_date}.}
+\item{family}{The family of the onset-to-death delay: \code{lognormal()},
+\code{Gamma(link = "log")} or \code{weibull()}, as in \code{\link[epidist:epidist]{epidist::epidist()}}.}
+
+\item{recovery_family}{The family of the onset-to-recovery delay.
+\code{NULL}, the default, uses \code{family}.}
+
+\item{max_delay}{Upper bound, in days, of the delays, as in
+\code{\link[=as_epidist_cure_model]{as_epidist_cure_model()}}: one value for both, or a vector named by
+delay. Recorded delays run from 0 to \code{max_delay - 1} days.}
 
 \item{onset_start}{First possible onset date.}
 
-\item{onset_days}{Width of the onset window (days); onsets are uniform
+\item{onset_days}{Width of the onset window, in days. Onsets are uniform
 over it.}
 }
 \value{
-A data frame with \code{onset_date}, \code{death_date} and, if \code{recovery} is
-given, \code{recovery_date}.
+A data frame with \code{onset_date}, \code{death_date} (\code{NA} for non-fatal
+cases) and, with a recovery delay, \code{recovery_date} (\code{NA} for fatal
+cases).
 }
 \description{
 Draws onset dates over a window, marks each case fatal with probability
-\code{cfr}, and gives fatal cases an onset-to-death delay drawn from \code{delay}. Pass
-a \code{recovery} delay to also simulate onset-to-recovery times for the non-fatal
-cases and add a \code{recovery_date} column. Delays are distspec distributions
-with fixed parameters, so you can specify them
-by mean and sd (e.g. \code{distspec::LogNormal(mean = 12.75, sd = 7)}). Returns a
-line list with \code{onset_date}, \code{death_date} (\code{NA} for non-fatal cases) and,
-when \code{recovery} is given, \code{recovery_date} (\code{NA} for fatal cases). The full,
-untruncated outcomes are simulated; pass the result to
-\code{\link[=as_epidist_cure_model]{as_epidist_cure_model()}} with an \code{obs_time} to induce the real-time
-truncation.
+\code{cfr}, and gives fatal cases an onset-to-death delay.
+With a recovery delay, non-fatal cases get an onset-to-recovery delay and
+the line list a \code{recovery_date} column.
+Each delay is given by its family, as in \code{\link[epidist:epidist]{epidist::epidist()}}, and its
+mean and standard deviation, as in chronodist's \code{simulate_chronodist()}.
+The full outcomes are simulated.
+Pass the result to \code{\link[=as_epidist_cure_model]{as_epidist_cure_model()}} with an \code{obs_time} to see
+them as they would be at a cut-off.
 }
 \details{
-Data are generated to match the model's daily interval-censoring: each case's
-true onset falls uniformly within its recorded day, and the event day is the
-floor of the continuous onset-plus-delay time. So the recorded day-level
-delays are exactly a doubly-interval-censored draw, which makes the simulator
-suitable for checking calibration, not only rough recovery.
+Delays are drawn with \code{\link[primarycensored:rpcens]{primarycensored::rpcens()}}, as the likelihood
+assumes: each case's true onset is uniform within its recorded day, and
+the event is recorded to the day.
 }
 \examples{
+simulate_linelist(n = 5, cfr = 0.6, mean = 12.75, sd = 7)
+
+# with recoveries, timed by a gamma delay
 simulate_linelist(
   n = 5, cfr = 0.6,
-  delay = distspec::LogNormal(mean = 12.75, sd = 7)
+  mean = c(death = 12.75, recovery = 20), sd = c(death = 7, recovery = 8),
+  recovery_family = Gamma(link = "log")
 )
 }
+\concept{simulate}
