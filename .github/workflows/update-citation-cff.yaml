@@ -47,9 +47,13 @@ jobs:
 
       - name: Update CITATION.cff
         run: |
+          # cfrnow is not on CRAN, so the repository is its r-universe page
+          # and the CRAN DOI cffr guesses is left out.
           cffr::cff_write(
             keys = list(
-              "repository-code" = "https://github.com/epiforecasts/cfrnow"
+              "repository-code" = "https://github.com/epiforecasts/cfrnow",
+              repository = "https://epiforecasts.r-universe.dev/cfrnow",
+              identifiers = NULL
             ),
             dependencies = FALSE,
             gh_keywords = FALSE
