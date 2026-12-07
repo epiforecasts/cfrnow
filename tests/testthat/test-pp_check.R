@@ -33,7 +33,9 @@ test_that(".cfr_ppc_stats counts deaths and replays truncation", {
   n <- 50
   loc <- matrix(2.4, nd, n) # meanlog
   sc <- matrix(0.5, nd, n) # sdlog
-  obs <- list(deaths = 30L, recoveries = NA_integer_, death_delays = c(5, 8, 12))
+  obs <- list(
+    deaths = 30L, recoveries = NA_integer_, death_delays = c(5, 8, 12)
+  )
 
   # every case fatal, no truncation: each draw yields n observed deaths
   all_fatal <- .cfr_ppc_stats(
@@ -80,7 +82,7 @@ test_that(".cfr_ppc_stats draws weibull delays from a weibull, not a gamma", {
 
   observed_sd <- stats::sd(reps$delays$delay)
   expect_equal(observed_sd, weibull_sd, tolerance = 0.1)
-  expect_true(abs(observed_sd - gamma_sd) > 0.3)
+  expect_gt(abs(observed_sd - gamma_sd), 0.3)
 })
 
 test_that(".cfr_ppc_stats handles gamma delays and the recovery branch", {
@@ -101,7 +103,9 @@ test_that(".cfr_ppc_stats handles gamma delays and the recovery branch", {
     list(deaths = 20L, recoveries = 10L, death_delays = 1:4)
   )
   expect_setequal(unique(two_outcome$counts$outcome), c("deaths", "recoveries"))
-  expect_setequal(two_outcome$observed_counts$outcome, c("deaths", "recoveries"))
+  expect_setequal(
+    two_outcome$observed_counts$outcome, c("deaths", "recoveries")
+  )
 })
 
 test_that(".cfr_ppc_stats draws each family from its own mu-form", {
@@ -114,7 +118,7 @@ test_that(".cfr_ppc_stats draws each family from its own mu-form", {
       family, FALSE, NULL, NULL, NULL,
       list(deaths = 1L, recoveries = NA_integer_, death_delays = 1)
     )
-    c(mean(reps$delays$delay), stats::sd(reps$delays$delay))
+    return(c(mean(reps$delays$delay), stats::sd(reps$delays$delay)))
   }
   # gamma and weibull take mu as the delay's mean; lognormal takes the meanlog.
   # The sd is what tells the families apart: all three share the mean here, so
@@ -235,7 +239,7 @@ test_that("the fit and pp_check_cfr replay a per-site cut-off", {
   )
 
   # each fitted case kept its own site's cut-off, not the later of the two
-  expect_identical(length(unique(.cfr_info(fit)$cases$obs_time)), 2L)
+  expect_length(unique(.cfr_info(fit)$cases$obs_time), 2L)
   expect_s3_class(pp_check_cfr(fit, "counts", ndraws = 50), "ggplot")
 })
 

@@ -37,7 +37,7 @@ test_that("cfrnow_summary() rejects an invalid ascertainment_ratio", {
   }
 })
 
-test_that("cfrnow_summary() applies the ascertainment correction to a real fit", {
+test_that("cfrnow_summary() applies the ascertainment correction to a fit", {
   skip_if_no_cmdstan()
 
   set.seed(1)
@@ -86,7 +86,7 @@ test_that("post-processing rejects an object that is not a cfrnow fit", {
   expect_error(pp_check_cfr(data.frame()), msg)
 })
 
-test_that("cfrnow_cfr_draws() and cfrnow_summary() leave diagnostics to epidist", {
+test_that("cfrnow_cfr_draws() and cfrnow_summary() leave diagnostics out", {
   skip_if_no_cmdstan()
 
   set.seed(6)
@@ -99,7 +99,7 @@ test_that("cfrnow_cfr_draws() and cfrnow_summary() leave diagnostics to epidist"
   draws <- cfrnow_cfr_draws(fit, ndraws = 25)
   expect_s3_class(draws, "tbl_df")
   expect_true(all(c(".draw", "quantity", "value") %in% names(draws)))
-  expect_identical(length(unique(draws$.draw)), 25L)
+  expect_length(unique(draws$.draw), 25L)
   expect_setequal(unique(draws$quantity), c("prob", "delay_mean", "delay_sd"))
 
   s <- cfrnow_summary(fit)

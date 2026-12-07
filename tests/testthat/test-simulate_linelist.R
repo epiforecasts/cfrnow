@@ -1,6 +1,8 @@
 test_that("simulated delays match the requested mean and sd", {
   set.seed(1)
-  families <- list(brms::lognormal(), stats::Gamma(link = "log"), brms::weibull())
+  families <- list(
+    brms::lognormal(), stats::Gamma(link = "log"), brms::weibull()
+  )
   for (family in families) {
     ll <- simulate_linelist(
       n = 20000, cfr = 1, mean = 12.75, sd = 7, family = family
@@ -20,7 +22,7 @@ test_that("a recovery delay adds recoveries for non-fatal cases only", {
   expect_true("recovery_date" %in% names(ll))
   fatal <- !is.na(ll$death_date)
   expect_true(all(is.na(ll$recovery_date[fatal])))
-  expect_true(all(!is.na(ll$recovery_date[!fatal])))
+  expect_false(anyNA(ll$recovery_date[!fatal]))
   no_rec <- simulate_linelist(n = 5, mean = 8, sd = 4)
   expect_false("recovery_date" %in% names(no_rec))
 })

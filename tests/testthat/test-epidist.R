@@ -25,7 +25,8 @@ test_that("real-time correction lifts above naive and covers truth", {
   fit <- fit_quick(d, prior = otd)
   s <- cfrnow_summary(fit)
   cfr <- s[s$quantity == "prob", ]
-  expect_gt(cfr[["q50"]], attr(s, "naive_cfr")) # corrected > naive
+  # the corrected CFR is above the naive one
+  expect_gt(cfr[["q50"]], attr(s, "naive_cfr"))
   expect_lt(cfr[["q2.5"]], 0.6) # 95% CrI covers the truth
   expect_gt(cfr[["q97.5"]], 0.6)
   expect_lt(epidist::epidist_diagnostics(fit)$max_rhat, 1.05)
@@ -118,7 +119,7 @@ test_that("a Weibull recovery delay compiles and gives sensible moments", {
   expect_lt(rm[["q50"]], 26)
 })
 
-test_that("a fixed delay runs the Ghani/Nishiura estimator", {
+test_that("a fixed delay runs the Ghani and Nishiura estimator", {
   skip_if_no_cmdstan()
   set.seed(4)
   ll <- simulate_linelist(n = 1500, cfr = 0.5, mean = 12.49, sd = 6.66)
@@ -224,7 +225,7 @@ test_that("cfrnow_summary() reports each stratum, strata columns first", {
 test_that("stored case data line up with the rows brms keeps", {
   set.seed(24)
   ll <- simulate_linelist(n = 30, cfr = 0.4, mean = 12.49, sd = 6.66)
-  ll$age_group <- rep(c("young", "old"), length.out = nrow(ll))
+  ll$age_group <- rep_len(c("young", "old"), nrow(ll))
   d <- as_epidist_cure_model(ll,
     obs_time = max(ll$onset_date)
   )
@@ -377,7 +378,7 @@ test_that("a cure fit compiles with primarycensored's C++ header", {
       refresh = 0, seed = 1
     )
     s <- cfrnow_summary(fit)
-    s$q50[s$quantity == "prob"]
+    return(s$q50[s$quantity == "prob"])
   }, numeric(1))
   expect_true(all(abs(cfr - 0.4) < 0.15))
   expect_lt(diff(range(cfr)), 0.05)

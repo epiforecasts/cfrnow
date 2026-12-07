@@ -18,7 +18,8 @@ test_that("real-time cut-off censors survivors and hides later deaths", {
   )
   d <- as_epidist_cure_model(ll, obs_time = as.Date("2026-01-10"))
   expect_identical(n_outcome(d, 1), 1L) # only the death dated on/before cut-off
-  expect_identical(n_outcome(d, 0), 2L) # the future death + the still-alive case
+  # the future death and the still-alive case
+  expect_identical(n_outcome(d, 0), 2L)
   expect_identical(n_outcome(d, 3), 0L)
   expect_true(all(d$y[d$outcome == 0] >= 0))
 })
@@ -26,9 +27,11 @@ test_that("real-time cut-off censors survivors and hides later deaths", {
 test_that("impossible onset->death delays are dropped with a warning", {
   ll <- data.frame(
     onset_date = as.Date(c("2026-01-10", "2026-01-01")),
-    death_date = as.Date(c("2026-01-05", "2026-01-08")) # first: death before onset
+    # first: death before onset
+    death_date = as.Date(c("2026-01-05", "2026-01-08"))
   )
-  expect_warning(d <- as_epidist_cure_model(ll, obs_time = NULL), "unusable")
+  expect_warning(as_epidist_cure_model(ll, obs_time = NULL), "unusable")
+  d <- suppressWarnings(as_epidist_cure_model(ll, obs_time = NULL))
   expect_identical(n_outcome(d, 1), 1L)
   expect_identical(nrow(d), 1L) # the bad record is dropped entirely
 })
@@ -38,7 +41,8 @@ test_that("missing onset dates are dropped with a warning, not silently kept", {
     onset_date = as.Date(c("2026-01-01", NA, "2026-01-03")),
     death_date = as.Date(c("2026-01-10", "2026-01-08", NA))
   )
-  expect_warning(d <- as_epidist_cure_model(ll, obs_time = NULL), "unusable")
+  expect_warning(as_epidist_cure_model(ll, obs_time = NULL), "unusable")
+  d <- suppressWarnings(as_epidist_cure_model(ll, obs_time = NULL))
   expect_identical(nrow(d), 2L) # the NA-onset row is dropped
   expect_identical(n_outcome(d, 1), 1L) # not counted as a phantom death
   expect_false(anyNA(d$y[d$outcome == 1]))
@@ -46,7 +50,7 @@ test_that("missing onset dates are dropped with a warning, not silently kept", {
   expect_false(is.na(n_outcome(d, 3)))
 })
 
-test_that("inverted onset windows are dropped rather than producing negative widths", {
+test_that("inverted onset windows are dropped, not given negative widths", {
   ll <- data.frame(
     onset_date = as.Date("2026-01-05"),
     onset_lower = as.Date("2026-01-05"),
@@ -61,12 +65,16 @@ test_that("inverted onset windows are dropped rather than producing negative wid
 
 test_that("cases with onset after the cut-off are excluded with a message", {
   ll <- data.frame(
-    onset_date = as.Date(c("2026-01-01", "2026-01-20")), # second onsets post-cutoff
+    # the second case's onset is after the cut-off
+    onset_date = as.Date(c("2026-01-01", "2026-01-20")),
     death_date = as.Date(c("2026-01-08", NA))
   )
   expect_message(
-    d <- as_epidist_cure_model(ll, obs_time = as.Date("2026-01-10")),
+    as_epidist_cure_model(ll, obs_time = as.Date("2026-01-10")),
     "onset after the cut-off"
+  )
+  d <- suppressMessages(
+    as_epidist_cure_model(ll, obs_time = as.Date("2026-01-10"))
   )
   expect_identical(nrow(d), 1L)
 })
@@ -95,7 +103,8 @@ test_that("onset windows widen the primary censoring width", {
     death_date = as.Date("2026-01-12")
   )
   d <- as_epidist_cure_model(ll, obs_time = NULL)
-  expect_identical(d$pwindow[d$outcome == 1], 4) # (upper - lower) + 1
+  # the window's width plus one day
+  expect_identical(d$pwindow[d$outcome == 1], 4)
 })
 
 test_that("a case with no onset window keeps a one-day window at its onset", {
@@ -106,7 +115,10 @@ test_that("a case with no onset window keeps a one-day window at its onset", {
     onset_upper = as.Date(c("2026-01-05", NA)),
     death_date = as.Date(c(NA, NA))
   )
-  expect_no_warning(d <- as_epidist_cure_model(ll, obs_time = as.Date("2026-01-20")))
+  expect_no_warning(
+    as_epidist_cure_model(ll, obs_time = as.Date("2026-01-20"))
+  )
+  d <- as_epidist_cure_model(ll, obs_time = as.Date("2026-01-20"))
   expect_identical(nrow(d), 2L)
   expect_identical(d$pwindow, c(3, 1))
 })
@@ -132,12 +144,14 @@ test_that("recovered-by-cutoff cases are timed recoveries, not censored", {
   ll <- data.frame(
     onset_date = as.Date("2026-01-01") + c(0, 1, 2),
     death_date = as.Date(c("2026-01-05", NA, NA)),
-    recovery_date = as.Date(c(NA, "2026-01-08", NA)) # case 2 recovered by cut-off
+    # case 2 recovered by cut-off
+    recovery_date = as.Date(c(NA, "2026-01-08", NA))
   )
   d <- as_epidist_cure_model(ll, obs_time = as.Date("2026-01-10"))
   expect_identical(n_outcome(d, 1), 1L) # case 1 died
   expect_identical(n_outcome(d, 2), 1L) # case 2 recovered -> timed recovery
-  expect_identical(d$y[d$outcome == 2], 6L) # onset 2026-01-02 to recovery 2026-01-08
+  # onset 2026-01-02 to recovery 2026-01-08
+  expect_identical(d$y[d$outcome == 2], 6L)
   expect_identical(n_outcome(d, 0), 1L) # case 3 still unresolved -> censored
 })
 
@@ -155,10 +169,14 @@ test_that("a recovery before onset is dropped as unusable", {
   ll <- data.frame(
     onset_date = as.Date(c("2026-01-10", "2026-01-01")),
     death_date = as.Date(c(NA, NA)),
-    recovery_date = as.Date(c("2026-01-05", "2026-01-09")) # case 1: recovers pre-onset
+    # case 1 recovers before its onset
+    recovery_date = as.Date(c("2026-01-05", "2026-01-09"))
   )
   expect_warning(
-    d <- as_epidist_cure_model(ll, obs_time = as.Date("2026-01-15")), "unusable"
+    as_epidist_cure_model(ll, obs_time = as.Date("2026-01-15")), "unusable"
+  )
+  d <- suppressWarnings(
+    as_epidist_cure_model(ll, obs_time = as.Date("2026-01-15"))
   )
   expect_identical(nrow(d), 1L) # bad record dropped
   expect_identical(n_outcome(d, 2), 1L) # case 2 is a valid recovery
@@ -168,7 +186,8 @@ test_that("onset and other line-list columns are carried through", {
   ll <- data.frame(
     onset_date = as.Date("2026-01-01") + c(0, 1, 2),
     death_date = as.Date(c("2026-01-05", NA, NA)),
-    region = c("A", "B", "A")
+    region = c("A", "B", "A"),
+    stringsAsFactors = FALSE
   )
   d <- as_epidist_cure_model(ll, obs_time = as.Date("2026-01-10"))
   expect_s3_class(d, "epidist_cure_model")
@@ -249,7 +268,7 @@ test_that("last_contact_date censors a case where its follow-up stops", {
   )
 })
 
-test_that("a recorded outcome is followed to its own date, not the last contact", {
+test_that("a recorded outcome is followed to its date, not the last contact", {
   ll <- data.frame(
     onset_date = rep(as.Date("2026-01-01"), 3),
     death_date = as.Date(c("2026-01-10", NA, NA)),
@@ -273,7 +292,10 @@ test_that("obs_time can vary by case", {
     onset_date = rep(as.Date("2026-01-01"), 4),
     death_date = as.Date(c("2026-01-10", "2026-01-10", NA, NA)),
     site = c("a", "b", "a", "b"),
-    cutoff = as.Date(c("2026-01-31", "2026-01-05", "2026-01-31", "2026-01-05"))
+    cutoff = as.Date(
+      c("2026-01-31", "2026-01-05", "2026-01-31", "2026-01-05")
+    ),
+    stringsAsFactors = FALSE
   )
   # site b's data only reaches the analyst on the 5th, so its death is not yet
   # known and its survivor is censored earlier
@@ -289,7 +311,8 @@ test_that("obs_time can vary by case", {
   expect_identical(one$outcome, c(1, 1, 0, 0))
 
   expect_error(
-    as_epidist_cure_model(ll, obs_time = ll$cutoff[1:3]), "one date, one per row"
+    as_epidist_cure_model(ll, obs_time = ll$cutoff[1:3]),
+    "one date, one per row"
   )
   expect_error(
     as_epidist_cure_model(ll, obs_time = as.Date(NA)), "must be a valid date"
@@ -303,9 +326,11 @@ test_that("a case whose onset follows its own cut-off is excluded", {
     cutoff = as.Date(c("2026-01-31", "2026-01-10"))
   )
   expect_message(
-    d <- as_epidist_cure_model(ll, obs_time = "cutoff"),
-    "1 case\\(s\\) with onset after the cut-off excluded"
+    as_epidist_cure_model(ll, obs_time = "cutoff"),
+    "1 case(s) with onset after the cut-off excluded",
+    fixed = TRUE
   )
+  d <- suppressMessages(as_epidist_cure_model(ll, obs_time = "cutoff"))
   expect_identical(nrow(d), 1L)
 })
 
@@ -315,14 +340,16 @@ test_that("the returned cut-off and follow-up line up with the kept cases", {
     death_date = as.Date(c(NA, NA, NA)),
     cutoff = as.Date(c("2026-01-31", "2026-01-10", "2026-01-20"))
   )
-  suppressWarnings(d <- as_epidist_cure_model(ll, obs_time = "cutoff"))
+  d <- suppressWarnings(as_epidist_cure_model(ll, obs_time = "cutoff"))
   # the middle row is unusable, so the cut-offs must skip it too
   expect_identical(nrow(d), 2L)
   expect_identical(d$obs_time, as.Date(c("2026-01-31", "2026-01-20")))
   expect_identical(d$obs_time, d$obs_time)
 
   # a single cut-off for the whole line list comes back once per kept case too
-  suppressWarnings(one <- as_epidist_cure_model(ll, obs_time = as.Date("2026-01-31")))
+  one <- suppressWarnings(
+    as_epidist_cure_model(ll, obs_time = as.Date("2026-01-31"))
+  )
   expect_identical(one$obs_time, rep(as.Date("2026-01-31"), 2))
 })
 
@@ -340,7 +367,7 @@ test_that("follow-up is measured from the onset window, not the onset date", {
   expect_identical(d$follow_up, as.numeric(d$y))
 })
 
-test_that("a per-case obs_time vector aligns censoring with each case's own cut-off", {
+test_that("a per-case obs_time vector censors each case at its own cut-off", {
   ll <- data.frame(
     onset_date = as.Date("2026-01-01") + c(0, 1, 5),
     # case 1 dies; cases 2 and 3 are still unresolved at their own cut-off
@@ -364,13 +391,15 @@ test_that("a case is excluded, or its death hidden, against its own cut-off", {
   )
   cutoffs <- as.Date(c("2026-01-10", "2026-01-10", "2026-01-10"))
   d <- as_epidist_cure_model(ll, obs_time = cutoffs)
-  expect_identical(n_outcome(d, 1), 0L) # case 1's death is after its own cut-off
-  expect_identical(n_outcome(d, 0), 2L) # case 1 (future death) + case 2 (still alive)
+  # case 1's death is after its own cut-off
+  expect_identical(n_outcome(d, 1), 0L)
+  # case 1 (future death) and case 2 (still alive)
+  expect_identical(n_outcome(d, 0), 2L)
   # case 3's onset is after its own cut-off, so it is not yet known
   expect_identical(nrow(d), 2L)
 })
 
-test_that("obs_time accepts the name of a linelist column of per-case cut-offs", {
+test_that("obs_time accepts the name of a column of per-case cut-offs", {
   ll <- data.frame(
     onset_date = as.Date("2026-01-01") + c(0, 1, 5),
     death_date = as.Date(c("2026-01-03", NA, NA)),
@@ -398,7 +427,9 @@ test_that("an obs_time vector of the wrong length is rejected", {
     death_date = as.Date(c(NA, NA, NA))
   )
   expect_error(
-    as_epidist_cure_model(ll, obs_time = as.Date(c("2026-01-10", "2026-01-30"))),
+    as_epidist_cure_model(
+      ll, obs_time = as.Date(c("2026-01-10", "2026-01-30"))
+    ),
     "one date, one per row"
   )
 })
@@ -450,7 +481,7 @@ test_that("max_delay takes one bound or one per delay", {
 
 test_that("epidist_newdata() builds a grid with the response columns filled", {
   ll <- simulate_linelist(n = 60, cfr = 0.4, mean = 12.49, sd = 6.66)
-  ll$site <- rep(c("a", "b", "c"), length.out = nrow(ll))
+  ll$site <- rep_len(c("a", "b", "c"), nrow(ll))
   cure <- as_epidist_cure_model(ll)
   one <- epidist::epidist_newdata(cure)
   expect_identical(nrow(one), 1L)

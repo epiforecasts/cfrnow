@@ -40,18 +40,24 @@ test_that(".daily_hazards gives NA once every case has resolved", {
 test_that(".covariate_patterns keeps one row per distinct pattern", {
   fit <- list(data = data.frame(
     y = 1:4, outcome = 0, pwindow = 1, swindow = 1,
-    group = c("a", "b", "a", "b"), sex = c("f", "f", "f", "m")
+    group = c("a", "b", "a", "b"), sex = c("f", "f", "f", "m"),
+    stringsAsFactors = FALSE
   ))
   expect_identical(
     .covariate_patterns(fit),
-    data.frame(group = c("a", "b", "b"), sex = c("f", "f", "m"))
+    data.frame(
+      group = c("a", "b", "b"), sex = c("f", "f", "m"),
+      stringsAsFactors = FALSE
+    )
   )
   no_covariates <- .covariate_patterns(list(data = fit$data[, 1:4]))
   expect_identical(dim(no_covariates), c(1L, 0L))
 })
 
 test_that(".with_addition_terms fills only the missing response variables", {
-  nd <- .with_addition_terms(data.frame(group = "a", pwindow = 2))
+  nd <- .with_addition_terms(
+    data.frame(group = "a", pwindow = 2, stringsAsFactors = FALSE)
+  )
   expect_identical(nd$pwindow, 2)
   expect_identical(nd$outcome, .CURE_CENSORED)
   expect_true(all(c("y", "swindow") %in% names(nd)))
@@ -76,12 +82,12 @@ test_that("cfrnow_incidence_draws is consistent with prob and the hazards", {
     backend = "cmdstanr", chains = 1, iter = 300, warmup = 150,
     refresh = 0, seed = 1
   )
-  groups <- data.frame(group = c("a", "b"))
+  groups <- data.frame(group = c("a", "b"), stringsAsFactors = FALSE)
   times <- 0:60
 
   ci <- cfrnow_incidence_draws(fit, groups, times = times)
   # newdata's columns first, then epidist's draw columns
-  expect_identical(names(ci), c(
+  expect_named(ci, c(
     "group", ".row", ".chain", ".iteration", ".draw", "time", "outcome",
     "value"
   ))
@@ -116,7 +122,10 @@ test_that("cfrnow_incidence_draws is consistent with prob and the hazards", {
   for (t in 0:9) {
     inc_death <- inc_death + at_risk * pick(h, "death", t)
     at_risk <- at_risk * (1 - pick(h, "death", t) - pick(h, "recovery", t))
-    expect_equal(inc_death, pick(ci, "death", t + 1), tolerance = testthat_tolerance())
+    expect_equal(
+      inc_death, pick(ci, "death", t + 1),
+      tolerance = testthat_tolerance()
+    )
   }
 
   # by default, one curve per distinct covariate pattern in the fitted data
@@ -126,11 +135,14 @@ test_that("cfrnow_incidence_draws is consistent with prob and the hazards", {
 
   # covariates only, no response columns, is enough for newdata
   expect_no_error(
-    cfrnow_incidence_draws(fit, data.frame(group = "a"), times = 5)
+    cfrnow_incidence_draws(
+      fit, data.frame(group = "a", stringsAsFactors = FALSE),
+      times = 5
+    )
   )
 })
 
-test_that("cfrnow_incidence_draws returns death only without recorded recoveries", {
+test_that("cfrnow_incidence_draws gives deaths only without recoveries", {
   skip_if_no_cmdstan()
 
   set.seed(4)
@@ -162,5 +174,5 @@ test_that("cfrnow_incidence_draws() takes ndraws", {
     refresh = 0, seed = 1
   )
   inc <- cfrnow_incidence_draws(fit, times = 0:5, ndraws = 15)
-  expect_identical(length(unique(inc$.draw)), 15L)
+  expect_length(unique(inc$.draw), 15L)
 })

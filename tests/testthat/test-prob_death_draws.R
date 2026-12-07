@@ -51,12 +51,13 @@ test_that(".pi_death allows a censored case to have been lost", {
   expect_identical(far[, 1], rep(0.4 * 0.1 / (0.4 * 0.1 + 0.6 * 0.3), 2))
 })
 
-test_that("cfrnow_prob_death_draws gives 0/1 draws matching outcome on a fully resolved fit", {
+test_that("cfrnow_prob_death_draws gives each outcome on a resolved fit", {
   skip_if_no_cmdstan()
 
   set.seed(1)
   ll <- simulate_linelist(n = 300, cfr = 0.4, mean = 12.49, sd = 6.66)
-  d <- as_epidist_cure_model(ll, obs_time = NULL) # every case resolved: no censoring
+  # every case resolved: no censoring
+  d <- as_epidist_cure_model(ll, obs_time = NULL)
   fit <- epidist::epidist(as_epidist_cure_model(d),
     prior = lognormal_prior(2.4, 0.2, -0.69, 0.3),
     backend = "cmdstanr", chains = 1, iter = 400, warmup = 200,
@@ -67,7 +68,7 @@ test_that("cfrnow_prob_death_draws gives 0/1 draws matching outcome on a fully r
   cases <- .cfr_info(fit)$cases
   # one row per case and draw, with the case's columns first
   expect_s3_class(pi, "tbl_df")
-  expect_identical(names(pi), c(
+  expect_named(pi, c(
     names(cases), ".row", ".chain", ".iteration", ".draw", "pi"
   ))
   expect_identical(nrow(pi), nrow(cases) * brms::ndraws(fit))
@@ -82,7 +83,7 @@ test_that("cfrnow_prob_death_draws gives 0/1 draws matching outcome on a fully r
   )
 })
 
-test_that("cfrnow_prob_death_draws gives an unresolved case's pi near prob or 0/1", {
+test_that("cfrnow_prob_death_draws puts an unresolved pi near prob or 0, 1", {
   skip_if_no_cmdstan()
 
   set.seed(2)
@@ -120,8 +121,12 @@ test_that("cfrnow_prob_death_draws gives an unresolved case's pi near prob or 0/
     fit,
     dpar = "prob", transform = TRUE
   )
-  dist_newest <- abs(rowMeans(prob_draws) - rowMeans(pi_mat[, newest, drop = FALSE]))
-  dist_oldest <- abs(rowMeans(prob_draws) - rowMeans(pi_mat[, oldest, drop = FALSE]))
+  dist_newest <- abs(
+    rowMeans(prob_draws) - rowMeans(pi_mat[, newest, drop = FALSE])
+  )
+  dist_oldest <- abs(
+    rowMeans(prob_draws) - rowMeans(pi_mat[, oldest, drop = FALSE])
+  )
   expect_lt(mean(dist_newest), mean(dist_oldest))
 })
 
@@ -139,7 +144,7 @@ test_that("cfrnow_prob_death_draws() takes ndraws and newdata", {
   )
 
   pi <- cfrnow_prob_death_draws(fit, ndraws = 20)
-  expect_identical(length(unique(pi$.draw)), 20L)
+  expect_length(unique(pi$.draw), 20L)
   expect_identical(nrow(pi), nrow(cure) * 20L)
 
   # newdata gives one row per draw for each of its cases
