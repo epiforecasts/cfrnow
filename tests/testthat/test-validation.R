@@ -17,7 +17,7 @@ test_that("as_epidist_cure_model builds cure rows from a line list", {
   expect_s3_class(cure, "epidist_cure_model")
   expect_false(attr(cure, "use_recovery"))
   # one observed death; the later death and the survivor are unresolved
-  expect_equal(cure$outcome, c(1, 0, 0))
+  expect_identical(cure$outcome, c(1, 0, 0))
   expect_error(
     as_epidist_cure_model(cure, obs_time = as.Date("2026-01-10")),
     "apply to a line list"
@@ -32,7 +32,7 @@ test_that("recovery dates produce timed-recovery rows flagged for two outcomes",
   )
   cure <- as_epidist_cure_model(ll, obs_time = as.Date("2026-01-10"))
   expect_true(attr(cure, "use_recovery"))
-  expect_equal(cure$outcome, c(1, 2, 0))
+  expect_identical(cure$outcome, c(1, 2, 0))
 })
 
 test_that("naive_cfr is deaths/cases, and NA when there are no cases", {

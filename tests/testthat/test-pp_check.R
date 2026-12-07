@@ -40,10 +40,10 @@ test_that(".cfr_ppc_stats counts deaths and replays truncation", {
     matrix(1, nd, n), loc, sc, rep(Inf, n), "lognormal",
     FALSE, NULL, NULL, NULL, obs
   )
-  expect_equal(nrow(all_fatal$counts), nd)
+  expect_identical(nrow(all_fatal$counts), as.integer(nd))
   expect_true(all(all_fatal$counts$n == n))
-  expect_equal(all_fatal$observed_counts$n, 30L)
-  expect_equal(nrow(all_fatal$observed_delays), 3L)
+  expect_identical(all_fatal$observed_counts$n, 30L)
+  expect_identical(nrow(all_fatal$observed_delays), 3L)
 
   # no fatal cases: no observed deaths anywhere
   none_fatal <- .cfr_ppc_stats(
@@ -51,7 +51,7 @@ test_that(".cfr_ppc_stats counts deaths and replays truncation", {
     FALSE, NULL, NULL, NULL, obs
   )
   expect_true(all(none_fatal$counts$n == 0))
-  expect_equal(nrow(none_fatal$delays), 0L)
+  expect_identical(nrow(none_fatal$delays), 0L)
 
   # a one-day horizon truncates almost every (long-delay) death away
   truncated <- .cfr_ppc_stats(
@@ -235,7 +235,7 @@ test_that("the fit and pp_check_cfr replay a per-site cut-off", {
   )
 
   # each fitted case kept its own site's cut-off, not the later of the two
-  expect_equal(length(unique(.cfr_info(fit)$cases$obs_time)), 2L)
+  expect_identical(length(unique(.cfr_info(fit)$cases$obs_time)), 2L)
   expect_s3_class(pp_check_cfr(fit, "counts", ndraws = 50), "ggplot")
 })
 
@@ -276,7 +276,7 @@ test_that("replicates work when the delay runs far past a tight bound", {
     list(deaths = 1L, recoveries = NA_integer_, death_delays = 1),
     mx = 6
   )
-  expect_equal(nrow(far$delays), nd * n)
+  expect_identical(nrow(far$delays), as.integer(nd * n))
   expect_lte(max(far$delays$delay), 5)
 
   # and they follow the distribution the likelihood gives them

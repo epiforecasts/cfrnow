@@ -9,7 +9,10 @@ test_that(".delay_native_params gives matching p and q and the brms mean", {
     np <- .delay_native_params(fam, loc = 10, scale = 2.5)
     x <- c(1, 5, 10, 30)
     p <- do.call(np$pdist, c(list(x), np$args))
-    expect_equal(do.call(np$qdist, c(list(p), np$args)), x)
+    expect_equal(
+      do.call(np$qdist, c(list(p), np$args)), x,
+      tolerance = testthat_tolerance()
+    )
     # brms parameterises gamma and weibull by their mean, mu
     mean_fn <- function(u) do.call(np$qdist, c(list(u), np$args))
     expect_equal(stats::integrate(mean_fn, 0, 1)$value, 10, tolerance = 1e-4)
@@ -30,7 +33,7 @@ test_that(".delay_survivor matches primarycensored for each supported family", {
       pwindow = pwindow[j], L = -Inf, D = Inf,
       meanlog = loc[, j], sdlog = sc[, j], check = FALSE
     )
-    expect_equal(s[, j], expected)
+    expect_identical(s[, j], expected)
   }
 
   loc_g <- matrix(c(8, 9, 10, 11, 7, 12, 6, 13), nd, 2)
@@ -42,7 +45,7 @@ test_that(".delay_survivor matches primarycensored for each supported family", {
       pwindow = pwindow[j], L = -Inf, D = Inf,
       shape = shape_g[, j], rate = shape_g[, j] / loc_g[, j], check = FALSE
     )
-    expect_equal(s_g[, j], expected)
+    expect_identical(s_g[, j], expected)
   }
 
   loc_w <- matrix(c(8, 9, 10, 11, 7, 12, 6, 13), nd, 2)
@@ -55,7 +58,7 @@ test_that(".delay_survivor matches primarycensored for each supported family", {
       pwindow = pwindow[j], L = -Inf, D = Inf,
       shape = shape_w[, j], scale = scale_w, check = FALSE
     )
-    expect_equal(s_w[, j], expected)
+    expect_identical(s_w[, j], expected)
   }
 })
 
@@ -70,14 +73,12 @@ test_that(".delay_survivor truncates a bounded delay at its max", {
       y[j], stats::plnorm,
       pwindow = 1, L = -Inf, D = 15, meanlog = 2.4, sdlog = 0.5
     )
-    expect_equal(s[, j], rep(expected, nd))
+    expect_identical(s[, j], rep(expected, nd))
   }
   # below the untruncated survivor, and 0 once follow-up reaches the bound
-  expect_true(all(s[, 1:2] < .delay_survivor(
-    "lognormal", y[1:2], c(1, 1),
-    loc[, 1:2], sc[, 1:2]
-  )))
-  expect_equal(s[, 3], rep(0, nd))
+  expect_true(all(s[, 1:2] < .delay_survivor("lognormal", y[1:2], c(1, 1),
+    loc[, 1:2], sc[, 1:2])))
+  expect_identical(s[, 3], rep(0, nd))
 })
 
 test_that(".delay_survivor decreases in y (a longer follow-up survives less)", {
@@ -93,14 +94,14 @@ test_that(".delay_cdf matches primarycensored at each time", {
   sc <- c(0.5, 0.4)
   times <- c(0, 3, 10)
   f <- .delay_cdf("lognormal", times, 1, loc, sc)
-  expect_equal(dim(f), c(2, 3))
+  expect_identical(dim(f), c(2L, 3L))
   for (k in seq_along(times)) {
     expected <- primarycensored::pprimarycensored(
       rep(times[k], 2), stats::plnorm,
       pwindow = 1, L = -Inf, D = Inf, meanlog = loc, sdlog = sc,
       check = FALSE
     )
-    expect_equal(f[, k], expected)
+    expect_identical(f[, k], expected)
   }
 })
 
@@ -109,18 +110,19 @@ test_that(".delay_cdf matches primarycensored for gamma and Weibull delays", {
   shape <- c(2, 3)
   times <- c(0, 5, 15)
   expected <- function(pdist, ...) {
-    sapply(times, function(t) {
-      primarycensored::pprimarycensored(
+    cdf <- sapply(times, function(t) {
+      return(primarycensored::pprimarycensored(
         rep(t, 2), pdist,
         pwindow = 1, L = -Inf, D = Inf, ..., check = FALSE
-      )
+      ))
     })
+    return(cdf)
   }
-  expect_equal(
+  expect_identical(
     .delay_cdf("gamma", times, 1, loc, shape),
     expected(stats::pgamma, shape = shape, rate = shape / loc)
   )
-  expect_equal(
+  expect_identical(
     .delay_cdf("weibull", times, 1, loc, shape),
     expected(
       stats::pweibull,
@@ -135,8 +137,8 @@ test_that(".delay_cdf reaches 1 at a bounded delay's max", {
     10, stats::plnorm,
     pwindow = 1, L = -Inf, D = 15, meanlog = 2.4, sdlog = 0.5
   )
-  expect_equal(f[1, 1], expected)
-  expect_equal(f[1, 2:3], c(1, 1))
+  expect_identical(f[1, 1], expected)
+  expect_identical(f[1, 2:3], c(1, 1))
 })
 
 test_that(".pcd_cdf uses an exponential growth primary", {
@@ -146,13 +148,12 @@ test_that(".pcd_cdf uses an exponential growth primary", {
     primary = primary
   )
   expected <- vapply(1:2, function(i) {
-    primarycensored::pprimarycensored(
-      c(5, 8)[i], stats::plnorm,
-      pwindow = 1,
+    return(primarycensored::pprimarycensored(
+      c(5, 8)[i], stats::plnorm, pwindow = 1,
       dprimary = primarycensored::dexpgrowth,
       dprimary_args = list(r = r[i]),
       meanlog = c(2.2, 2.4)[i], sdlog = c(0.5, 0.4)[i]
-    )
+    ))
   }, numeric(1))
-  expect_equal(got, expected)
+  expect_identical(got, expected)
 })

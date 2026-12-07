@@ -9,12 +9,24 @@ test_that(".daily_hazards divides each day's incidence by the cases at risk", {
     recovery = array(c(0, 0.1, 0.4), c(1, 1, 3))
   )
   cs <- .daily_hazards(inc, eval_times, 0:1, "hazard")
-  expect_equal(as.vector(cs$death), c(0.2 / 1, 0.1 / 0.7))
-  expect_equal(as.vector(cs$recovery), c(0.1 / 1, 0.3 / 0.7))
+  expect_equal(
+    as.vector(cs$death), c(0.2 / 1, 0.1 / 0.7),
+    tolerance = testthat_tolerance()
+  )
+  expect_equal(
+    as.vector(cs$recovery), c(0.1 / 1, 0.3 / 0.7),
+    tolerance = testthat_tolerance()
+  )
 
   sub <- .daily_hazards(inc, eval_times, 0:1, "subdistribution_hazard")
-  expect_equal(as.vector(sub$death), c(0.2 / 1, 0.1 / 0.8))
-  expect_equal(as.vector(sub$recovery), c(0.1 / 1, 0.3 / 0.9))
+  expect_equal(
+    as.vector(sub$death), c(0.2 / 1, 0.1 / 0.8),
+    tolerance = testthat_tolerance()
+  )
+  expect_equal(
+    as.vector(sub$recovery), c(0.1 / 1, 0.3 / 0.9),
+    tolerance = testthat_tolerance()
+  )
 })
 
 test_that(".daily_hazards gives NA once every case has resolved", {
@@ -30,18 +42,18 @@ test_that(".covariate_patterns keeps one row per distinct pattern", {
     y = 1:4, outcome = 0, pwindow = 1, swindow = 1,
     group = c("a", "b", "a", "b"), sex = c("f", "f", "f", "m")
   ))
-  expect_equal(
+  expect_identical(
     .covariate_patterns(fit),
     data.frame(group = c("a", "b", "b"), sex = c("f", "f", "m"))
   )
   no_covariates <- .covariate_patterns(list(data = fit$data[, 1:4]))
-  expect_equal(dim(no_covariates), c(1, 0))
+  expect_identical(dim(no_covariates), c(1L, 0L))
 })
 
 test_that(".with_addition_terms fills only the missing response variables", {
   nd <- .with_addition_terms(data.frame(group = "a", pwindow = 2))
-  expect_equal(nd$pwindow, 2)
-  expect_equal(nd$outcome, .CURE_CENSORED)
+  expect_identical(nd$pwindow, 2)
+  expect_identical(nd$outcome, .CURE_CENSORED)
   expect_true(all(c("y", "swindow") %in% names(nd)))
 })
 
@@ -74,7 +86,7 @@ test_that("cfrnow_incidence_draws is consistent with prob and the hazards", {
     "value"
   ))
   ndraws <- posterior::ndraws(fit)
-  expect_equal(nrow(ci), ndraws * 2 * length(times) * 2)
+  expect_identical(nrow(ci), as.integer(ndraws * 2 * length(times) * 2))
 
   death <- ci[ci$outcome == "death", ]
   recovery <- ci[ci$outcome == "recovery", ]
@@ -104,11 +116,11 @@ test_that("cfrnow_incidence_draws is consistent with prob and the hazards", {
   for (t in 0:9) {
     inc_death <- inc_death + at_risk * pick(h, "death", t)
     at_risk <- at_risk * (1 - pick(h, "death", t) - pick(h, "recovery", t))
-    expect_equal(inc_death, pick(ci, "death", t + 1))
+    expect_equal(inc_death, pick(ci, "death", t + 1), tolerance = testthat_tolerance())
   }
 
   # by default, one curve per distinct covariate pattern in the fitted data
-  expect_equal(
+  expect_identical(
     sort(unique(cfrnow_incidence_draws(fit, times = 5)$.row)), 1:2
   )
 
@@ -135,8 +147,8 @@ test_that("cfrnow_incidence_draws returns death only without recorded recoveries
     times = 0:5,
     type = "subdistribution_hazard"
   )
-  expect_equal(unique(cs$outcome), "death")
-  expect_equal(cs$value, sub$value)
+  expect_identical(unique(cs$outcome), "death")
+  expect_identical(cs$value, sub$value)
 })
 
 test_that("cfrnow_incidence_draws() takes ndraws", {

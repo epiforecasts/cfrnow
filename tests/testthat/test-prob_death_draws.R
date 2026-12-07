@@ -20,14 +20,14 @@ test_that(".pi_death applies Bayes' rule to censored cases only", {
   expect_true(all(pi[, 3] == 0)) # resolved non-death
 
   expected_censored <- 0.3 * 0.8 / (0.3 * 0.8 + 0.7 * 0.6)
-  expect_equal(pi[, 4], rep(expected_censored, nd))
+  expect_identical(pi[, 4], rep(expected_censored, nd))
 })
 
 test_that(".pi_death reduces to S_R = 1 when there is no recovery delay", {
   prob <- matrix(0.4, 2, 1)
   s_d <- matrix(0.9, 2, 1)
   pi <- .pi_death(prob, s_d, 1, .CURE_CENSORED)
-  expect_equal(pi[, 1], rep(0.4 * 0.9 / (0.4 * 0.9 + 0.6), 2))
+  expect_identical(pi[, 1], rep(0.4 * 0.9 / (0.4 * 0.9 + 0.6), 2))
 })
 
 test_that(".pi_death allows a censored case to have been lost", {
@@ -40,7 +40,7 @@ test_that(".pi_death allows a censored case to have been lost", {
   )
   u_d <- 0.1 + 0.9 * 0.8
   u_r <- 0.3 + 0.7 * 0.6
-  expect_equal(pi[, 1], rep(0.4 * u_d / (0.4 * u_d + 0.6 * u_r), 2))
+  expect_identical(pi[, 1], rep(0.4 * u_d / (0.4 * u_d + 0.6 * u_r), 2))
 
   # far past both delays, only loss explains the case: pi falls back to the
   # prior odds weighted by each outcome's loss, where it was 0/0 without loss
@@ -48,7 +48,7 @@ test_that(".pi_death allows a censored case to have been lost", {
     prob, matrix(0, 2, 1), matrix(0, 2, 1), .CURE_CENSORED,
     loss_d = loss_d, loss_r = loss_r
   )
-  expect_equal(far[, 1], rep(0.4 * 0.1 / (0.4 * 0.1 + 0.6 * 0.3), 2))
+  expect_identical(far[, 1], rep(0.4 * 0.1 / (0.4 * 0.1 + 0.6 * 0.3), 2))
 })
 
 test_that("cfrnow_prob_death_draws gives 0/1 draws matching outcome on a fully resolved fit", {
@@ -70,14 +70,15 @@ test_that("cfrnow_prob_death_draws gives 0/1 draws matching outcome on a fully r
   expect_identical(names(pi), c(
     names(cases), ".row", ".chain", ".iteration", ".draw", "pi"
   ))
-  expect_equal(nrow(pi), nrow(cases) * brms::ndraws(fit))
+  expect_identical(nrow(pi), nrow(cases) * brms::ndraws(fit))
   # every draw reproduces the observed outcome exactly (no censored cases)
   expect_identical(pi$pi, as.numeric(pi$outcome == .CURE_DEATH))
   # averaging over cases reproduces the naive CFR for every draw
   by_draw <- tapply(pi$pi, pi$.draw, mean)
   expect_equal(
     as.vector(by_draw),
-    rep(mean(cases$outcome == .CURE_DEATH), brms::ndraws(fit))
+    rep(mean(cases$outcome == .CURE_DEATH), brms::ndraws(fit)),
+    tolerance = testthat_tolerance()
   )
 })
 

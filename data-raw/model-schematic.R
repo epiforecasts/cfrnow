@@ -12,7 +12,8 @@ cases <- data.frame(
   onset = c(2, 5, 17, 26),
   end = c(14, 24, cutoff, cutoff),
   outcome = c("Death", "Recovery", NA, NA),
-  label = c("d", "r", "t", "t")
+  label = c("d", "r", "t", "t"),
+  stringsAsFactors = FALSE
 )
 cases$mid <- (cases$onset + cases$end) / 2
 unresolved <- cases[is.na(cases$outcome), ]

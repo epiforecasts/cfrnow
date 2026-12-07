@@ -3,14 +3,17 @@ test_that(".ascertainment_adjust shifts the CFR the documented way", {
   logit <- stats::qlogis(cfr)
 
   # r = 1 is a no-op
-  expect_equal(.ascertainment_adjust(logit, 1), cfr)
+  expect_equal(
+    .ascertainment_adjust(logit, 1), cfr,
+    tolerance = testthat_tolerance()
+  )
 
   # r > 1 (fatal cases over-ascertained) lowers the CFR; r < 1 raises it
   expect_true(all(.ascertainment_adjust(logit, 2) < cfr))
   expect_true(all(.ascertainment_adjust(logit, 0.5) > cfr))
 
   # it is exactly a -log(r) shift on the logit scale
-  expect_equal(
+  expect_identical(
     .ascertainment_adjust(logit, 2),
     stats::plogis(logit - log(2))
   )
@@ -19,7 +22,8 @@ test_that(".ascertainment_adjust shifts the CFR the documented way", {
   expect_equal(
     stats::qlogis(.ascertainment_adjust(logit, 3)) +
       stats::qlogis(.ascertainment_adjust(logit, 1 / 3)),
-    2 * logit
+    2 * logit,
+    tolerance = testthat_tolerance()
   )
 })
 
@@ -53,11 +57,14 @@ test_that("cfrnow_summary() applies the ascertainment correction to a real fit",
   expect_lt(cfr_med(down), cfr_med(base))
   expect_gt(cfr_med(up), cfr_med(base))
   # the default leaves the CFR untouched
-  expect_equal(cfr_med(cfrnow_summary(fit, ascertainment_ratio = 1)), cfr_med(base))
-  expect_equal(attr(down, "ascertainment_ratio"), 2)
+  expect_equal(
+    cfr_med(cfrnow_summary(fit, ascertainment_ratio = 1)), cfr_med(base),
+    tolerance = testthat_tolerance()
+  )
+  expect_identical(attr(down, "ascertainment_ratio"), 2)
 
   # the weak-identification flag reflects the fit, not the ascertainment lens
-  expect_equal(
+  expect_identical(
     attr(down, "cfr_low_information"),
     attr(base, "cfr_low_information")
   )

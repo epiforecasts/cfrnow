@@ -110,7 +110,7 @@ test_that("a Weibull recovery delay compiles and gives sensible moments", {
       mean_shape_prior(3.04, 0.2, 0.88, 0.25, prefix = "r")
   )
   # differs from the gamma death delay
-  expect_equal(fit$family$cfrnow$recovery_family, "weibull")
+  expect_identical(fit$family$cfrnow$recovery_family, "weibull")
   s <- cfrnow_summary(fit)
   # onset-to-recovery ~21 (heavy censoring)
   rm <- s[s$quantity == "recovery_mean", ]
@@ -129,7 +129,7 @@ test_that("a fixed delay runs the Ghani/Nishiura estimator", {
   ))
   # the delay is held constant
   delay <- s[s$quantity == "delay_mean", ]
-  expect_equal(delay$q2.5, delay$q97.5)
+  expect_identical(delay$q2.5, delay$q97.5)
   expect_lt(s[s$quantity == "prob", "q2.5"], 0.5)
   expect_gt(s[s$quantity == "prob", "q97.5"], 0.5)
 })
@@ -170,7 +170,7 @@ test_that("a two-outcome fit times recoveries with their own family", {
     prior = mean_shape_prior(2.54, 0.43, 1.19, 0.3) +
       lognormal_prior(2.9, 0.3, -0.69, 0.4, prefix = "r")
   )
-  expect_equal(fit$family$cfrnow$recovery_family, "lognormal")
+  expect_identical(fit$family$cfrnow$recovery_family, "lognormal")
   s <- cfrnow_summary(fit)
   rm <- s[s$quantity == "recovery_mean", ] # true 21
   expect_lt(rm[["q2.5"]], 21)
