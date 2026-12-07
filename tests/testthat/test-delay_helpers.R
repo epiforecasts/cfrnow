@@ -136,3 +136,20 @@ test_that(".delay_cdf reaches 1 at a bounded delay's max", {
   expect_equal(f[1, 1], expected)
   expect_equal(f[1, 2:3], c(1, 1))
 })
+
+test_that(".pcd_cdf uses an exponential growth primary", {
+  r <- c(0.2, -0.3)
+  primary <- list(ddist = primarycensored::dexpgrowth, args = list(r = r))
+  got <- .pcd_cdf("lognormal", c(5, 8), 1, c(2.2, 2.4), c(0.5, 0.4),
+    primary = primary
+  )
+  expected <- vapply(1:2, function(i) {
+    primarycensored::pprimarycensored(
+      c(5, 8)[i], stats::plnorm, pwindow = 1,
+      dprimary = primarycensored::dexpgrowth,
+      dprimary_args = list(r = r[i]),
+      meanlog = c(2.2, 2.4)[i], sdlog = c(0.5, 0.4)[i]
+    )
+  }, numeric(1))
+  expect_equal(got, expected)
+})

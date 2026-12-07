@@ -12,13 +12,15 @@ fake_prep <- function(data, dpars, meta) {
 }
 
 cure_meta <- function(family = "lognormal", use_recovery = FALSE,
-                      loss = "none", delay_max = Inf, recovery_max = Inf) {
+                      loss = "none", delay_max = Inf, recovery_max = Inf,
+                      primary = "uniform") {
   parts <- .loss_parts(loss)
   list(
     family = family, use_recovery = use_recovery,
     recovery_family = if (use_recovery) "lognormal" else NA_character_,
     delay_max = delay_max, recovery_max = recovery_max,
-    loss_parts = parts, loss_dpars = unique(setdiff(unlist(parts), "0"))
+    loss_parts = parts, loss_dpars = unique(setdiff(unlist(parts), "0")),
+    primary = primary
   )
 }
 
@@ -107,6 +109,35 @@ test_that("a gamma delay with a max uses its native parameters", {
   cdf <- ref_cdf(
     9, stats::pgamma, 1, D = 30, shape = shape, rate = shape / mu
   )
+  expect_equal(ll[, 1], log(prob) + log(pmf), tolerance = 1e-10)
+  expect_equal(ll[, 2], log1p(-prob * cdf), tolerance = 1e-10)
+})
+
+test_that("an exponential growth primary enters the log_lik", {
+  mu <- c(2.2, 2.0)
+  sigma <- c(0.6, 0.5)
+  prob <- c(0.3, 0.45)
+  pgrowth <- c(0.2, -0.1)
+  d <- cure_data(
+    y = c(4, 12), outcome = c(1, 0), pwindow = 1, swindow = 1, n = 1
+  )
+  prep <- fake_prep(
+    d, list(mu = mu, sigma = sigma, prob = prob, pgrowth = pgrowth),
+    cure_meta(primary = "expgrowth")
+  )
+  ll <- loglik_rows(prep)
+  pmf <- by_draw(function(meanlog, sdlog, r) {
+    primarycensored::dprimarycensored(4, stats::plnorm,
+      pwindow = 1, swindow = 1, dprimary = primarycensored::dexpgrowth,
+      dprimary_args = list(r = r), meanlog = meanlog, sdlog = sdlog
+    )
+  }, mu, sigma, pgrowth)
+  cdf <- by_draw(function(meanlog, sdlog, r) {
+    primarycensored::pprimarycensored(12, stats::plnorm,
+      pwindow = 1, dprimary = primarycensored::dexpgrowth,
+      dprimary_args = list(r = r), meanlog = meanlog, sdlog = sdlog
+    )
+  }, mu, sigma, pgrowth)
   expect_equal(ll[, 1], log(prob) + log(pmf), tolerance = 1e-10)
   expect_equal(ll[, 2], log1p(-prob * cdf), tolerance = 1e-10)
 })
@@ -203,6 +234,20 @@ test_that("log_lik of a two-outcome fit with loss sums to its likelihood", {
   fit <- fit_quick(as_epidist_cure_model(d, loss = "shared"),
     prior = lognormal_prior(2.0, 0.2, -0.69, 0.3) +
       lognormal_prior(2.6, 0.2, -0.92, 0.375, prefix = "r"),
+    iter = 200, sig_figs = 18
+  )
+  expect_loglik_matches_stan(fit)
+})
+
+test_that("log_lik of a fit with a growing primary sums to its likelihood", {
+  skip_if_no_cmdstan()
+  set.seed(23)
+  ll <- simulate_linelist(n = 300, cfr = 0.4, mean = 12.49, sd = 6.66)
+  d <- as_epidist_cure_model(
+    ll, obs_time = max(ll$onset_date) - 5, primary = "expgrowth"
+  )
+  fit <- fit_quick(d,
+    prior = otd + intercept_prior("normal(0, 0.25)", "pgrowth"),
     iter = 200, sig_figs = 18
   )
   expect_loglik_matches_stan(fit)

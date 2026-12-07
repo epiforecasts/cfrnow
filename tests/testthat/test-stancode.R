@@ -383,3 +383,12 @@ test_that("the cure lpmf has the expected structure for each model", {
     "prob[n], rmu[n], rsigma[n], dloss[n], rloss[n], vreal1[n]"
   ))
 })
+
+test_that("an exponential growth primary adds pgrowth to the cure lpmf", {
+  uniform <- cure_lpmf(stancode_for(lognormal_cure()))
+  expect_match(uniform, "1, primary_params", fixed = TRUE)
+  grow <- cure_lpmf(stancode_for(lognormal_cure(primary = "expgrowth")))
+  expect_match(grow, "real pgrowth", fixed = TRUE)
+  expect_match(grow, "2, {pgrowth}", fixed = TRUE)
+  expect_false(grepl("primary_params)", grow, fixed = TRUE))
+})

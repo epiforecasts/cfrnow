@@ -458,3 +458,11 @@ test_that("epidist_newdata() builds a grid with the response columns filled", {
   expect_identical(unique(sites$outcome), 0)
   expect_error(epidist::epidist_newdata(cure, site, pwindow = -1))
 })
+
+test_that("primary sets the primary event distribution", {
+  ll <- simulate_linelist(n = 50, cfr = 0.4, mean = 12.49, sd = 6.64)
+  expect_identical(attr(as_epidist_cure_model(ll), "primary"), "uniform")
+  grow <- as_epidist_cure_model(ll, primary = "expgrowth")
+  expect_identical(attr(grow, "primary"), "expgrowth")
+  expect_error(as_epidist_cure_model(ll, primary = "normal"))
+})
