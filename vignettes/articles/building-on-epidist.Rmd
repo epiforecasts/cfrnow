@@ -81,13 +81,13 @@ They describe the onset-to-death delay.
 - `epidist_diagnostics()` gives the sampler diagnostics.
 - `theme_epidist()` styles plots as in `epidist`.
 
-The custom family has a `log_lik()` method, so `loo::loo()` also works on a fit.
+The custom family has a `log_lik()` method, so `brms::loo()` also works on a fit.
 Posterior predictions of the response are not available, so `pp_check()` gives `cfrnow`'s own checks of the death counts and delays.
 
 ```{r epidist-tools}
 epidist_diagnostics(fit)
 delay_summary_draws(fit)
-loo::loo(fit)
+brms::loo(fit)
 ```
 
 # What cfrnow adds
