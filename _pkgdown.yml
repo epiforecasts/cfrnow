@@ -15,6 +15,8 @@ reference:
 - title: Prepare and fit
   contents:
   - as_epidist_cure_model
+  - new_epidist_cure_model
+  - is_epidist_cure_model
   - epidist_model_prior.epidist_cure_model
   - epidist_delay_family.cfrnow_family
 - title: Summarise and check

@@ -10,8 +10,7 @@ as_epidist_cure_model(
   last_contact_date = NULL,
   recovery_family = NULL,
   loss = c("none", "shared", "death", "recovery", "both"),
-  delay_max = Inf,
-  recovery_max = Inf
+  max_delay = Inf
 )
 }
 \arguments{
@@ -37,9 +36,10 @@ the data have recorded recoveries.
 \item{loss}{Which outcomes may be lost to follow-up: \code{"none"} (the default),
 \code{"shared"}, \code{"death"}, \code{"recovery"} or \code{"both"}.}
 
-\item{delay_max, recovery_max}{Upper bounds, in days, of the death and
-recovery delays.
-\code{Inf}, the default, leaves the delay unbounded.}
+\item{max_delay}{Upper bound, in days, of the delays: one value for both,
+or a vector named by delay, \code{death} and \code{recovery}, as
+\code{c(death = 60, recovery = 90)}.
+A delay left out, or \code{Inf}, the default, is unbounded.}
 }
 \value{
 A data frame of class \code{epidist_cure_model}.
@@ -93,8 +93,8 @@ The data cannot separate those two, so the priors decide the split and a
 warning is raised.
 Fix a loss probability with a \code{constant()} prior on its intercept.
 
-\code{delay_max} and \code{recovery_max} truncate the delays.
-Recorded delays then run from 0 to \code{max - 1} days.
+\code{max_delay} truncates the delays.
+Recorded delays then run from 0 to \code{max_delay - 1} days.
 }
 \examples{
 ll <- simulate_linelist(
@@ -107,6 +107,8 @@ table(cure$outcome)
 \seealso{
 Other cure_model:
 \code{\link[=epidist_delay_family.cfrnow_family]{epidist_delay_family.cfrnow_family()}},
-\code{\link[=epidist_model_prior.epidist_cure_model]{epidist_model_prior.epidist_cure_model()}}
+\code{\link[=epidist_model_prior.epidist_cure_model]{epidist_model_prior.epidist_cure_model()}},
+\code{\link[=is_epidist_cure_model]{is_epidist_cure_model()}},
+\code{\link[=new_epidist_cure_model]{new_epidist_cure_model()}}
 }
 \concept{cure_model}

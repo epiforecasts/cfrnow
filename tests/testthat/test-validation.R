@@ -78,38 +78,38 @@ test_that("as_epidist_cure_model rejects data outside a bounded delay", {
   )
   expect_s3_class(as_epidist_cure_model(cases), "epidist_cure_model")
   expect_error(
-    as_epidist_cure_model(cases, delay_max = 30), "1 death\\(s\\)"
+    as_epidist_cure_model(cases, max_delay = c(death = 30)), "1 death\\(s\\)"
   )
   expect_error(
-    as_epidist_cure_model(cases, recovery_max = 5), "1 recovery\\(ies\\)"
+    as_epidist_cure_model(cases, max_delay = c(recovery = 5)), "1 recovery\\(ies\\)"
   )
 
   # a delay whose secondary window closes past the bound is rejected too: the
   # 40-day death needs a max of 41, and a wider secondary window needs more
   expect_s3_class(
-    as_epidist_cure_model(cases, delay_max = 41, recovery_max = 95),
+    as_epidist_cure_model(cases, max_delay = c(death = 41, recovery = 95)),
     "epidist_cure_model"
   )
   expect_error(
-    as_epidist_cure_model(cases, delay_max = 40, recovery_max = 95),
+    as_epidist_cure_model(cases, max_delay = c(death = 40, recovery = 95)),
     "1 death\\(s\\)"
   )
   wide <- cases
   wide$swindow <- 2
   expect_error(
-    as_epidist_cure_model(wide, delay_max = 41, recovery_max = 95),
+    as_epidist_cure_model(wide, max_delay = c(death = 41, recovery = 95)),
     "1 death\\(s\\)"
   )
 
   # a censored case beyond every bound cannot resolve in a two-outcome fit
   expect_error(
-    as_epidist_cure_model(cases, delay_max = 60, recovery_max = 60),
+    as_epidist_cure_model(cases, max_delay = c(death = 60, recovery = 60)),
     "still unresolved"
   )
   # death-only: an unresolved case is simply a survivor, whatever its follow-up
   death_only <- cases[cases$outcome != .CURE_RECOVERY, ]
   expect_s3_class(
-    as_epidist_cure_model(death_only, delay_max = 60), "epidist_cure_model"
+    as_epidist_cure_model(death_only, max_delay = c(death = 60)), "epidist_cure_model"
   )
 })
 
@@ -153,16 +153,16 @@ test_that("a bounded recorded delay is rejected even when loss is modelled", {
   # being lost explains a case that outlives the bound with no outcome, but
   # never a death recorded past it
   expect_error(
-    as_epidist_cure_model(cases, loss = "shared", delay_max = 30),
+    as_epidist_cure_model(cases, loss = "shared", max_delay = c(death = 30)),
     "1 death\\(s\\)"
   )
   expect_error(
-    as_epidist_cure_model(cases, delay_max = 41, recovery_max = 41),
+    as_epidist_cure_model(cases, max_delay = c(death = 41, recovery = 41)),
     "still unresolved"
   )
   expect_s3_class(
     as_epidist_cure_model(cases,
-      loss = "shared", delay_max = 41, recovery_max = 41
+      loss = "shared", max_delay = c(death = 41, recovery = 41)
     ),
     "epidist_cure_model"
   )

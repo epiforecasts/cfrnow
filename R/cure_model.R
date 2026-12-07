@@ -68,8 +68,8 @@ NULL
 #' warning is raised.
 #' Fix a loss probability with a `constant()` prior on its intercept.
 #'
-#' `delay_max` and `recovery_max` truncate the delays.
-#' Recorded delays then run from 0 to `max - 1` days.
+#' `max_delay` truncates the delays.
+#' Recorded delays then run from 0 to `max_delay - 1` days.
 #'
 #' @param data A line list, as described in Details, or a data frame already
 #'   carrying `y`, `outcome`, `pwindow` and `swindow`, and optionally `n`, the
@@ -88,9 +88,10 @@ NULL
 #'   `NULL`, the default, uses the family of the death delay.
 #' @param loss Which outcomes may be lost to follow-up: `"none"` (the default),
 #'   `"shared"`, `"death"`, `"recovery"` or `"both"`.
-#' @param delay_max,recovery_max Upper bounds, in days, of the death and
-#'   recovery delays.
-#'   `Inf`, the default, leaves the delay unbounded.
+#' @param max_delay Upper bound, in days, of the delays: one value for both,
+#'   or a vector named by delay, `death` and `recovery`, as
+#'   `c(death = 60, recovery = 90)`.
+#'   A delay left out, or `Inf`, the default, is unbounded.
 #' @return A data frame of class `epidist_cure_model`.
 #' @family cure_model
 #' @examples
@@ -108,7 +109,7 @@ as_epidist_cure_model <- function(data, obs_time = NULL,
                                     "none", "shared", "death", "recovery",
                                     "both"
                                   ),
-                                  delay_max = Inf, recovery_max = Inf) {
+                                  max_delay = Inf) {
   if (any(c("onset_date", "death_date") %in% names(data))) {
     data <- .cure_cases(data, obs_time, last_contact_date)
     if (nrow(data) == 0) {
@@ -121,24 +122,87 @@ as_epidist_cure_model <- function(data, obs_time = NULL,
     )
   }
   loss <- match.arg(loss)
+  data <- new_epidist_cure_model(
+    data,
+    recovery_family = recovery_family, loss = loss, max_delay = max_delay
+  )
+  assert_epidist(data)
+  if (loss != "none") .assert_loss_identified(data, loss)
+  .assert_within_max(data, unresolved = loss == "none")
+  return(data)
+}
+
+#' Class constructor for `epidist_cure_model` objects
+#'
+#' Sets the class and the model settings of data already carrying the cure
+#' model's columns.
+#' [as_epidist_cure_model()] calls it, and checks the result.
+#'
+#' @param data A data frame with `y`, `outcome`, `pwindow` and `swindow`, and
+#'   optionally `n`.
+#' @inheritParams as_epidist_cure_model
+#' @return A data frame of class `epidist_cure_model`.
+#' @family cure_model
+#' @export
+new_epidist_cure_model <- function(data, recovery_family = NULL,
+                                   loss = c(
+                                     "none", "shared", "death", "recovery",
+                                     "both"
+                                   ),
+                                   max_delay = Inf) {
+  loss <- match.arg(loss)
   data <- as.data.frame(data)
   if (is.null(data$n)) data$n <- 1L
   class(data) <- c("epidist_cure_model", "data.frame")
-  assert_epidist(data)
   use_recovery <- any(data$outcome == .CURE_RECOVERY)
   attr(data, "use_recovery") <- use_recovery
   if (!is.null(recovery_family)) {
     recovery_family <- .as_delay_family(recovery_family)
     if (use_recovery) attr(data, "recovery_family") <- recovery_family
   }
-  attr(data, "delay_max") <- .delay_max(delay_max)
-  attr(data, "recovery_max") <- .delay_max(recovery_max)
+  max_delay <- .max_delays(max_delay)
+  attr(data, "delay_max") <- max_delay[["death"]]
+  attr(data, "recovery_max") <- max_delay[["recovery"]]
   parts <- .loss_parts(loss)
   attr(data, "loss_parts") <- parts
   attr(data, "loss_dpars") <- unique(setdiff(unlist(parts), "0"))
-  if (loss != "none") .assert_loss_identified(data, loss)
-  .assert_within_max(data, unresolved = loss == "none")
-  data
+  attr(data, "primary") <- "uniform"
+  return(data)
+}
+
+#' Check whether an object is an `epidist_cure_model`
+#'
+#' @param data An object.
+#' @return `TRUE` if `data` has class `epidist_cure_model`, else `FALSE`.
+#' @family cure_model
+#' @export
+#' @examples
+#' ll <- simulate_linelist(
+#'   n = 100, cfr = 0.4, delay = distspec::LogNormal(2.4, 0.5)
+#' )
+#' is_epidist_cure_model(as_epidist_cure_model(ll))
+#' is_epidist_cure_model(ll)
+is_epidist_cure_model <- function(data) {
+  return(inherits(data, "epidist_cure_model"))
+}
+
+# The death and recovery delays' bounds from `max_delay`: one value for both,
+# or a vector named by delay, with Inf for a delay left out.
+.max_delays <- function(max_delay) {
+  checkmate::assert_numeric(max_delay, min.len = 1, max.len = 2,
+    any.missing = FALSE
+  )
+  delays <- c("death", "recovery")
+  if (is.null(names(max_delay))) {
+    checkmate::assert_number(max_delay)
+    max_delay <- stats::setNames(rep(max_delay, 2), delays)
+  } else {
+    checkmate::assert_names(names(max_delay), subset.of = delays)
+    max_delay <- c(max_delay, stats::setNames(
+      rep(Inf, 2), delays
+    ))[delays]
+  }
+  return(vapply(max_delay, .delay_max, numeric(1)))
 }
 
 
@@ -231,7 +295,7 @@ as_epidist_cure_model <- function(data, obs_time = NULL,
   }
   n_death <- too_long(.CURE_DEATH, delay_max)
   if (n_death > 0) {
-    stop(n_death, " death(s) with an onset-to-death delay that `delay_max` (",
+    stop(n_death, " death(s) with an onset-to-death delay that `max_delay` (",
       delay_max, " days) gives no probability. Raise it, or drop those ",
       "records as data errors.",
       call. = FALSE
@@ -240,7 +304,7 @@ as_epidist_cure_model <- function(data, obs_time = NULL,
   n_recovery <- too_long(.CURE_RECOVERY, recovery_max)
   if (n_recovery > 0) {
     stop(n_recovery, " recovery(ies) with an onset-to-recovery delay that ",
-      "`recovery_max` (", recovery_max, " days) gives no probability. Raise ",
+      "`max_delay` (", recovery_max, " days) gives no probability. Raise ",
       "it, or drop those records as data errors.",
       call. = FALSE
     )

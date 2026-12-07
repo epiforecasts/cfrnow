@@ -184,7 +184,7 @@ test_that("a delay max truncates the generated lpmf", {
   unbounded <- cure_lpmf(stancode_for(lognormal_cure()))
   expect_true(grepl("positive_infinity()", unbounded, fixed = TRUE))
 
-  bounded <- cure_lpmf(stancode_for(lognormal_cure(delay_max = 80)))
+  bounded <- cure_lpmf(stancode_for(lognormal_cure(max_delay = c(death = 80))))
   # recorded delays run from 0 to max - 1
   expect_true(grepl("80.00000000", bounded, fixed = TRUE))
   expect_false(grepl("positive_infinity()", bounded, fixed = TRUE))
@@ -324,8 +324,7 @@ test_that("the cure lpmf has the expected structure for each model", {
 
   two <- stancode_for(
     as_epidist_cure_model(d,
-      recovery_family = brms::lognormal(), delay_max = 60,
-      recovery_max = 90
+      recovery_family = brms::lognormal(), max_delay = c(death = 60, recovery = 90)
     ),
     stats::Gamma(link = "log")
   )

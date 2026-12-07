@@ -22,6 +22,8 @@ cfrnow fits without naming the family.
 \seealso{
 Other cure_model:
 \code{\link[=as_epidist_cure_model]{as_epidist_cure_model()}},
-\code{\link[=epidist_model_prior.epidist_cure_model]{epidist_model_prior.epidist_cure_model()}}
+\code{\link[=epidist_model_prior.epidist_cure_model]{epidist_model_prior.epidist_cure_model()}},
+\code{\link[=is_epidist_cure_model]{is_epidist_cure_model()}},
+\code{\link[=new_epidist_cure_model]{new_epidist_cure_model()}}
 }
 \concept{cure_model}
