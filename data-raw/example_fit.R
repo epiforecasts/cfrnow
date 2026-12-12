@@ -2,10 +2,11 @@
 # that they run without compiling a Stan model.
 #
 # Rerun from the package root before each release, so the saved fit matches
-# the current versions of cfrnow, epidist and brms:
+# the current versions of cfrnow, epidist and brms. Install the package first,
+# then run from the package root:
 #   Rscript data-raw/example_fit.R
 
-devtools::load_all()
+library(cfrnow)
 
 set.seed(20261212)
 
