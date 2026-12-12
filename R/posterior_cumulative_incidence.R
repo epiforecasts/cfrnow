@@ -42,16 +42,10 @@
 #'   `outcome` (`"death"` or `"recovery"`) and `value`. A hazard is `NA` at a
 #'   time when every case has already resolved.
 #' @examples
-#' \dontrun{
-#' ll <- simulate_linelist(n = 500, cfr = 0.4, delay = LogNormal(2.4, 0.5))
-#' ll$group <- sample(c("a", "b"), nrow(ll), replace = TRUE)
-#' d <- prepare_cfr_data(ll,
-#'   obs_time = max(ll$onset_date) - 5,
-#'   covariates = "group"
-#' )
-#' fit <- fit_cfr(d,
-#'   delay = LogNormal(Normal(2.4, 0.2), Normal(0.5, 0.15)),
-#'   formula = brms::bf(mu ~ group, prob ~ group)
+#' # a saved fit_cfr() fit to a simulated line list, with `prob` and the
+#' # delay depending on a two-level `group`
+#' fit <- readRDS(
+#'   system.file("extdata", "example_fit.rds", package = "cfrnow")
 #' )
 #' groups <- data.frame(group = c("a", "b"))
 #'
@@ -68,7 +62,6 @@
 #' b <- h[h$outcome == "death" & h$row == 2, ]
 #' a$hr <- b$value / a$value
 #' aggregate(hr ~ time, a, stats::median)
-#' }
 #' @family fit
 #' @export
 posterior_cumulative_incidence <- function(object, newdata = NULL,

@@ -1,3 +1,11 @@
+## Resubmission
+
+This is a resubmission. In this version I have:
+
+* Removed `\dontrun{}` from all examples.
+* The examples of the functions that work on a fitted model now load a fit saved in `inst/extdata` and run unconditionally.
+* The `fit_cfr()` example is in `\donttest{}`: it compiles a Stan model, which takes about two minutes.
+
 ## R CMD check results
 
 0 errors | 0 warnings | 1 note
@@ -7,5 +15,4 @@
 
 ## Notes for the reviewers
 
-* `cmdstanr` is a suggested package available from the Stan r-universe, listed under `Additional_repositories`. Tests and vignette chunks that fit models run only when `cmdstanr` and CmdStan are installed.
-* The examples that fit a model are in `\dontrun{}`: each fit first compiles a Stan model, for several minutes. The other examples run.
+* `cmdstanr` is a suggested package available from the Stan r-universe, listed under `Additional_repositories`. Tests and vignette chunks that fit models run only when `cmdstanr` and CmdStan are installed. The examples use the default `rstan` backend.
