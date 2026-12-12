@@ -130,6 +130,15 @@ fit <- fit_cfr(d, delay = otd, prob_prior = Beta(1, 1))
 summary(fit)
 
 }
+# Each variant compiles a model of its own:
+# a fixed delay (Ghani/Nishiura)
+#   fit_cfr(d, delay = LogNormal(meanlog = 2.41, sdlog = 0.51))
+# a gamma delay
+#   fit_cfr(d,
+#     delay = Gamma(shape = Normal(3.3, 1), rate = Normal(0.26, 0.08))
+#   )
+# a covariate on prob
+#   fit_cfr(d, delay = otd, formula = brms::bf(mu ~ 1, prob ~ group))
 }
 \seealso{
 Other fit:
