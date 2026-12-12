@@ -116,20 +116,29 @@ as \code{\link[=prepare_cfr_data]{prepare_cfr_data()}} expects; fed a line list 
 instead.
 }
 \examples{
-\dontrun{
+\donttest{
 ll <- simulate_linelist(n = 500, cfr = 0.4, delay = LogNormal(2.4, 0.5))
-d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
+ll$group <- sample(c("a", "b"), nrow(ll), replace = TRUE)
+d <- prepare_cfr_data(ll,
+  obs_time = max(ll$onset_date) - 5,
+  covariates = "group"
+)
 otd <- LogNormal(meanlog = Normal(2.41, 0.2), sdlog = Normal(0.51, 0.15))
 
 # co-estimated delay
-fit <- fit_cfr(d, delay = otd, prob_prior = Beta(1, 1), backend = "cmdstanr")
+fit <- fit_cfr(d, delay = otd, prob_prior = Beta(1, 1))
 summary(fit)
 
-# fixed delay (Ghani/Nishiura), a gamma family, and a prob covariate
-fit_cfr(d, delay = LogNormal(meanlog = 2.41, sdlog = 0.51))
-fit_cfr(d, delay = Gamma(shape = Normal(3.3, 1), rate = Normal(0.26, 0.08)))
-fit_cfr(d, delay = otd, formula = brms::bf(mu ~ 1, prob ~ group))
 }
+# Each variant compiles a model of its own:
+# a fixed delay (Ghani/Nishiura)
+#   fit_cfr(d, delay = LogNormal(meanlog = 2.41, sdlog = 0.51))
+# a gamma delay
+#   fit_cfr(d,
+#     delay = Gamma(shape = Normal(3.3, 1), rate = Normal(0.26, 0.08))
+#   )
+# a covariate on prob
+#   fit_cfr(d, delay = otd, formula = brms::bf(mu ~ 1, prob ~ group))
 }
 \seealso{
 Other fit:
