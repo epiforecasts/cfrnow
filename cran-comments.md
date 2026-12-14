@@ -11,7 +11,7 @@ This is a resubmission. In this version I have:
 0 errors | 0 warnings | 1 note
 
 * This is a new release.
-* The spell checker flags "CFR". It abbreviates "case fatality ratio", spelled out at its first use in the Description.
+* The spell checker flags "CFR", "Charniga" and "al". "CFR" abbreviates "case fatality ratio", spelled out at its first use in the Description; "Charniga et al." is a cited reference.
 
 ## Notes for the reviewers
 
