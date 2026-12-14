@@ -112,10 +112,11 @@
 #' @return A `draws_df` with one `pi[<i>]` column per case, in the row order
 #'   of `object$data`, holding posterior draws of the probability of death.
 #' @examples
-#' \dontrun{
-#' ll <- simulate_linelist(n = 500, cfr = 0.4, delay = LogNormal(2.4, 0.5))
-#' d <- prepare_cfr_data(ll, obs_time = max(ll$onset_date) - 5)
-#' fit <- fit_cfr(d, delay = LogNormal(Normal(2.4, 0.2), Normal(0.5, 0.15)))
+#' # a saved fit_cfr() fit to a simulated line list, with `prob` and the
+#' # delay depending on a two-level `group`
+#' fit <- readRDS(
+#'   system.file("extdata", "example_fit.rds", package = "cfrnow")
+#' )
 #' pi <- posterior_prob_death(fit)
 #'
 #' # real-time CFR by onset week: draw each case's outcome from its pi, then
@@ -127,7 +128,6 @@
 #'   rowMeans(fatal[, i, drop = FALSE])
 #' }, numeric(nrow(fatal)))
 #' apply(by_week, 2, stats::quantile, probs = c(0.025, 0.5, 0.975))
-#' }
 #' @family fit
 #' @export
 posterior_prob_death <- function(object) {

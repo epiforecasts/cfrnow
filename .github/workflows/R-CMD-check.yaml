@@ -51,11 +51,17 @@ jobs:
           use-public-rspm: true
           extra-repositories: https://stan-dev.r-universe.dev
 
+      # RcppEigen is pinned because the Eigen 5 in RcppEigen 0.5 does not
+      # compile Stan models with AVX enabled, as the ubuntu-26.04 runner's g++
+      # does by default (https://github.com/stan-dev/rstan/issues/1204).
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           extra-packages: |
             any::rcmdcheck
             any::cmdstanr
+            any::BH
+            RcppEigen@0.3.4.0.2
+            any::StanHeaders
           needs: check
 
       # cmdstanr needs a CmdStan toolchain to compile the model at test time.
