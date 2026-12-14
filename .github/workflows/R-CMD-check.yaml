@@ -71,6 +71,52 @@ jobs:
           cmdstan-version: 'latest'
           num-cores: 2
 
+      - name: Debug rstan compile of the example model
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        shell: Rscript {0}
+        run: |
+          errcopy <- file.path(getwd(), "stan-compile.err.txt")
+          fn <- inline:::compileCode
+          src <- paste(deparse(body(fn)), collapse = "\n")
+          src <- sub(
+            "unlink(errfile)",
+            sprintf("file.copy(errfile, \"%s\", overwrite = TRUE)", errcopy),
+            src, fixed = TRUE
+          )
+          body(fn) <- parse(text = src)[[1]]
+          utils::assignInNamespace("compileCode", fn, "inline")
+          mv <- path.expand("~/.R/Makevars")
+          if (file.exists(mv)) cat(readLines(mv), sep = "\n")
+          for (p in c("rstan", "StanHeaders", "RcppEigen", "BH", "inline")) {
+            cat(p, as.character(packageVersion(p)), "\n")
+          }
+          f <- readRDS("inst/extdata/example_fit.rds")
+          writeLines(f$model, "example_model.stan")
+          res <- tryCatch(
+            rstan::stan_model("example_model.stan", verbose = TRUE),
+            error = function(e) e
+          )
+          print(class(res))
+          if (file.exists(errcopy)) {
+            err <- readLines(errcopy)
+            cat("compiler output:", length(err), "lines\n")
+            hits <- grep("error", err, ignore.case = TRUE)
+            for (h in head(hits, 20)) {
+              cat(err[max(1, h - 5):min(length(err), h + 5)], sep = "\n")
+              cat("-----\n")
+            }
+            cat(tail(err, 40), sep = "\n")
+          }
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        with:
+          name: stan-compile-${{ matrix.config.r }}
+          path: stan-compile.err.txt
+          if-no-files-found: ignore
+
       - uses: r-lib/actions/check-r-package@v2
         with:
           upload-snapshots: true
