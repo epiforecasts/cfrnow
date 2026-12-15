@@ -11,3 +11,4 @@ This is a resubmission. In this version I have:
 
 * This is a new release.
 * The spell checker flags "CFR" (case fatality ratio) and "Charniga et al." (a cited reference).
+* The incoming check notes `cmdstanr` as a suggested package not in mainstream repositories. It is available from the Stan r-universe, listed under `Additional_repositories`. Tests and vignette chunks that fit models use it only when it and CmdStan are installed; the examples use the default `rstan` backend.
